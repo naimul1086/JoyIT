@@ -71,7 +71,7 @@ import com.example.joyit.core.designsystem.components.GlassSeekBar
 import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
+import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.util.formatDuration
@@ -199,7 +199,6 @@ fun PlayerControls(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscape = maxWidth > maxHeight
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -438,6 +437,7 @@ fun PlayerControls(
                             iconSize = 24.dp,
                         )
                     }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -676,15 +676,30 @@ fun SpeedPicker(
                                         Modifier
                                     },
                                 )
-                            isNeumorph -> Modifier
-                                .weight(1f)
-                                .height(38.dp)
-                                .neumorphicInset(
-                                    shape = pillShape,
-                                    insetColor = colors.neuInset,
-                                    depth = 2.5.dp,
-                                    blur = 5.dp,
+                            isNeumorph -> {
+                                val raisedPill = lerp(
+                                    colors.neuSurface,
+                                    Color.White,
+                                    if (colors.isLight) 0.58f else 0.12f,
                                 )
+                                Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .neumorphicShadow(
+                                        shape = pillShape,
+                                        surfaceColor = raisedPill,
+                                        offset = 2.5.dp,
+                                        blur = 5.5.dp,
+                                        cornerRadius = 19.dp,
+                                        floating = true,
+                                    )
+                                    .clip(pillShape)
+                                    .border(
+                                        0.6.dp,
+                                        Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                                        pillShape,
+                                    )
+                            }
                             else -> Modifier
                                 .weight(1f)
                                 .height(38.dp)

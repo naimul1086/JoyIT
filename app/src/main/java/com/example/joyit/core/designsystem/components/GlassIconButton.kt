@@ -35,24 +35,30 @@ fun GlassIconBadge(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = JoyTheme.colors
-
     if (colors.isNeumorph) {
+        val elevatedSurface = lerp(
+            colors.neuSurface,
+            Color.White,
+            if (colors.isLight) 0.58f else 0.12f,
+        )
         val resolvedSurface = if (fill == colors.iconGlassFill || fill == colors.glassPrimary) {
-            colors.neuSurface
+            elevatedSurface
         } else {
             fill
         }
+        val rimColor = Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f)
         Box(
             modifier = modifier
                 .neumorphicShadow(
                     shape = shape,
                     surfaceColor = resolvedSurface,
-                    offset = if (elevation >= 6.dp) 5.dp else 3.5.dp,
-                    blur = if (elevation >= 6.dp) 10.dp else 7.dp,
+                    offset = if (elevation >= 6.dp) 4.dp else 2.5.dp,
+                    blur = if (elevation >= 6.dp) 8.5.dp else 5.5.dp,
                     isCircle = shape == CircleShape,
-                    floating = floating,
+                    floating = true,
                 )
-                .clip(shape),
+                .clip(shape)
+                .border(0.6.dp, rimColor, shape),
             contentAlignment = Alignment.Center,
             content = content,
         )
@@ -60,7 +66,6 @@ fun GlassIconBadge(
     }
 
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
-
     if (!floating) {
         val flatFill = if (fill == colors.iconGlassFill || fill == colors.glassPrimary) {
             lerp(colors.backgroundSecondary, accent, if (colors.isLight) 0.12f else 0.18f)

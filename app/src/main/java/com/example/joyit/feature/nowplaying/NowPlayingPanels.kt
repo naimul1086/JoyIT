@@ -32,7 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.joyit.core.designsystem.components.EqualizerBars
-import com.example.joyit.core.designsystem.components.neumorphicInset
+import com.example.joyit.core.designsystem.components.GlassIconBadge
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.feature.player.components.PlayerPanel
@@ -88,13 +88,11 @@ fun QueuePanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .neumorphicInset(CircleShape)
-                                .clip(CircleShape)
-                                .background(colors.neuInset),
-                            contentAlignment = Alignment.Center,
+                        GlassIconBadge(
+                            modifier = Modifier.size(30.dp),
+                            shape = CircleShape,
+                            elevation = 3.dp,
+                            floating = false,
                         ) {
                             Text(
                                 text = "${index + 1}",

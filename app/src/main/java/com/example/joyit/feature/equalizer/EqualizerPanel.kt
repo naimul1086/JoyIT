@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
@@ -73,8 +74,8 @@ import com.example.joyit.core.designsystem.components.GlassButton
 import com.example.joyit.core.designsystem.components.GlassIconButton
 import com.example.joyit.core.designsystem.components.GlassSeekBar
 import com.example.joyit.core.designsystem.components.GlassSurface
+import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
@@ -121,7 +122,6 @@ fun EqualizerPanel(
     val eqViewModel: EqualizerViewModel = hiltViewModel()
     val rawSpectrum by eqViewModel.spectrum.collectAsStateWithLifecycle()
     val spectrumPermissionGranted by eqViewModel.spectrumPermissionGranted.collectAsStateWithLifecycle()
-
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
@@ -167,6 +167,7 @@ fun EqualizerPanel(
             shape = JoyTheme.shapes.panel,
             fill = playerGlassFill(),
             elevation = 14.dp,
+            floating = true,
         ) {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Row(
@@ -270,28 +271,35 @@ fun EqualizerPanel(
                                 .padding(horizontal = 14.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .then(
-                                        if (isNeumorph) {
-                                            Modifier.neumorphicShadow(
-                                                shape = JoyTheme.shapes.pill,
-                                                offset = 2.dp,
-                                                spread = 3.5.dp,
-                                            )
-                                        } else {
-                                            Modifier
-                                        },
+                            val pillMod = if (isNeumorph) {
+                                val raisedPill = lerp(
+                                    colors.neuSurface,
+                                    Color.White,
+                                    if (colors.isLight) 0.58f else 0.12f,
+                                )
+                                Modifier
+                                    .neumorphicShadow(
+                                        shape = JoyTheme.shapes.pill,
+                                        surfaceColor = raisedPill,
+                                        offset = 2.5.dp,
+                                        blur = 5.5.dp,
+                                        cornerRadius = 50.dp,
+                                        floating = true,
                                     )
                                     .clip(JoyTheme.shapes.pill)
-                                    .background(if (isNeumorph) colors.neuSurface else colors.iconGlassFill)
-                                    .then(
-                                        if (isNeumorph) {
-                                            Modifier
-                                        } else {
-                                            Modifier.border(0.75.dp, colors.iconGlassBorder, JoyTheme.shapes.pill)
-                                        },
+                                    .border(
+                                        0.6.dp,
+                                        Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                                        JoyTheme.shapes.pill,
                                     )
+                            } else {
+                                Modifier
+                                    .clip(JoyTheme.shapes.pill)
+                                    .background(colors.iconGlassFill)
+                                    .border(0.75.dp, colors.iconGlassBorder, JoyTheme.shapes.pill)
+                            }
+                            Box(
+                                modifier = pillMod
                                     .glassClickable {
                                         audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                     }
@@ -346,6 +354,7 @@ fun EqualizerPanel(
                             GlassButton(text = "Try again", onClick = eqViewModel::retry)
                         }
                     }
+
                     Box(modifier = Modifier.height(6.dp))
                 }
             }
@@ -364,14 +373,13 @@ private fun SpectrumEqualizerGraph(
     modifier: Modifier = Modifier,
 ) {
     if (bands.isEmpty()) return
-
     val colors = JoyTheme.colors
     val isLight = colors.isLight
     val accentStart = JoyAccent.start
     val accentEnd = JoyAccent.end
+
     val currentBands by rememberUpdatedState(bands)
     val currentOnBandChange by rememberUpdatedState(onBandChange)
-
     var activeBandIndex by remember { mutableIntStateOf(-1) }
     var dragFraction by remember { mutableStateOf<Float?>(null) }
 
@@ -435,7 +443,6 @@ private fun SpectrumEqualizerGraph(
                         val pickedIdx = (down.position.x / slotW)
                             .toInt()
                             .coerceIn(0, currentBands.lastIndex)
-
                         activeBandIndex = pickedIdx
                         val startFrac = fractionAt(down.position.y, size.height, padPx)
                         dragFraction = startFrac
@@ -446,7 +453,6 @@ private fun SpectrumEqualizerGraph(
                             val change = event.changes.firstOrNull { it.id == down.id }
                                 ?: event.changes.firstOrNull()
                                 ?: break
-
                             if (!change.pressed) {
                                 val finalFrac = dragFraction ?: startFrac
                                 currentOnBandChange(pickedIdx, snap(currentBands[pickedIdx], finalFrac))
@@ -455,7 +461,6 @@ private fun SpectrumEqualizerGraph(
                                 change.consume()
                                 break
                             }
-
                             change.consume()
                             val nextFrac = fractionAt(change.position.y, size.height, padPx)
                             dragFraction = nextFrac
@@ -486,7 +491,6 @@ private fun SpectrumEqualizerGraph(
                         val barH = (maxBarHeight * amp).coerceAtLeast(3.dp.toPx())
                         val barLeft = i * stepW + (stepW - barW) * 0.5f
                         val barTop = size.height - barH
-
                         val barAlpha = if (enabled) 0.88f else 0.42f
                         drawRoundRect(
                             brush = Brush.verticalGradient(
@@ -544,7 +548,6 @@ private fun SpectrumEqualizerGraph(
                         lineTo(0f, size.height)
                         close()
                     }
-
                     drawPath(
                         path = fillPath,
                         brush = Brush.verticalGradient(
@@ -638,31 +641,58 @@ private fun PresetChip(
     val colors = JoyTheme.colors
     val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
     val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
-    val idle = if (isNeumorph) colors.neuInset else colors.iconGlassFill
+    val pillShape = JoyTheme.shapes.pill
 
-    Box(
-        modifier = Modifier
+    val chipMod = when {
+        selected -> Modifier
             .height(32.dp)
+            .accentGlowShadow(
+                glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.38f),
+                offsetY = 2.dp,
+                blur = 7.dp,
+                cornerRadius = 16.dp,
+            )
+            .clip(pillShape)
+            .background(JoyAccent.brush)
             .then(
-                if (isNeumorph && selected) {
-                    Modifier.neumorphicShadow(
-                        shape = JoyTheme.shapes.pill,
-                        offset = 2.dp,
-                        spread = 3.5.dp,
-                    )
+                if (!isNeumorph) {
+                    Modifier.border(0.8.dp, Color.White.copy(alpha = 0.45f), pillShape)
                 } else {
                     Modifier
                 },
             )
-            .clip(JoyTheme.shapes.pill)
-            .background(if (selected) JoyAccent.brush else Brush.linearGradient(listOf(idle, idle)))
-            .then(
-                when {
-                    isNeumorph && !selected -> Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 2.5.dp)
-                    !isNeumorph -> Modifier.border(0.75.dp, colors.iconGlassBorder, JoyTheme.shapes.pill)
-                    else -> Modifier
-                },
+        isNeumorph -> {
+            val raisedPill = lerp(
+                colors.neuSurface,
+                Color.White,
+                if (colors.isLight) 0.58f else 0.12f,
             )
+            Modifier
+                .height(32.dp)
+                .neumorphicShadow(
+                    shape = pillShape,
+                    surfaceColor = raisedPill,
+                    offset = 2.5.dp,
+                    blur = 5.5.dp,
+                    cornerRadius = 16.dp,
+                    floating = true,
+                )
+                .clip(pillShape)
+                .border(
+                    0.6.dp,
+                    Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                    pillShape,
+                )
+        }
+        else -> Modifier
+            .height(32.dp)
+            .clip(pillShape)
+            .background(colors.iconGlassFill)
+            .border(0.75.dp, colors.iconGlassBorder, pillShape)
+    }
+
+    Box(
+        modifier = chipMod
             .glassClickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,

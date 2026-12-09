@@ -50,8 +50,8 @@ fun GlassDialog(
     val colors = JoyTheme.colors
     val dialogFill = when {
         colors.isNeumorph -> colors.neuSurface
-        colors.isLight -> lerp(Color.White, colors.backgroundTertiary, 0.14f).copy(alpha = 0.80f)
-        else -> lerp(colors.backgroundSecondary, colors.accentStart, 0.08f).copy(alpha = 0.72f)
+        colors.isLight -> lerp(Color.White, colors.backgroundTertiary, 0.12f).copy(alpha = 0.94f)
+        else -> lerp(colors.backgroundSecondary, colors.accentStart, 0.08f).copy(alpha = 0.88f)
     }
 
     AnimatedVisibility(

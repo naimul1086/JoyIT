@@ -378,15 +378,28 @@ fun SubtitlePanel(
         }
 
         val browseBtnMod = if (isNeumorph) {
+            val raisedPill = lerp(
+                colors.neuSurface,
+                Color.White,
+                if (colors.isLight) 0.58f else 0.12f,
+            )
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .height(38.dp)
-                .neumorphicInset(
+                .neumorphicShadow(
                     shape = JoyTheme.shapes.pill,
-                    insetColor = colors.neuInset,
-                    depth = 2.5.dp,
-                    blur = 5.dp,
+                    surfaceColor = raisedPill,
+                    offset = 2.5.dp,
+                    blur = 5.5.dp,
+                    cornerRadius = 50.dp,
+                    floating = true,
+                )
+                .clip(JoyTheme.shapes.pill)
+                .border(
+                    0.6.dp,
+                    Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                    JoyTheme.shapes.pill,
                 )
         } else {
             Modifier
@@ -519,28 +532,15 @@ fun SubtitlePanel(
                         .weight(1f, fill = false),
                 ) {
                     items(filtered, key = { "${it.uri}_${it.displayName}" }) { sub ->
-                        val badgeMod = if (isNeumorph) {
-                            Modifier
-                                .size(32.dp)
-                                .neumorphicInset(
-                                    shape = CircleShape,
-                                    insetColor = if (sub.isBestMatch) {
-                                        lerp(colors.neuInset, accent, 0.16f)
-                                    } else {
-                                        colors.neuInset
-                                    },
-                                    depth = 2.dp,
-                                    blur = 4.dp,
-                                )
-                        } else {
-                            Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (sub.isBestMatch) accent.copy(alpha = 0.16f)
-                                    else colors.glassOverlay,
-                                )
-                                .border(0.7.dp, colors.glassBorder, CircleShape)
+                        val badgeFill = when {
+                            isNeumorph && sub.isBestMatch -> lerp(
+                                lerp(colors.neuSurface, Color.White, if (colors.isLight) 0.58f else 0.12f),
+                                accent,
+                                0.18f,
+                            )
+                            isNeumorph -> colors.iconGlassFill
+                            sub.isBestMatch -> accent.copy(alpha = 0.16f)
+                            else -> colors.iconGlassFill
                         }
 
                         Row(
@@ -558,9 +558,12 @@ fun SubtitlePanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Box(
-                                modifier = badgeMod,
-                                contentAlignment = Alignment.Center,
+                            GlassIconBadge(
+                                modifier = Modifier.size(32.dp),
+                                shape = CircleShape,
+                                fill = badgeFill,
+                                elevation = 3.dp,
+                                floating = false,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Subtitles,
@@ -662,19 +665,29 @@ fun SubtitlePanel(
             }
 
             val addSubMod = if (isNeumorph) {
+                val raisedBtn = lerp(
+                    colors.neuSurface,
+                    Color.White,
+                    if (colors.isLight) 0.58f else 0.12f,
+                )
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .heightIn(min = 48.dp)
                     .neumorphicShadow(
                         shape = JoyTheme.shapes.button,
-                        surfaceColor = colors.neuSurface,
-                        offset = 3.dp,
-                        blur = 7.dp,
+                        surfaceColor = raisedBtn,
+                        offset = 2.5.dp,
+                        blur = 6.dp,
                         cornerRadius = 14.dp,
-                        floating = false,
+                        floating = true,
                     )
                     .clip(JoyTheme.shapes.button)
+                    .border(
+                        0.6.dp,
+                        Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                        JoyTheme.shapes.button,
+                    )
             } else {
                 Modifier
                     .fillMaxWidth()
@@ -720,24 +733,20 @@ fun SubtitlePanel(
             }
         } else {
             SubtitleStylePreview(prefs = prefs)
-
             StyleLabel("Color")
             SubtitleColorRow(
                 selected = prefs.color,
                 accent = accent,
                 onSelect = { chosen -> onStyleChange { p -> p.copy(color = chosen) } },
             )
-
             StyleLabel("Size")
             ChipRow(SubtitleSize.entries, prefs.size, { it.label }) { chosen ->
                 onStyleChange { p -> p.copy(size = chosen) }
             }
-
             StyleLabel("Background")
             ChipRow(SubtitleBackground.entries, prefs.background, { it.label }) { chosen ->
                 onStyleChange { p -> p.copy(background = chosen) }
             }
-
             StyleLabel("Position")
             ChipRow(SubtitlePosition.entries, prefs.position, { it.label }) { chosen ->
                 onStyleChange { p -> p.copy(position = chosen) }
@@ -751,7 +760,6 @@ private fun SubtitleStylePreview(prefs: SubtitlePrefs) {
     val colors = JoyTheme.colors
     val isThemeSync = prefs.color == SubtitleTextColor.THEME
     val themeAccent = if (colors.isLight) colors.accentStart else colors.accentEnd
-
     val previewTextColor = when {
         !isThemeSync -> Color(prefs.color.argb)
         colors.isLight && prefs.background == SubtitleBackground.BOX ->
@@ -759,14 +767,12 @@ private fun SubtitleStylePreview(prefs: SubtitlePrefs) {
         colors.isLight -> lerp(Color.White, themeAccent, 0.22f)
         else -> lerp(Color.White, themeAccent, 0.28f)
     }
-
     val previewBoxColor = when {
         prefs.background != SubtitleBackground.BOX -> Color.Transparent
         isThemeSync && colors.isLight -> lerp(colors.background, themeAccent, 0.10f).copy(alpha = 0.90f)
         isThemeSync -> lerp(colors.backgroundSecondary, themeAccent, 0.18f).copy(alpha = 0.86f)
         else -> Color.Black.copy(alpha = 0.70f)
     }
-
     val previewSize = when (prefs.size) {
         SubtitleSize.SMALL -> 11.5.sp
         SubtitleSize.MEDIUM -> 13.5.sp
@@ -825,38 +831,47 @@ private fun SubtitleColorRow(
         SubtitleTextColor.entries.forEach { option ->
             val isSelected = option == selected
             val isTheme = option == SubtitleTextColor.THEME
-
             val pillMod = when {
-                isNeumorph && isSelected -> Modifier
-                    .height(32.dp)
-                    .neumorphicInset(
-                        shape = pillShape,
-                        insetColor = lerp(colors.neuInset, accent, if (colors.isLight) 0.16f else 0.22f),
-                        depth = 2.dp,
-                        blur = 5.dp,
-                    )
-                isNeumorph -> Modifier
-                    .height(32.dp)
-                    .neumorphicShadow(
-                        shape = pillShape,
-                        surfaceColor = colors.neuSurface,
-                        offset = 2.5.dp,
-                        blur = 5.dp,
-                        cornerRadius = 16.dp,
-                        floating = false,
-                    )
-                    .clip(pillShape)
                 isSelected -> Modifier
                     .height(32.dp)
                     .accentGlowShadow(
-                        glowColor = colors.accentGlow.copy(alpha = 0.38f),
+                        glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.38f),
                         offsetY = 2.dp,
                         blur = 7.dp,
                         cornerRadius = 16.dp,
                     )
                     .clip(pillShape)
                     .background(JoyAccent.brush)
-                    .border(0.8.dp, Color.White.copy(alpha = 0.45f), pillShape)
+                    .then(
+                        if (!isNeumorph) {
+                            Modifier.border(0.8.dp, Color.White.copy(alpha = 0.45f), pillShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                isNeumorph -> {
+                    val raisedPill = lerp(
+                        colors.neuSurface,
+                        Color.White,
+                        if (colors.isLight) 0.58f else 0.12f,
+                    )
+                    Modifier
+                        .height(32.dp)
+                        .neumorphicShadow(
+                            shape = pillShape,
+                            surfaceColor = raisedPill,
+                            offset = 2.5.dp,
+                            blur = 5.5.dp,
+                            cornerRadius = 16.dp,
+                            floating = true,
+                        )
+                        .clip(pillShape)
+                        .border(
+                            0.6.dp,
+                            Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                            pillShape,
+                        )
+                }
                 else -> Modifier
                     .height(32.dp)
                     .clip(pillShape)
@@ -884,11 +899,7 @@ private fun SubtitleColorRow(
                         )
                         .border(
                             width = 0.8.dp,
-                            color = when {
-                                isNeumorph && isSelected -> accent.copy(alpha = 0.72f)
-                                isSelected -> selectedInk.copy(alpha = 0.82f)
-                                else -> accent.copy(alpha = 0.35f)
-                            },
+                            color = if (isSelected) selectedInk.copy(alpha = 0.82f) else accent.copy(alpha = 0.35f),
                             shape = CircleShape,
                         ),
                 )
@@ -898,11 +909,7 @@ private fun SubtitleColorRow(
                         fontSize = 11.5.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
-                    color = when {
-                        isNeumorph && isSelected -> accent
-                        isSelected -> selectedInk
-                        else -> colors.textPrimary
-                    },
+                    color = if (isSelected) selectedInk else colors.textPrimary,
                     maxLines = 1,
                 )
             }
@@ -924,7 +931,6 @@ private fun StyleLabel(text: String) {
 private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
-    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val pillShape = JoyTheme.shapes.pill
     val selectedInk = if (colors.accentEnd.luminance() > 0.62f) Color(0xFF141418) else Color.White
 
@@ -937,39 +943,48 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
         options.forEach { option ->
             val isSelected = option == selected
             val chipMod = when {
-                isNeumorph && isSelected -> Modifier
-                    .weight(1f)
-                    .height(32.dp)
-                    .neumorphicInset(
-                        shape = pillShape,
-                        insetColor = lerp(colors.neuInset, accent, if (colors.isLight) 0.16f else 0.22f),
-                        depth = 2.dp,
-                        blur = 5.dp,
-                    )
-                isNeumorph -> Modifier
-                    .weight(1f)
-                    .height(32.dp)
-                    .neumorphicShadow(
-                        shape = pillShape,
-                        surfaceColor = colors.neuSurface,
-                        offset = 2.5.dp,
-                        blur = 5.dp,
-                        cornerRadius = 16.dp,
-                        floating = false,
-                    )
-                    .clip(pillShape)
                 isSelected -> Modifier
                     .weight(1f)
                     .height(32.dp)
                     .accentGlowShadow(
-                        glowColor = colors.accentGlow.copy(alpha = 0.38f),
+                        glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.38f),
                         offsetY = 2.dp,
                         blur = 7.dp,
                         cornerRadius = 16.dp,
                     )
                     .clip(pillShape)
                     .background(JoyAccent.brush)
-                    .border(0.8.dp, Color.White.copy(alpha = 0.45f), pillShape)
+                    .then(
+                        if (!isNeumorph) {
+                            Modifier.border(0.8.dp, Color.White.copy(alpha = 0.45f), pillShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                isNeumorph -> {
+                    val raisedPill = lerp(
+                        colors.neuSurface,
+                        Color.White,
+                        if (colors.isLight) 0.58f else 0.12f,
+                    )
+                    Modifier
+                        .weight(1f)
+                        .height(32.dp)
+                        .neumorphicShadow(
+                            shape = pillShape,
+                            surfaceColor = raisedPill,
+                            offset = 2.5.dp,
+                            blur = 5.5.dp,
+                            cornerRadius = 16.dp,
+                            floating = true,
+                        )
+                        .clip(pillShape)
+                        .border(
+                            0.6.dp,
+                            Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                            pillShape,
+                        )
+                }
                 else -> Modifier
                     .weight(1f)
                     .height(32.dp)
@@ -977,7 +992,6 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
                     .background(colors.glassOverlay)
                     .border(0.8.dp, colors.glassBorder, pillShape)
             }
-
             Box(
                 modifier = chipMod.glassClickable { onSelect(option) },
                 contentAlignment = Alignment.Center,
@@ -988,11 +1002,7 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
                         fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     ),
-                    color = when {
-                        isNeumorph && isSelected -> accent
-                        isSelected -> selectedInk
-                        else -> colors.textPrimary
-                    },
+                    color = if (isSelected) selectedInk else colors.textPrimary,
                     maxLines = 1,
                 )
             }
@@ -1094,29 +1104,13 @@ private fun MenuRow(icon: ImageVector, label: String, trailing: String?, onClick
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (colors.isNeumorph) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .neumorphicInset(
-                        shape = CircleShape,
-                        insetColor = colors.neuInset,
-                        depth = 2.dp,
-                        blur = 4.dp,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = colors.iconPrimary, modifier = Modifier.size(17.dp))
-            }
-        } else {
-            GlassIconBadge(
-                modifier = Modifier.size(32.dp),
-                shape = CircleShape,
-                elevation = 2.dp,
-                floating = false,
-            ) {
-                Icon(icon, contentDescription = null, tint = colors.iconPrimary, modifier = Modifier.size(17.dp))
-            }
+        GlassIconBadge(
+            modifier = Modifier.size(32.dp),
+            shape = CircleShape,
+            elevation = 3.dp,
+            floating = false,
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.iconPrimary, modifier = Modifier.size(17.dp))
         }
         Text(label, style = JoyTheme.typography.bodyLarge, color = colors.textPrimary, modifier = Modifier.weight(1f))
         if (trailing != null) Text(trailing, style = JoyTheme.typography.bodyMedium, color = colors.textSecondary)

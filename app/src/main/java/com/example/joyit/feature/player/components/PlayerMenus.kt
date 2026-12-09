@@ -202,39 +202,18 @@ private fun OptionsMenuRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        if (colors.isNeumorph) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .neumorphicInset(
-                        shape = CircleShape,
-                        insetColor = colors.neuInset,
-                        depth = 2.dp,
-                        blur = 4.dp,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.iconPrimary,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        } else {
-            GlassIconBadge(
-                modifier = Modifier.size(32.dp),
-                shape = CircleShape,
-                elevation = 2.dp,
-                floating = false,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.iconPrimary,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
+        GlassIconBadge(
+            modifier = Modifier.size(32.dp),
+            shape = CircleShape,
+            elevation = 3.dp,
+            floating = false,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.iconPrimary,
+                modifier = Modifier.size(17.dp),
+            )
         }
         Text(
             text = label,
@@ -365,30 +344,11 @@ fun SleepTimerPanel(
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                } else if (isNeumorph) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .neumorphicInset(
-                                shape = CircleShape,
-                                insetColor = colors.neuInset,
-                                depth = 2.dp,
-                                blur = 4.dp,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Timer,
-                            contentDescription = null,
-                            tint = colors.iconSecondary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
                 } else {
                     GlassIconBadge(
                         modifier = Modifier.size(34.dp),
                         shape = CircleShape,
-                        elevation = 2.dp,
+                        elevation = 3.dp,
                         floating = false,
                     ) {
                         Icon(
@@ -417,16 +377,26 @@ fun SleepTimerPanel(
                 }
                 if (isActive) {
                     val turnOffMod = if (isNeumorph) {
+                        val raisedFill = lerp(
+                            colors.neuSurface,
+                            Color.White,
+                            if (colors.isLight) 0.58f else 0.12f,
+                        )
                         Modifier
                             .neumorphicShadow(
                                 shape = JoyTheme.shapes.pill,
-                                surfaceColor = colors.neuSurface,
+                                surfaceColor = raisedFill,
                                 offset = 2.5.dp,
-                                blur = 5.dp,
+                                blur = 5.5.dp,
                                 cornerRadius = 50.dp,
-                                floating = false,
+                                floating = true,
                             )
                             .clip(JoyTheme.shapes.pill)
+                            .border(
+                                0.6.dp,
+                                Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                                JoyTheme.shapes.pill,
+                            )
                     } else {
                         Modifier
                             .clip(JoyTheme.shapes.pill)
@@ -585,14 +555,29 @@ private fun SleepPresetChip(
                     Modifier
                 },
             )
-        isNeumorph -> modifier
-            .height(40.dp)
-            .neumorphicInset(
-                shape = pillShape,
-                insetColor = colors.neuInset,
-                depth = 2.5.dp,
-                blur = 5.dp,
+        isNeumorph -> {
+            val raisedPill = lerp(
+                colors.neuSurface,
+                Color.White,
+                if (colors.isLight) 0.58f else 0.12f,
             )
+            modifier
+                .height(40.dp)
+                .neumorphicShadow(
+                    shape = pillShape,
+                    surfaceColor = raisedPill,
+                    offset = 2.5.dp,
+                    blur = 5.5.dp,
+                    cornerRadius = 50.dp,
+                    floating = true,
+                )
+                .clip(pillShape)
+                .border(
+                    0.6.dp,
+                    Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                    pillShape,
+                )
+        }
         else -> modifier
             .height(40.dp)
             .clip(pillShape)

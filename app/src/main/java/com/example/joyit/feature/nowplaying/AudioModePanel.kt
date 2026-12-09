@@ -65,10 +65,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.joyit.core.designsystem.components.GlassIconBadge
 import com.example.joyit.core.designsystem.components.GlassSeekBar
 import com.example.joyit.core.designsystem.components.GlassSurface
+import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
@@ -137,6 +138,7 @@ fun NowPlayingOverflowMenu(
             shape = JoyTheme.shapes.card,
             fill = playerGlassFill(),
             elevation = 12.dp,
+            floating = true,
         ) {
             Column(modifier = Modifier.padding(vertical = 8.dp)) {
                 OverflowRow(
@@ -185,9 +187,13 @@ private fun OverflowRow(
     val colors = JoyTheme.colors
     val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
     val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
-    val badgeBg = when {
-        isNeumorph && highlighted -> lerp(colors.neuSurface, accent, if (colors.isLight) 0.14f else 0.24f)
-        isNeumorph -> colors.neuSurface
+    val badgeFill = when {
+        isNeumorph && highlighted -> lerp(
+            lerp(colors.neuSurface, Color.White, if (colors.isLight) 0.58f else 0.12f),
+            accent,
+            if (colors.isLight) 0.14f else 0.24f,
+        )
+        isNeumorph -> colors.iconGlassFill
         highlighted -> accent.copy(alpha = if (colors.isLight) 0.16f else 0.24f)
         else -> colors.iconGlassFill
     }
@@ -205,23 +211,12 @@ private fun OverflowRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .then(
-                    if (isNeumorph) {
-                        Modifier.neumorphicShadow(
-                            shape = CircleShape,
-                            offset = 2.dp,
-                            spread = 3.dp,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .clip(CircleShape)
-                .background(badgeBg),
-            contentAlignment = Alignment.Center,
+        GlassIconBadge(
+            modifier = Modifier.size(34.dp),
+            shape = CircleShape,
+            fill = badgeFill,
+            elevation = 3.dp,
+            floating = false,
         ) {
             Icon(
                 imageVector = icon,
@@ -308,6 +303,7 @@ fun AudioModePanel(
             shape = JoyTheme.shapes.panel,
             fill = playerGlassFill(),
             elevation = 12.dp,
+            floating = true,
         ) {
             Column(
                 modifier = Modifier
@@ -472,6 +468,7 @@ fun AudioModePanel(
                         } else {
                             "<song>_${state.preset.fileTag}.${exportOptions.format.extension}"
                         }
+
                         Spacer(modifier = Modifier.height(2.dp))
                         ExportFormatPicker(
                             options = exportOptions,
@@ -481,16 +478,11 @@ fun AudioModePanel(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(
-                                    if (isNeumorph) {
-                                        Modifier.neumorphicShadow(
-                                            shape = JoyTheme.shapes.button,
-                                            offset = 3.dp,
-                                            spread = 5.dp,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
+                                .accentGlowShadow(
+                                    glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.40f),
+                                    offsetY = 3.dp,
+                                    blur = 9.dp,
+                                    cornerRadius = 16.dp,
                                 )
                                 .clip(JoyTheme.shapes.button)
                                 .background(JoyAccent.brush)
@@ -542,41 +534,57 @@ private fun VibePresetCard(
     val shape = JoyTheme.shapes.button
     val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
 
-    val bgBrush = when {
-        selected -> JoyAccent.brush
-        isNeumorph -> Brush.linearGradient(listOf(colors.neuInset, colors.neuInset))
+    val cardMod = when {
+        selected -> modifier
+            .accentGlowShadow(
+                glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.38f),
+                offsetY = 2.5.dp,
+                blur = 8.dp,
+                cornerRadius = 16.dp,
+            )
+            .clip(shape)
+            .background(JoyAccent.brush)
+            .then(
+                if (!isNeumorph) {
+                    Modifier.border(0.8.dp, Color.White.copy(alpha = 0.30f), shape)
+                } else {
+                    Modifier
+                },
+            )
+        isNeumorph -> {
+            val raisedCard = lerp(
+                colors.neuSurface,
+                Color.White,
+                if (isLight) 0.58f else 0.12f,
+            )
+            modifier
+                .neumorphicShadow(
+                    shape = shape,
+                    surfaceColor = raisedCard,
+                    offset = 2.5.dp,
+                    blur = 6.dp,
+                    cornerRadius = 16.dp,
+                    floating = true,
+                )
+                .clip(shape)
+                .border(
+                    0.6.dp,
+                    Color.White.copy(alpha = if (isLight) 0.76f else 0.14f),
+                    shape,
+                )
+        }
         else -> {
             val idle = colors.textPrimary.copy(alpha = if (isLight) 0.06f else 0.08f)
-            Brush.linearGradient(listOf(idle, idle))
+            val borderColor = colors.glassBorder.copy(alpha = if (isLight) 0.50f else 0.16f)
+            modifier
+                .clip(shape)
+                .background(Brush.linearGradient(listOf(idle, idle)))
+                .border(0.8.dp, borderColor, shape)
         }
-    }
-    val borderColor = if (selected) {
-        Color.White.copy(alpha = 0.30f)
-    } else {
-        colors.glassBorder.copy(alpha = if (isLight) 0.50f else 0.16f)
     }
 
     Row(
-        modifier = modifier
-            .then(
-                when {
-                    isNeumorph && selected -> Modifier.neumorphicShadow(
-                        shape = shape,
-                        offset = 2.5.dp,
-                        spread = 4.dp,
-                    )
-                    else -> Modifier
-                },
-            )
-            .clip(shape)
-            .background(bgBrush)
-            .then(
-                when {
-                    isNeumorph && !selected -> Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                    !isNeumorph -> Modifier.border(0.8.dp, borderColor, shape)
-                    else -> Modifier
-                },
-            )
+        modifier = cardMod
             .glassClickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -589,9 +597,18 @@ private fun VibePresetCard(
                 .background(
                     when {
                         selected -> selectedInk.copy(alpha = 0.16f)
-                        isNeumorph -> colors.neuSurfaceElevated
+                        isNeumorph -> lerp(colors.neuSurface, Color.White, if (isLight) 0.85f else 0.20f)
                         else -> colors.textPrimary.copy(alpha = if (isLight) 0.07f else 0.10f)
                     },
+                )
+                .border(
+                    width = 0.6.dp,
+                    color = when {
+                        selected -> selectedInk.copy(alpha = 0.25f)
+                        isNeumorph -> Color.White.copy(alpha = if (isLight) 0.80f else 0.16f)
+                        else -> colors.iconGlassBorder
+                    },
+                    shape = CircleShape,
                 ),
             contentAlignment = Alignment.Center,
         ) {

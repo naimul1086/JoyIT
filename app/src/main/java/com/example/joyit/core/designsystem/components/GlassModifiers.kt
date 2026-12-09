@@ -273,6 +273,7 @@ fun Modifier.neumorphicInset(
                     cornerR,
                     darkPaint,
                 )
+
                 // Bottom-right catch light
                 nc.drawRoundRect(
                     boundsLeft - halfW - clearLight,
@@ -321,7 +322,6 @@ fun Modifier.accentGlowShadow(
     val offsetYPx = offsetY.toPx()
     val blurPx = blur.toPx().coerceAtLeast(1f)
     val radiusPx = cornerRadius.toPx()
-
     drawIntoCanvas { canvas ->
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = glowColor.copy(alpha = 0.42f).toArgb()
@@ -355,14 +355,17 @@ fun liquidGlassBodyBrush(
 ): Brush {
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     return if (colors.isLight) {
+        val topMax = if (floating) 0.98f else 0.88f
+        val midMax = if (floating) 0.95f else 0.80f
+        val botMax = if (floating) 0.97f else 0.84f
         val topTint = lerp(Color.White, accent, 0.08f).copy(
-            alpha = (baseFill.alpha * if (floating) 1.02f else 0.92f).coerceIn(0.32f, 0.88f),
+            alpha = (baseFill.alpha * if (floating) 1.02f else 0.92f).coerceIn(0.32f, topMax),
         )
         val midTint = lerp(baseFill, accent, 0.06f).copy(
-            alpha = (baseFill.alpha * if (floating) 0.90f else 0.68f).coerceIn(0.22f, 0.80f),
+            alpha = (baseFill.alpha * if (floating) 0.96f else 0.68f).coerceIn(0.22f, midMax),
         )
         val bottomTint = lerp(colors.backgroundSecondary, accent, 0.14f).copy(
-            alpha = (baseFill.alpha * if (floating) 0.96f else 0.82f).coerceIn(0.28f, 0.84f),
+            alpha = (baseFill.alpha * if (floating) 0.98f else 0.82f).coerceIn(0.28f, botMax),
         )
         Brush.linearGradient(
             colorStops = arrayOf(
@@ -374,15 +377,24 @@ fun liquidGlassBodyBrush(
             end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
         )
     } else {
-        val topTint = lerp(colors.backgroundTertiary, accent, 0.16f).copy(
-            alpha = (if (floating) 0.78f else maxOf(baseFill.alpha, 0.18f)).coerceIn(0.16f, 0.82f),
-        )
-        val midTint = lerp(baseFill, colors.backgroundSecondary, 0.55f).copy(
-            alpha = (if (floating) 0.66f else maxOf(baseFill.alpha, 0.12f)).coerceIn(0.12f, 0.72f),
-        )
-        val bottomTint = lerp(colors.background, accent, 0.14f).copy(
-            alpha = (if (floating) 0.76f else maxOf(baseFill.alpha, 0.18f)).coerceIn(0.16f, 0.80f),
-        )
+        val topAlpha = if (floating) {
+            maxOf(baseFill.alpha, 0.80f).coerceIn(0.76f, 0.95f)
+        } else {
+            maxOf(baseFill.alpha, 0.18f).coerceIn(0.16f, 0.82f)
+        }
+        val midAlpha = if (floating) {
+            (maxOf(baseFill.alpha, 0.72f) * 0.95f).coerceIn(0.66f, 0.90f)
+        } else {
+            maxOf(baseFill.alpha, 0.12f).coerceIn(0.12f, 0.72f)
+        }
+        val botAlpha = if (floating) {
+            maxOf(baseFill.alpha, 0.78f).coerceIn(0.74f, 0.94f)
+        } else {
+            maxOf(baseFill.alpha, 0.18f).coerceIn(0.16f, 0.80f)
+        }
+        val topTint = lerp(colors.backgroundTertiary, accent, 0.16f).copy(alpha = topAlpha)
+        val midTint = lerp(baseFill, colors.backgroundSecondary, 0.55f).copy(alpha = midAlpha)
+        val bottomTint = lerp(colors.background, accent, 0.14f).copy(alpha = botAlpha)
         Brush.linearGradient(
             colorStops = arrayOf(
                 0.00f to topTint,
