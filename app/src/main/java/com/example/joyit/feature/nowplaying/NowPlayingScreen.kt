@@ -1,0 +1,1681 @@
+package com.example.joyit.feature.nowplaying
+
+import android.graphics.BlurMaskFilter
+import android.graphics.Paint
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.Player
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
+import coil.request.videoFrameMillis
+import com.example.joyit.core.designsystem.components.EqualizerBars
+import com.example.joyit.core.designsystem.components.GlassIconButton
+import com.example.joyit.core.designsystem.components.GlassSeekBar
+import com.example.joyit.core.designsystem.components.SkeletonBox
+import com.example.joyit.core.designsystem.components.VinylDisc
+import com.example.joyit.core.designsystem.components.glassClickable
+import com.example.joyit.core.designsystem.theme.JoyAccent
+import com.example.joyit.core.designsystem.theme.JoyTheme
+import com.example.joyit.core.designsystem.theme.joyPlayerBackdropBrush
+import com.example.joyit.core.image.AudioArtwork
+import com.example.joyit.core.util.formatDuration
+import com.example.joyit.feature.equalizer.EqualizerPanel
+import com.example.joyit.feature.equalizer.EqualizerViewModel
+import com.example.joyit.feature.files.LocalMediaActions
+import com.example.joyit.feature.files.MediaActionsViewModel
+import com.example.joyit.feature.player.VoiceBoostPanel
+import com.example.joyit.feature.player.VoiceBoostViewModel
+import com.example.joyit.feature.player.VolumeController
+import com.example.joyit.feature.player.components.PlayerPanelType
+import com.example.joyit.feature.player.components.SleepTimerPanel
+import com.example.joyit.feature.player.components.rememberProgressSnapshot
+import com.example.joyit.service.playback.MediaIds
+import com.example.joyit.service.playback.SleepTimerState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NowPlayingScreen(
+    onBack: () -> Unit,
+    onWatchVideo: (Long) -> Unit,
+    viewModel: NowPlayingViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
+    val sleepState by viewModel.sleepTimer.collectAsStateWithLifecycle()
+    val vibeState by viewModel.vibeState.collectAsStateWithLifecycle()
+    val player by viewModel.player.collectAsStateWithLifecycle()
+
+    val eqViewModel: EqualizerViewModel = hiltViewModel()
+    val eqState by eqViewModel.state.collectAsStateWithLifecycle()
+    val spectrum by eqViewModel.spectrum.collectAsStateWithLifecycle()
+
+    val voiceBoostViewModel: VoiceBoostViewModel = hiltViewModel()
+    val voiceBoostState by voiceBoostViewModel.state.collectAsStateWithLifecycle()
+
+    val lyricsViewModel: LyricsViewModel = hiltViewModel()
+    val lyricsDoc by lyricsViewModel.document.collectAsStateWithLifecycle()
+    val hasCustomLyrics by lyricsViewModel.hasCustom.collectAsStateWithLifecycle()
+    val lyricsOffsetMs by lyricsViewModel.offsetMs.collectAsStateWithLifecycle()
+    val deviceLyricsFiles by lyricsViewModel.deviceLyricsFiles.collectAsStateWithLifecycle()
+    val scanningDeviceLyrics by lyricsViewModel.scanningDeviceLyrics.collectAsStateWithLifecycle()
+
+    val actionsViewModel: MediaActionsViewModel = hiltViewModel()
+    val mediaActions = LocalMediaActions.current
+    val scope = rememberCoroutineScope()
+    val colors = JoyTheme.colors
+    val isLight = colors.isLight
+    val isNeumorph = colors.isNeumorph
+    val accent = if (isLight) JoyAccent.start else JoyAccent.end
+    val heroIconTint = if (accent.luminance() > 0.65f) Color(0xFF111111) else Color.White
+    val context = LocalContext.current
+    val volumeController = remember(context) { VolumeController(context) }
+
+    LaunchedEffect(state.mediaId, state.uri, state.title) {
+        lyricsViewModel.bindTrack(state.mediaId, state.uri, state.title)
+    }
+
+    var deviceLyricsOpen by remember { mutableStateOf(false) }
+
+    val lrcPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            lyricsViewModel.importFromUri(context, uri) {
+                deviceLyricsOpen = false
+            }
+        }
+    }
+
+    val artworkTint by rememberArtworkTint(state.uri, state.isVideo)
+    val defaultTint = colors.playerStops.firstOrNull()?.second ?: colors.background
+    var lastTint by remember(isLight, defaultTint) { mutableStateOf(defaultTint) }
+    LaunchedEffect(artworkTint) { artworkTint?.let { lastTint = it } }
+    val tintColor by animateColorAsState(lastTint, tween(700), label = "artworkTint")
+    val tintAmount by animateFloatAsState(
+        targetValue = if (artworkTint != null) 1f else 0f,
+        animationSpec = tween(700),
+        label = "artworkTintAmount",
+    )
+    val backdrop = joyPlayerBackdropBrush(tintColor, tintAmount)
+
+    var panel by remember { mutableStateOf(PlayerPanelType.None) }
+    var eqOpen by remember { mutableStateOf(false) }
+    var modeOpen by remember { mutableStateOf(false) }
+    var voiceBoostOpen by remember { mutableStateOf(false) }
+    var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    var editLyricsOpen by remember { mutableStateOf(false) }
+    var moreMenuOpen by remember { mutableStateOf(false) }
+    var showRemainingTime by remember { mutableStateOf(true) }
+    var visualizerMode by rememberSaveable { mutableStateOf(false) }
+
+    if (visualizerMode && !lyricsOpen) {
+        DisposableEffect(eqViewModel) {
+            eqViewModel.startSpectrum()
+            onDispose { eqViewModel.stopSpectrum() }
+        }
+    }
+
+    var volume by remember { mutableFloatStateOf(volumeController.current()) }
+    var draggingVolume by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(700)
+            if (!draggingVolume) volume = volumeController.current()
+        }
+    }
+
+    val snapshot by rememberProgressSnapshot(player, state.isPlaying)
+    var scrub by remember { mutableStateOf<Float?>(null) }
+    var commitTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(commitTick) {
+        if (commitTick > 0) {
+            delay(450)
+            scrub = null
+        }
+    }
+
+    LaunchedEffect(state.connected, state.hasMedia) {
+        if (state.connected && !state.hasMedia) onBack()
+    }
+
+    var lastChangeTick by remember { mutableIntStateOf(mediaActions.changeTick) }
+    LaunchedEffect(mediaActions.changeTick) {
+        if (mediaActions.changeTick != lastChangeTick) {
+            lastChangeTick = mediaActions.changeTick
+            val mediaId = state.mediaId
+            if (mediaId.isBlank()) return@LaunchedEffect
+            val current = player
+            val target = actionsViewModel.targetFor(mediaId)
+            if (current != null && target == null) {
+                if (current.currentMediaItem?.mediaId == mediaId) {
+                    current.removeMediaItem(current.currentMediaItemIndex)
+                }
+            } else if (target != null) {
+                viewModel.syncTitle(mediaId, target.title)
+            }
+        }
+    }
+
+    BackHandler(
+        enabled = panel != PlayerPanelType.None ||
+                eqOpen ||
+                modeOpen ||
+                voiceBoostOpen ||
+                deviceLyricsOpen ||
+                editLyricsOpen ||
+                moreMenuOpen ||
+                lyricsOpen,
+    ) {
+        when {
+            deviceLyricsOpen -> deviceLyricsOpen = false
+            editLyricsOpen -> editLyricsOpen = false
+            voiceBoostOpen -> voiceBoostOpen = false
+            moreMenuOpen -> moreMenuOpen = false
+            modeOpen -> modeOpen = false
+            eqOpen -> eqOpen = false
+            panel != PlayerPanelType.None -> panel = PlayerPanelType.None
+            lyricsOpen -> lyricsOpen = false
+        }
+    }
+
+    val duration = if (snapshot.durationMs > 0) snapshot.durationMs else state.durationMs
+    val scrubValue = scrub
+    val shownFraction = scrubValue ?: snapshot.progress
+    val shownPosition = if (scrubValue != null) (scrubValue * duration).toLong() else snapshot.positionMs
+    val remaining = (duration - shownPosition).coerceAtLeast(0L)
+
+    val sleepLabel = when (val s = sleepState) {
+        SleepTimerState.Off -> "Sleep"
+        SleepTimerState.EndOfItem -> "End"
+        is SleepTimerState.Counting -> formatDuration(s.remainingMs)
+    }
+
+    val secondaryInk = colors.textPrimary.copy(alpha = if (isLight) 0.68f else 0.74f)
+    val inactiveAccent = accent.copy(alpha = if (isLight) 0.48f else 0.56f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backdrop),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars),
+        ) {
+            val artSize = minOf(maxWidth - 72.dp, maxHeight * 0.34f, 308.dp)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    NowPlayingStageIconButton(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Close player",
+                        onClick = onBack,
+                        size = 44.dp,
+                        iconSize = 24.dp,
+                        tint = if (isNeumorph) accent else colors.iconPrimary,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = if (state.isVideo) "Audio mode" else "Now playing",
+                            style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = secondaryInk,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (vibeState.isActive) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(
+                                modifier = Modifier
+                                    .clip(JoyTheme.shapes.pill)
+                                    .background(accent.copy(alpha = if (isLight) 0.14f else 0.22f))
+                                    .border(0.7.dp, accent.copy(alpha = 0.45f), JoyTheme.shapes.pill)
+                                    .glassClickable { modeOpen = true }
+                                    .padding(horizontal = 9.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(11.dp),
+                                )
+                                Text(
+                                    text = vibeState.preset.title,
+                                    style = JoyTheme.typography.labelMedium.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = accent,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                    NowPlayingStageIconButton(
+                        icon = Icons.Rounded.MoreHoriz,
+                        contentDescription = "More options",
+                        onClick = { moreMenuOpen = true },
+                        size = 44.dp,
+                        iconSize = 22.dp,
+                        tint = if (isNeumorph) accent else colors.iconPrimary,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                AnimatedContent(
+                    targetState = lyricsOpen,
+                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(200)) },
+                    label = "stageContent",
+                ) { showingLyrics ->
+                    if (showingLyrics) {
+                        NowPlayingLyricsCard(
+                            document = lyricsDoc,
+                            hasCustom = hasCustomLyrics,
+                            offsetMs = lyricsOffsetMs,
+                            positionMs = shownPosition,
+                            durationMs = duration,
+                            accent = accent,
+                            onSeekTo = viewModel::seekTo,
+                            onImportFile = {
+                                deviceLyricsOpen = true
+                                lyricsViewModel.scanDeviceLyrics()
+                            },
+                            onOpenPasteEditor = { editLyricsOpen = true },
+                            onClearCustom = lyricsViewModel::clearCustom,
+                            onSaveStampedLrc = lyricsViewModel::saveStampedLrc,
+                            onAutoDistributeTiming = lyricsViewModel::autoDistributeTiming,
+                            onNudgeOffset = lyricsViewModel::nudgeOffset,
+                            onResetOffset = lyricsViewModel::resetOffset,
+                            modifier = Modifier
+                                .widthIn(max = 460.dp)
+                                .fillMaxWidth()
+                                .height(artSize),
+                        )
+                    } else {
+                        NowPlayingArtwork(
+                            uri = state.uri,
+                            isVideo = state.isVideo,
+                            isPlaying = state.isPlaying,
+                            progress = shownFraction,
+                            visualizerMode = visualizerMode,
+                            spectrum = spectrum,
+                            glowTint = if (artworkTint != null) tintColor else JoyAccent.glow,
+                            accent = accent,
+                            onToggleVisualizer = { visualizerMode = !visualizerMode },
+                            modifier = Modifier.size(artSize),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                NowPlayingQuickToolsRow(
+                    voiceBoostBadge = voiceBoostState.badgeLabel,
+                    lyricsOpen = lyricsOpen,
+                    hasLyrics = !lyricsDoc.isEmpty,
+                    accent = accent,
+                    onVoiceBoostClick = { voiceBoostOpen = true },
+                    onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 460.dp)
+                        .fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = state.title,
+                                style = JoyTheme.typography.headlineLarge,
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                            )
+                            Text(
+                                text = state.subtitle,
+                                style = JoyTheme.typography.bodyLarge,
+                                color = secondaryInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        EqualizerBars(
+                            playing = state.isPlaying,
+                            color = if (state.isPlaying) accent else secondaryInk,
+                        )
+                        NowPlayingStageIconButton(
+                            icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                            onClick = { viewModel.toggleFavorite() },
+                            size = 44.dp,
+                            iconSize = 22.dp,
+                            active = isFavorite,
+                            tint = when {
+                                isFavorite -> accent
+                                isNeumorph -> inactiveAccent
+                                else -> colors.iconPrimary
+                            },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    GlassSeekBar(
+                        progress = shownFraction,
+                        buffered = snapshot.bufferedFraction,
+                        onSeekPreview = { scrub = it },
+                        onSeekCommit = { fraction ->
+                            scrub = fraction
+                            commitTick++
+                            viewModel.seekTo((fraction * duration).toLong())
+                        },
+                        enabled = duration > 0,
+                        activeColor = accent,
+                        trackColor = if (isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
+                        bufferColor = if (isLight) colors.textPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.36f),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = formatDuration(shownPosition),
+                            style = JoyTheme.typography.labelMedium,
+                            color = secondaryInk,
+                        )
+                        Text(
+                            text = if (showRemainingTime) "-${formatDuration(remaining)}" else formatDuration(duration),
+                            style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                            color = secondaryInk,
+                            modifier = Modifier
+                                .clip(JoyTheme.shapes.small)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = { showRemainingTime = !showRemainingTime },
+                                )
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        NowPlayingStageIconButton(
+                            icon = Icons.Rounded.Shuffle,
+                            contentDescription = if (state.shuffle) "Shuffle on" else "Shuffle off",
+                            onClick = { viewModel.toggleShuffle() },
+                            size = 44.dp,
+                            iconSize = 21.dp,
+                            active = state.shuffle,
+                            tint = when {
+                                state.shuffle -> accent
+                                isNeumorph -> inactiveAccent
+                                else -> colors.iconPrimary.copy(alpha = 0.45f)
+                            },
+                        )
+                        NowPlayingStageIconButton(
+                            icon = Icons.Rounded.SkipPrevious,
+                            contentDescription = "Previous",
+                            onClick = { viewModel.previous() },
+                            size = 54.dp,
+                            iconSize = 30.dp,
+                            tint = if (isNeumorph) accent else colors.iconPrimary,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .shadow(
+                                    elevation = 14.dp,
+                                    shape = CircleShape,
+                                    clip = false,
+                                    ambientColor = JoyAccent.glow,
+                                    spotColor = JoyAccent.glow,
+                                )
+                                .clip(CircleShape)
+                                .background(JoyAccent.brush)
+                                .border(
+                                    width = 1.dp,
+                                    color = Color.White.copy(alpha = if (isNeumorph) 0.28f else 0.35f),
+                                    shape = CircleShape,
+                                )
+                                .glassClickable(onClick = { viewModel.togglePlayPause() }),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (state.wantsPlayback) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (state.wantsPlayback) "Pause" else "Play",
+                                tint = heroIconTint,
+                                modifier = Modifier.size(38.dp),
+                            )
+                        }
+                        NowPlayingStageIconButton(
+                            icon = Icons.Rounded.SkipNext,
+                            contentDescription = "Next",
+                            onClick = { viewModel.next() },
+                            enabled = state.canSkipNext,
+                            size = 54.dp,
+                            iconSize = 30.dp,
+                            tint = if (isNeumorph) accent else colors.iconPrimary,
+                        )
+                        val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
+                        NowPlayingStageIconButton(
+                            icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
+                                Icons.Rounded.RepeatOne
+                            } else {
+                                Icons.Rounded.Repeat
+                            },
+                            contentDescription = when (state.repeatMode) {
+                                Player.REPEAT_MODE_ONE -> "Repeat one"
+                                Player.REPEAT_MODE_ALL -> "Repeat all"
+                                else -> "Repeat off"
+                            },
+                            onClick = { viewModel.cycleRepeat() },
+                            size = 44.dp,
+                            iconSize = 21.dp,
+                            active = repeatOn,
+                            tint = when {
+                                repeatOn -> accent
+                                isNeumorph -> inactiveAccent
+                                else -> colors.iconPrimary.copy(alpha = 0.45f)
+                            },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (volume <= 0.01f) {
+                                Icons.AutoMirrored.Rounded.VolumeOff
+                            } else {
+                                Icons.AutoMirrored.Rounded.VolumeDown
+                            },
+                            contentDescription = null,
+                            tint = if (volume <= 0.01f) secondaryInk else accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        GlassSeekBar(
+                            progress = volume,
+                            buffered = 0f,
+                            onSeekPreview = { fraction ->
+                                draggingVolume = true
+                                volume = fraction
+                                volumeController.set(fraction)
+                            },
+                            onSeekCommit = { fraction ->
+                                volume = fraction
+                                volumeController.set(fraction)
+                                draggingVolume = false
+                            },
+                            activeColor = accent,
+                            trackColor = if (isLight) {
+                                lerp(colors.textPrimary, accent, 0.18f).copy(alpha = 0.14f)
+                            } else {
+                                Color.White.copy(alpha = 0.20f)
+                            },
+                            bufferColor = accent.copy(alpha = 0.30f),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    NowPlayingGlassDock(
+                        isVideo = state.isVideo,
+                        modeActive = vibeState.isActive,
+                        eqActive = eqState.enabled,
+                        sleepActive = sleepState != SleepTimerState.Off,
+                        sleepLabel = sleepLabel,
+                        onQueueClick = { panel = PlayerPanelType.Menu },
+                        onModeClick = { modeOpen = true },
+                        onEqClick = { eqOpen = true },
+                        onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                        onVideoClick = {
+                            MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
+                        },
+                    )
+
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
+        }
+
+        if (moreMenuOpen) {
+            NowPlayingOverflowMenu(
+                activeModeName = vibeState.preset.title,
+                modeActive = vibeState.isActive,
+                eqEnabled = eqState.enabled,
+                sleepLabel = sleepLabel,
+                sleepActive = sleepState != SleepTimerState.Off,
+                isVideo = state.isVideo,
+                onModeClick = {
+                    moreMenuOpen = false
+                    modeOpen = true
+                },
+                onEqClick = {
+                    moreMenuOpen = false
+                    eqOpen = true
+                },
+                onSleepClick = {
+                    moreMenuOpen = false
+                    panel = PlayerPanelType.SleepTimer
+                },
+                onFileOptionsClick = {
+                    moreMenuOpen = false
+                    scope.launch {
+                        actionsViewModel.targetFor(state.mediaId)?.let { mediaActions.openMenu(it) }
+                    }
+                },
+                onDismiss = { moreMenuOpen = false },
+            )
+        }
+
+        when (panel) {
+            PlayerPanelType.Menu -> QueuePanel(
+                queue = state.queue,
+                currentIndex = state.currentIndex,
+                isPlaying = state.isPlaying,
+                onSelect = { index ->
+                    viewModel.jumpTo(index)
+                    panel = PlayerPanelType.None
+                },
+                onDismiss = { panel = PlayerPanelType.None },
+            )
+
+            PlayerPanelType.SleepTimer -> SleepTimerPanel(
+                state = sleepState,
+                onStartMinutes = { minutes ->
+                    viewModel.startSleepMinutes(minutes)
+                    panel = PlayerPanelType.None
+                },
+                onEndOfVideo = {
+                    viewModel.startSleepAtEnd()
+                    panel = PlayerPanelType.None
+                },
+                onOff = {
+                    viewModel.cancelSleep()
+                    panel = PlayerPanelType.None
+                },
+                onDismiss = { panel = PlayerPanelType.None },
+                itemName = if (state.isVideo) "video" else "song",
+            )
+
+            else -> Unit
+        }
+
+        if (modeOpen) {
+            AudioModePanel(
+                state = vibeState,
+                trackTitle = state.title,
+                onSelectPreset = viewModel::selectVibePreset,
+                onSpeedChange = viewModel::setVibeSpeed,
+                onPitchLockChange = viewModel::setVibePitchLock,
+                onReverbChange = viewModel::setVibeReverb,
+                onWarmthChange = viewModel::setVibeWarmth,
+                onSaveInMode = { options ->
+                    modeOpen = false
+                    viewModel.exportCurrentWithVibe(options)
+                },
+                onReset = viewModel::resetVibe,
+                onDismiss = { modeOpen = false },
+            )
+        }
+
+        if (voiceBoostOpen) {
+            VoiceBoostPanel(
+                state = voiceBoostState,
+                onSelectPreset = voiceBoostViewModel::selectPreset,
+                onVoiceClarityChange = voiceBoostViewModel::setVoiceClarity,
+                onNightModeChange = voiceBoostViewModel::setNightMode,
+                onSoundClarityChange = voiceBoostViewModel::setSoundClarity,
+                onStereoWidthChange = voiceBoostViewModel::setStereoWidth,
+                onBassBoostChange = voiceBoostViewModel::setBassBoost,
+                onBoostChange = voiceBoostViewModel::setSoundBoostPercent,
+                onReset = voiceBoostViewModel::reset,
+                onDismiss = { voiceBoostOpen = false },
+            )
+        }
+
+        if (eqOpen) {
+            EqualizerPanel(
+                state = eqState,
+                onEnabledChange = eqViewModel::setEnabled,
+                onBandChange = eqViewModel::setBand,
+                onPreset = eqViewModel::selectPreset,
+                onBass = eqViewModel::setBass,
+                onVirtualizer = eqViewModel::setVirtualizer,
+                onReset = eqViewModel::reset,
+                onDismiss = { eqOpen = false },
+            )
+        }
+
+        DeviceLyricsPickerDialog(
+            visible = deviceLyricsOpen,
+            files = deviceLyricsFiles,
+            scanning = scanningDeviceLyrics,
+            accent = accent,
+            onSelectFile = { file ->
+                lyricsViewModel.importDeviceLyrics(file) {
+                    deviceLyricsOpen = false
+                }
+            },
+            onBrowseSystemPicker = {
+                lrcPicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*"))
+            },
+            onRescan = lyricsViewModel::scanDeviceLyrics,
+            onDismiss = { deviceLyricsOpen = false },
+        )
+
+        EditLyricsDialog(
+            visible = editLyricsOpen,
+            initialText = lyricsDoc.rawText,
+            onSave = { raw ->
+                editLyricsOpen = false
+                lyricsViewModel.saveEditedText(raw)
+            },
+            onDismiss = { editLyricsOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun NowPlayingStageIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    iconSize: Dp = 22.dp,
+    enabled: Boolean = true,
+    active: Boolean = false,
+    tint: Color = JoyTheme.colors.accentStart,
+) {
+    val colors = JoyTheme.colors
+    if (!colors.isNeumorph) {
+        val fill = if (active) {
+            JoyAccent.glow.copy(alpha = if (colors.isLight) 0.18f else 0.26f)
+        } else {
+            colors.iconGlassFill
+        }
+        GlassIconButton(
+            icon = icon,
+            contentDescription = contentDescription,
+            onClick = onClick,
+            modifier = modifier,
+            size = size,
+            iconSize = iconSize,
+            enabled = enabled,
+            fill = fill,
+            tint = tint,
+        )
+        return
+    }
+
+    if (active) {
+        val insetFill = lerp(colors.neuInset, tint, if (colors.isLight) 0.08f else 0.14f)
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape)
+                .stageNeuInset(
+                    fillColor = insetFill,
+                    shadowDark = colors.neuShadowDark,
+                    shadowLight = colors.neuShadowLight,
+                    isLight = colors.isLight,
+                    cornerRadius = size / 2,
+                    isCircle = true,
+                )
+                .glassClickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) tint else tint.copy(alpha = 0.30f),
+                modifier = Modifier.size(iconSize),
+            )
+        }
+        return
+    }
+
+    val borderBrush = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (colors.isLight) 0.72f else 0.10f),
+            colors.neuShadowDark.copy(alpha = if (colors.isLight) 0.16f else 0.42f),
+        ),
+    )
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .stageNeuRaised(
+                isLight = colors.isLight,
+                offset = 4.dp,
+                blur = 10.dp,
+                cornerRadius = size / 2,
+                isCircle = true,
+            )
+            .clip(CircleShape)
+            .background(colors.neuSurface)
+            .border(0.75.dp, borderBrush, CircleShape)
+            .glassClickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) tint else tint.copy(alpha = 0.30f),
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+@Composable
+private fun NowPlayingQuickToolsRow(
+    voiceBoostBadge: String?,
+    lyricsOpen: Boolean,
+    hasLyrics: Boolean,
+    accent: Color,
+    onVoiceBoostClick: () -> Unit,
+    onLyricsToggle: () -> Unit,
+) {
+    val voiceActive = voiceBoostBadge != null
+    val lyricsActive = lyricsOpen || hasLyrics
+
+    Row(
+        modifier = Modifier
+            .widthIn(max = 460.dp)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val voiceLabel = if (voiceActive) "Voice · $voiceBoostBadge" else "Voice & Boost"
+        NowPlayingToolPill(
+            icon = Icons.Rounded.RecordVoiceOver,
+            label = voiceLabel,
+            active = voiceActive,
+            highlighted = voiceActive,
+            accent = accent,
+            onClick = onVoiceBoostClick,
+            modifier = Modifier.weight(1f),
+        )
+
+        val lyricsLabel = when {
+            lyricsOpen -> "Show Cover"
+            hasLyrics -> "Lyrics · Ready"
+            else -> "Lyrics"
+        }
+        NowPlayingToolPill(
+            icon = Icons.Rounded.Lyrics,
+            label = lyricsLabel,
+            active = lyricsOpen,
+            highlighted = lyricsActive,
+            accent = accent,
+            onClick = onLyricsToggle,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun NowPlayingToolPill(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    highlighted: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = JoyTheme.colors
+    val isLight = colors.isLight
+    val isNeumorph = colors.isNeumorph
+    val pillShape = JoyTheme.shapes.pill
+
+    val iconTint = when {
+        highlighted -> accent
+        isNeumorph -> accent
+        else -> colors.iconPrimary
+    }
+    val textTint = when {
+        highlighted -> accent
+        else -> colors.textPrimary
+    }
+
+    if (isNeumorph && active) {
+        val insetFill = lerp(colors.neuInset, accent, if (isLight) 0.08f else 0.14f)
+        Row(
+            modifier = modifier
+                .height(42.dp)
+                .clip(pillShape)
+                .stageNeuInset(
+                    fillColor = insetFill,
+                    shadowDark = colors.neuShadowDark,
+                    shadowLight = colors.neuShadowLight,
+                    isLight = isLight,
+                    cornerRadius = 21.dp,
+                    isCircle = false,
+                )
+                .glassClickable(onClick = onClick)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(17.dp),
+            )
+            Spacer(modifier = Modifier.width(7.dp))
+            Text(
+                text = label,
+                style = JoyTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = textTint,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
+
+    val fillColor = when {
+        isNeumorph -> colors.neuSurface
+        active -> accent.copy(alpha = if (isLight) 0.20f else 0.26f)
+        else -> colors.glassPrimary
+    }
+    val borderBrush = when {
+        highlighted -> Brush.linearGradient(listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0.28f)))
+        isNeumorph -> Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isLight) 0.72f else 0.10f),
+                colors.neuShadowDark.copy(alpha = if (isLight) 0.16f else 0.42f),
+            ),
+        )
+        else -> Brush.linearGradient(listOf(colors.glassBorder.copy(alpha = 0.55f), colors.glassBorder.copy(alpha = 0.30f)))
+    }
+
+    Row(
+        modifier = modifier
+            .height(42.dp)
+            .then(
+                if (isNeumorph) {
+                    Modifier.stageNeuRaised(
+                        isLight = isLight,
+                        offset = 4.dp,
+                        blur = 10.dp,
+                        cornerRadius = 21.dp,
+                        isCircle = false,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clip(pillShape)
+            .background(fillColor)
+            .border(0.8.dp, borderBrush, pillShape)
+            .glassClickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(17.dp),
+        )
+        Spacer(modifier = Modifier.width(7.dp))
+        Text(
+            text = label,
+            style = JoyTheme.typography.labelMedium.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = textTint,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun NowPlayingGlassDock(
+    isVideo: Boolean,
+    modeActive: Boolean,
+    eqActive: Boolean,
+    sleepActive: Boolean,
+    sleepLabel: String,
+    onQueueClick: () -> Unit,
+    onModeClick: () -> Unit,
+    onEqClick: () -> Unit,
+    onSleepClick: () -> Unit,
+    onVideoClick: () -> Unit,
+) {
+    val colors = JoyTheme.colors
+    val isLight = colors.isLight
+    val isNeumorph = colors.isNeumorph
+    val accent = if (isLight) JoyAccent.start else JoyAccent.end
+    val dockShape = JoyTheme.shapes.pill
+    val compact = isVideo
+
+    val glassBase = if (isLight) lerp(Color.White, accent, 0.14f) else lerp(Color(0xFF141122), accent, 0.22f)
+    val glassFill = if (isNeumorph) {
+        Brush.verticalGradient(listOf(colors.neuSurface, colors.neuSurface))
+    } else {
+        Brush.verticalGradient(
+            0.00f to glassBase.copy(alpha = if (isLight) 0.34f else 0.26f),
+            1.00f to glassBase.copy(alpha = if (isLight) 0.18f else 0.14f),
+        )
+    }
+    val specularSheen = if (isNeumorph) {
+        Brush.verticalGradient(
+            0.00f to Color.White.copy(alpha = if (isLight) 0.16f else 0.03f),
+            1.00f to Color.Transparent,
+        )
+    } else {
+        Brush.verticalGradient(
+            0.00f to Color.White.copy(alpha = if (isLight) 0.36f else 0.12f),
+            0.45f to Color.Transparent,
+            1.00f to accent.copy(alpha = if (isLight) 0.06f else 0.08f),
+        )
+    }
+    val rimBorder = if (isNeumorph) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isLight) 0.72f else 0.10f),
+                colors.neuShadowDark.copy(alpha = if (isLight) 0.16f else 0.42f),
+            ),
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                lerp(Color.White, accent, 0.28f).copy(alpha = if (isLight) 0.78f else 0.38f),
+                accent.copy(alpha = if (isLight) 0.30f else 0.24f),
+                lerp(Color.White, accent, 0.20f).copy(alpha = if (isLight) 0.62f else 0.30f),
+            ),
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .then(
+                if (isNeumorph) {
+                    Modifier.stageNeuRaised(
+                        isLight = isLight,
+                        offset = 5.dp,
+                        blur = 12.dp,
+                        cornerRadius = 32.dp,
+                        isCircle = false,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .clip(dockShape)
+            .background(glassFill)
+            .background(specularSheen)
+            .border(0.85.dp, rimBorder, dockShape)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            DockActionItem(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", false, compact, onQueueClick, Modifier.weight(1f))
+            DockDivider()
+            DockActionItem(Icons.Rounded.AutoAwesome, "Mode", modeActive, compact, onModeClick, Modifier.weight(1f))
+            DockDivider()
+            DockActionItem(Icons.Rounded.GraphicEq, "EQ", eqActive, compact, onEqClick, Modifier.weight(1f))
+            DockDivider()
+            DockActionItem(Icons.Rounded.Timer, sleepLabel, sleepActive, compact, onSleepClick, Modifier.weight(1f))
+            if (isVideo) {
+                DockDivider()
+                DockActionItem(Icons.Rounded.Videocam, "Video", true, true, onVideoClick, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockActionItem(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    compact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = JoyTheme.colors
+    val isLight = colors.isLight
+    val isNeumorph = colors.isNeumorph
+    val accent = if (isLight) JoyAccent.start else JoyAccent.end
+    val itemShape = JoyTheme.shapes.pill
+
+    val activeFill = Brush.linearGradient(
+        listOf(
+            colors.accentStart.copy(alpha = if (isLight) 0.16f else 0.24f),
+            colors.accentEnd.copy(alpha = if (isLight) 0.12f else 0.20f),
+        ),
+    )
+    val iconTint = when {
+        active -> accent
+        isNeumorph -> accent.copy(alpha = if (isLight) 0.78f else 0.84f)
+        else -> lerp(colors.textPrimary, accent, if (isLight) 0.24f else 0.22f)
+    }
+    val textTint = when {
+        active -> accent
+        isNeumorph -> colors.textSecondary
+        else -> lerp(colors.textPrimary, accent, if (isLight) 0.24f else 0.22f)
+    }
+
+    Column(
+        modifier = modifier
+            .height(52.dp)
+            .clip(itemShape)
+            .then(
+                when {
+                    active && isNeumorph -> Modifier.stageNeuInset(
+                        fillColor = colors.neuInset,
+                        shadowDark = colors.neuShadowDark,
+                        shadowLight = colors.neuShadowLight,
+                        isLight = isLight,
+                        cornerRadius = 26.dp,
+                        isCircle = false,
+                    )
+                    active -> Modifier
+                        .background(activeFill)
+                        .border(0.75.dp, accent.copy(alpha = 0.44f), itemShape)
+                    else -> Modifier
+                },
+            )
+            .glassClickable(onClick = onClick)
+            .padding(horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = iconTint,
+            modifier = Modifier.size(if (compact) 18.dp else 19.dp),
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = JoyTheme.typography.labelMedium.copy(
+                fontSize = if (compact) 10.sp else 11.sp,
+                lineHeight = 12.sp,
+                letterSpacing = (-0.1).sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = textTint,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun DockDivider() {
+    val colors = JoyTheme.colors
+    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    Box(
+        modifier = Modifier
+            .width(0.8.dp)
+            .height(24.dp)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color.Transparent,
+                        lerp(colors.textPrimary, accent, 0.28f).copy(alpha = if (colors.isLight) 0.14f else 0.22f),
+                        Color.Transparent,
+                    ),
+                ),
+            ),
+    )
+}
+
+@Composable
+private fun NowPlayingArtwork(
+    uri: String,
+    isVideo: Boolean,
+    isPlaying: Boolean,
+    visualizerMode: Boolean,
+    spectrum: List<Float>,
+    progress: Float,
+    glowTint: Color,
+    accent: Color,
+    onToggleVisualizer: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val colors = JoyTheme.colors
+    val isLight = colors.isLight
+    val isNeumorph = colors.isNeumorph
+    val request = remember(uri, isVideo) {
+        ImageRequest.Builder(context)
+            .data(if (isVideo) uri else AudioArtwork(uri, null))
+            .apply { if (isVideo) videoFrameMillis(1_000) }
+            .size(768)
+            .build()
+    }
+
+    val discScale by animateFloatAsState(
+        targetValue = if (visualizerMode) 0.68f else 1f,
+        animationSpec = tween(360),
+        label = "discScale",
+    )
+    val ringAlpha by animateFloatAsState(
+        targetValue = if (visualizerMode) 1f else 0f,
+        animationSpec = tween(360),
+        label = "ringAlpha",
+    )
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(180),
+        label = "artCircularProgress",
+    )
+
+    var discAngle by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(visualizerMode, isPlaying) {
+        if (visualizerMode && isPlaying) {
+            while (true) {
+                delay(16L)
+                discAngle = (discAngle + 0.42f) % 360f
+            }
+        }
+    }
+
+    val wavePhase by rememberInfiniteTransition(label = "radialWave").animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "wavePhase",
+    )
+
+    val hasLiveSpectrum = spectrum.any { it > 0.03f }
+    val glowPrimary = JoyAccent.start
+    val glowSecondary = JoyAccent.end
+    val loaderAlpha = (1f - ringAlpha).coerceIn(0f, 1f)
+
+    val outerMargin = 8.dp
+    val ringStroke = 7.dp
+    val trackColor = when {
+        isNeumorph && isLight -> lerp(colors.neuSurface, Color.Black, 0.08f)
+        isNeumorph && !isLight -> lerp(colors.neuSurface, Color.White, 0.11f)
+        isLight -> colors.textPrimary.copy(alpha = 0.14f)
+        else -> Color.White.copy(alpha = 0.22f)
+    }
+
+    Box(
+        modifier = modifier
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onToggleVisualizer,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val artRadius = ((minOf(size.width, size.height) / 2f) - outerMargin.toPx()) * discScale
+
+            drawIntoCanvas { canvas ->
+                val native = canvas.nativeCanvas
+
+                val glowPaint = Paint().apply {
+                    isAntiAlias = true
+                    color = glowTint.copy(alpha = if (isLight) 0.24f else 0.42f).toArgb()
+                    maskFilter = BlurMaskFilter(22.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+                }
+                native.drawCircle(center.x, center.y, artRadius + 4.dp.toPx(), glowPaint)
+
+                // Clean downward ambient drop shadow only (no white/gray halo on colored album bg)
+                if (isNeumorph && !visualizerMode) {
+                    val shadowOffset = 6.dp.toPx()
+                    val shadowBlur = 16.dp.toPx()
+                    val darkDropPaint = Paint().apply {
+                        isAntiAlias = true
+                        color = Color.Black.copy(alpha = if (isLight) 0.15f else 0.52f).toArgb()
+                        maskFilter = BlurMaskFilter(shadowBlur, BlurMaskFilter.Blur.NORMAL)
+                    }
+                    native.drawCircle(
+                        center.x,
+                        center.y + shadowOffset,
+                        artRadius + ringStroke.toPx() * 0.55f,
+                        darkDropPaint,
+                    )
+                }
+            }
+        }
+
+        if (ringAlpha > 0.01f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val maxR = minOf(size.width, size.height) * 0.49f
+                val innerR = minOf(size.width, size.height) * 0.355f
+                val maxBarLen = (maxR - innerR).coerceAtLeast(8f)
+                val barCount = 64
+
+                drawCircle(
+                    color = accent.copy(alpha = 0.24f * ringAlpha),
+                    radius = innerR - 2.dp.toPx(),
+                    center = center,
+                    style = Stroke(width = 1.4.dp.toPx()),
+                )
+
+                for (i in 0 until barCount) {
+                    val angleRad = (i.toFloat() / barCount) * (2f * PI.toFloat()) - (PI.toFloat() / 2f)
+                    val level = if (!isPlaying) {
+                        0.08f
+                    } else if (hasLiveSpectrum && spectrum.isNotEmpty()) {
+                        val pos = (i.toFloat() / barCount) * (spectrum.size - 1)
+                        val idx = pos.toInt().coerceIn(0, spectrum.lastIndex)
+                        val nextIdx = (idx + 1).coerceAtMost(spectrum.lastIndex)
+                        val frac = pos - idx
+                        val raw = spectrum[idx] * (1f - frac) + spectrum[nextIdx] * frac
+                        val mirroredPulse = 0.10f + 0.06f * sin(wavePhase * 2f + i * 0.35f)
+                        maxOf(raw, mirroredPulse).coerceIn(0.08f, 1f)
+                    } else {
+                        val b1 = 0.5f + 0.5f * sin(wavePhase + i * 0.30f)
+                        val b2 = 0.5f + 0.5f * cos(wavePhase * 2f - i * 0.52f)
+                        (0.14f + 0.68f * (0.6f * b1 + 0.4f * b2)).coerceIn(0.10f, 1f)
+                    }
+
+                    val barLen = maxBarLen * level
+                    val cosA = cos(angleRad)
+                    val sinA = sin(angleRad)
+                    val start = Offset(center.x + innerR * cosA, center.y + innerR * sinA)
+                    val end = Offset(center.x + (innerR + barLen) * cosA, center.y + (innerR + barLen) * sinA)
+                    val barColor = lerp(glowPrimary, glowSecondary, level).copy(alpha = (0.45f + 0.55f * level) * ringAlpha)
+
+                    drawLine(
+                        color = barColor,
+                        start = start,
+                        end = end,
+                        strokeWidth = 3.2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(outerMargin)
+                .graphicsLayer {
+                    scaleX = discScale
+                    scaleY = discScale
+                    rotationZ = if (visualizerMode) discAngle else 0f
+                }
+                .clip(CircleShape)
+                .background(if (isNeumorph) colors.neuSurface else colors.backgroundTertiary),
+            contentAlignment = Alignment.Center,
+        ) {
+            SubcomposeAsyncImage(
+                model = request,
+                contentDescription = if (visualizerMode) "Tap to show normal cover" else "Tap for circular visualizer",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+                loading = { SkeletonBox(Modifier.fillMaxSize(), RectangleShape) },
+                error = { VinylDisc(isPlaying = isPlaying, modifier = Modifier.fillMaxSize()) },
+            )
+            if (visualizerMode) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(colors.background.copy(alpha = 0.86f))
+                        .border(1.5.dp, accent.copy(alpha = 0.7f), CircleShape),
+                )
+            }
+        }
+
+        if (loaderAlpha > 0.01f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val strokePx = ringStroke.toPx()
+                val artRadius = (minOf(size.width, size.height) / 2f) - outerMargin.toPx()
+                val ringRadius = artRadius + strokePx / 2f - 0.5.dp.toPx()
+                val arcTopLeft = Offset(center.x - ringRadius, center.y - ringRadius)
+                val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
+
+                drawCircle(
+                    color = trackColor.copy(alpha = trackColor.alpha * loaderAlpha),
+                    radius = ringRadius,
+                    center = center,
+                    style = Stroke(width = strokePx),
+                )
+
+                val sweep = 360f * animatedProgress
+                if (sweep > 0.5f) {
+                    drawArc(
+                        color = accent.copy(alpha = (if (isLight) 0.22f else 0.34f) * loaderAlpha),
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx + 3.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                glowPrimary.copy(alpha = loaderAlpha),
+                                glowSecondary.copy(alpha = loaderAlpha),
+                            ),
+                        ),
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                    )
+                }
+
+                val thumbAngleRad = ((-90f + sweep) * PI / 180.0).toFloat()
+                val thumbCenter = Offset(
+                    x = center.x + ringRadius * cos(thumbAngleRad),
+                    y = center.y + ringRadius * sin(thumbAngleRad),
+                )
+                drawCircle(
+                    color = accent.copy(alpha = 0.36f * loaderAlpha),
+                    radius = 8.5.dp.toPx(),
+                    center = thumbCenter,
+                )
+                drawCircle(
+                    color = (if (isLight) Color.White else colors.neuSurface).copy(alpha = loaderAlpha),
+                    radius = 6.dp.toPx(),
+                    center = thumbCenter,
+                )
+                drawCircle(
+                    color = accent.copy(alpha = loaderAlpha),
+                    radius = 3.2.dp.toPx(),
+                    center = thumbCenter,
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.stageNeuRaised(
+    isLight: Boolean,
+    offset: Dp,
+    blur: Dp,
+    cornerRadius: Dp,
+    isCircle: Boolean,
+): Modifier = this.drawBehind {
+    val dy = offset.toPx() * 0.85f
+    val blurPx = blur.toPx()
+    val radiusPx = if (isCircle) minOf(size.width, size.height) / 2f else cornerRadius.toPx()
+    val darkColor = Color.Black.copy(alpha = if (isLight) 0.14f else 0.48f).toArgb()
+
+    drawIntoCanvas { canvas ->
+        val native = canvas.nativeCanvas
+        val darkPaint = Paint().apply {
+            isAntiAlias = true
+            color = darkColor
+            maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+        }
+
+        if (isCircle) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            native.drawCircle(cx, cy + dy, radiusPx, darkPaint)
+        } else {
+            native.drawRoundRect(
+                0f,
+                dy,
+                size.width,
+                size.height + dy,
+                radiusPx,
+                radiusPx,
+                darkPaint,
+            )
+        }
+    }
+}
+
+private fun Modifier.stageNeuInset(
+    fillColor: Color,
+    shadowDark: Color,
+    shadowLight: Color,
+    isLight: Boolean,
+    cornerRadius: Dp,
+    isCircle: Boolean,
+): Modifier = this.drawBehind {
+    val radiusPx = if (isCircle) minOf(size.width, size.height) / 2f else cornerRadius.toPx()
+    val corner = CornerRadius(radiusPx, radiusPx)
+    val pocketPath = Path().apply {
+        addRoundRect(
+            RoundRect(
+                rect = Rect(Offset.Zero, size),
+                cornerRadius = corner,
+            ),
+        )
+    }
+
+    drawRoundRect(
+        color = fillColor,
+        cornerRadius = corner,
+    )
+
+    val strokeW = 14.dp.toPx()
+    val halfW = strokeW * 0.5f
+    val cornerR = radiusPx + halfW
+    val blurDark = 4.8.dp.toPx()
+    val blurLight = 3.8.dp.toPx()
+    val ox = 2.3.dp.toPx()
+    val oy = 2.3.dp.toPx()
+    val clearDark = blurDark + 4.dp.toPx()
+    val oxL = 1.8.dp.toPx()
+    val oyL = 1.8.dp.toPx()
+    val clearLight = blurLight + 4.dp.toPx()
+
+    clipPath(pocketPath) {
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            val darkPaint = Paint().apply {
+                isAntiAlias = true
+                style = Paint.Style.STROKE
+                strokeWidth = strokeW
+                color = shadowDark.copy(alpha = if (isLight) 0.50f else 0.78f).toArgb()
+                maskFilter = BlurMaskFilter(blurDark, BlurMaskFilter.Blur.NORMAL)
+            }
+            val lightPaint = Paint().apply {
+                isAntiAlias = true
+                style = Paint.Style.STROKE
+                strokeWidth = strokeW
+                color = shadowLight.copy(alpha = if (isLight) 0.85f else 0.22f).toArgb()
+                maskFilter = BlurMaskFilter(blurLight, BlurMaskFilter.Blur.NORMAL)
+            }
+            native.drawRoundRect(
+                -halfW + ox,
+                -halfW + oy,
+                size.width + halfW + clearDark,
+                size.height + halfW + clearDark,
+                cornerR,
+                cornerR,
+                darkPaint,
+            )
+            native.drawRoundRect(
+                -halfW - clearLight,
+                -halfW - clearLight,
+                size.width + halfW - oxL,
+                size.height + halfW - oyL,
+                cornerR,
+                cornerR,
+                lightPaint,
+            )
+        }
+    }
+}

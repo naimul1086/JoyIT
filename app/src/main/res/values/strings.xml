@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JoyIT</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_albums">Albums</string>
+    <string name="nav_audio">Audio</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_bar_accessibility">Bottom navigation bar</string>
+    <string name="tagline">PLAY  •  WATCH  •  ENJOY</string>
+    <string name="created_by">Created by Naimul</string>
+    <string name="allow_media_access">Allow media access</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="playback_channel_name">Playback controls</string>
+</resources>

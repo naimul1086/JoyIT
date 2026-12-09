@@ -1,0 +1,704 @@
+package com.example.joyit.feature.nowplaying
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.SurroundSound
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.joyit.core.designsystem.components.GlassSeekBar
+import com.example.joyit.core.designsystem.components.GlassSurface
+import com.example.joyit.core.designsystem.components.glassClickable
+import com.example.joyit.core.designsystem.components.neumorphicInset
+import com.example.joyit.core.designsystem.components.neumorphicShadow
+import com.example.joyit.core.designsystem.theme.JoyAccent
+import com.example.joyit.core.designsystem.theme.JoyTheme
+import com.example.joyit.core.designsystem.theme.JoyUiStyle
+import com.example.joyit.feature.convert.ExportFormatPicker
+import com.example.joyit.feature.player.components.playerGlassFill
+import com.example.joyit.service.convert.AudioExportOptions
+import com.example.joyit.service.playback.AudioVibePreset
+import com.example.joyit.service.playback.AudioVibeState
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private const val MIN_SPEED = 0.65f
+private const val MAX_SPEED = 1.35f
+
+private val PRESET_OPTIONS = listOf(
+    AudioVibePreset.NORMAL,
+    AudioVibePreset.SLOWED_REVERB,
+    AudioVibePreset.LOFI_CHILL,
+    AudioVibePreset.DEEP_SLOWED,
+    AudioVibePreset.HALL_REVERB,
+    AudioVibePreset.SPED_UP,
+)
+
+fun audioPresetIcon(preset: AudioVibePreset): ImageVector = when (preset) {
+    AudioVibePreset.NORMAL -> Icons.Rounded.MusicNote
+    AudioVibePreset.SLOWED_REVERB -> Icons.Rounded.AutoAwesome
+    AudioVibePreset.LOFI_CHILL -> Icons.Rounded.Headphones
+    AudioVibePreset.DEEP_SLOWED -> Icons.Rounded.NightsStay
+    AudioVibePreset.HALL_REVERB -> Icons.Rounded.SurroundSound
+    AudioVibePreset.SPED_UP -> Icons.Rounded.Bolt
+    AudioVibePreset.CUSTOM -> Icons.Rounded.Tune
+}
+
+/**
+ * Top-right 3-dot overflow menu on Now Playing: gives quick access to Mode (Lo-fi / Slowed + Reverb),
+ * Equalizer, Sleep Timer, and File Actions.
+ */
+@Composable
+fun NowPlayingOverflowMenu(
+    activeModeName: String,
+    modeActive: Boolean,
+    eqEnabled: Boolean,
+    sleepLabel: String,
+    sleepActive: Boolean,
+    isVideo: Boolean,
+    onModeClick: () -> Unit,
+    onEqClick: () -> Unit,
+    onSleepClick: () -> Unit,
+    onFileOptionsClick: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
+        contentAlignment = Alignment.TopEnd,
+    ) {
+        GlassSurface(
+            modifier = Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(top = 56.dp, end = 16.dp)
+                .widthIn(min = 248.dp, max = 290.dp)
+                .pointerInput(Unit) { detectTapGestures(onTap = { }) },
+            shape = JoyTheme.shapes.card,
+            fill = playerGlassFill(),
+            elevation = 12.dp,
+        ) {
+            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                OverflowRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    label = "Mode",
+                    trailing = activeModeName,
+                    highlighted = modeActive,
+                    onClick = onModeClick,
+                )
+                OverflowRow(
+                    icon = Icons.Rounded.GraphicEq,
+                    label = "Equalizer",
+                    trailing = if (eqEnabled) "On" else "Off",
+                    highlighted = eqEnabled,
+                    onClick = onEqClick,
+                )
+                OverflowRow(
+                    icon = Icons.Rounded.Timer,
+                    label = "Sleep timer",
+                    trailing = if (sleepActive) sleepLabel else null,
+                    highlighted = sleepActive,
+                    onClick = onSleepClick,
+                )
+                OverflowRow(
+                    icon = Icons.Rounded.MoreHoriz,
+                    label = if (isVideo) "Video options" else "Song options",
+                    trailing = null,
+                    highlighted = false,
+                    showArrow = true,
+                    onClick = onFileOptionsClick,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverflowRow(
+    icon: ImageVector,
+    label: String,
+    trailing: String?,
+    highlighted: Boolean,
+    showArrow: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = JoyTheme.colors
+    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    val badgeBg = when {
+        isNeumorph && highlighted -> lerp(colors.neuSurface, accent, if (colors.isLight) 0.14f else 0.24f)
+        isNeumorph -> colors.neuSurface
+        highlighted -> accent.copy(alpha = if (colors.isLight) 0.16f else 0.24f)
+        else -> colors.iconGlassFill
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .then(
+                    if (isNeumorph) {
+                        Modifier.neumorphicShadow(
+                            shape = CircleShape,
+                            offset = 2.dp,
+                            spread = 3.dp,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .clip(CircleShape)
+                .background(badgeBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (highlighted) accent else colors.iconPrimary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = JoyTheme.typography.bodyLarge.copy(
+                fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            color = colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) {
+            Text(
+                text = trailing,
+                style = JoyTheme.typography.labelMedium,
+                color = if (highlighted) accent else colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (showArrow) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.iconSecondary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Real-time Lo-fi, Slowed + Reverb, Sped Up and Custom DSP mode panel with direct export-to-device support.
+ */
+@Composable
+fun AudioModePanel(
+    state: AudioVibeState,
+    trackTitle: String = "",
+    onSelectPreset: (AudioVibePreset) -> Unit,
+    onSpeedChange: (Float) -> Unit,
+    onPitchLockChange: (Boolean) -> Unit,
+    onReverbChange: (Float) -> Unit,
+    onWarmthChange: (Float) -> Unit,
+    onSaveInMode: (AudioExportOptions) -> Unit = {},
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = JoyTheme.colors
+    val isLight = colors.isLight
+    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val accent = if (isLight) JoyAccent.start else JoyAccent.end
+    val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
+    val switchThumbOn = if (JoyAccent.start.luminance() > 0.65f) Color(0xFF111111) else Color.White
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
+    ) {
+        val landscape = maxWidth > maxHeight
+        val position = if (landscape) {
+            Modifier
+                .align(Alignment.CenterEnd)
+                .width(380.dp)
+        } else {
+            Modifier
+                .align(Alignment.BottomCenter)
+                .widthIn(max = 400.dp)
+                .fillMaxWidth()
+        }
+
+        GlassSurface(
+            modifier = position
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(10.dp)
+                .heightIn(max = maxHeight * 0.90f)
+                .pointerInput(Unit) { detectTapGestures(onTap = { }) },
+            shape = JoyTheme.shapes.panel,
+            fill = playerGlassFill(),
+            elevation = 12.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 14.dp),
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .glassClickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Close audio mode",
+                            tint = colors.iconPrimary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp),
+                    ) {
+                        Text(
+                            text = "Audio mode",
+                            style = JoyTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            text = if (state.preset == AudioVibePreset.CUSTOM) {
+                                "Custom mix active"
+                            } else {
+                                state.preset.subtitle
+                            },
+                            style = JoyTheme.typography.bodySmall,
+                            color = if (state.isActive) accent else colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (state.isActive) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .glassClickable(onClick = onReset),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = "Reset mode to normal",
+                                tint = colors.iconSecondary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                }
+
+                // 2-column preset cards
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PRESET_OPTIONS.chunked(2).forEach { rowPresets ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            rowPresets.forEach { preset ->
+                                VibePresetCard(
+                                    preset = preset,
+                                    selected = state.preset == preset,
+                                    onClick = { onSelectPreset(preset) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Fine-tune section
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Vinyl pitch lock",
+                                style = JoyTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary,
+                            )
+                            Text(
+                                text = "Lower pitch naturally as speed slows",
+                                style = JoyTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = state.pitchLock,
+                            onCheckedChange = onPitchLockChange,
+                            modifier = Modifier.scale(0.85f),
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = switchThumbOn,
+                                checkedTrackColor = JoyAccent.start,
+                                checkedBorderColor = Color.Transparent,
+                                uncheckedThumbColor = colors.textSecondary,
+                                uncheckedTrackColor = if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.12f),
+                                uncheckedBorderColor = Color.Transparent,
+                            ),
+                        )
+                    }
+
+                    VibeSliderRow(
+                        label = "Speed",
+                        valueText = String.format(Locale.US, "%.2fx", state.speed),
+                        fraction = ((state.speed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED)).coerceIn(0f, 1f),
+                        onValueFraction = { f ->
+                            val raw = MIN_SPEED + f * (MAX_SPEED - MIN_SPEED)
+                            val snapped = (raw * 100f).roundToInt() / 100f
+                            onSpeedChange(snapped)
+                        },
+                        quickChip = if (abs(state.speed - 1.0f) > 0.01f) "1.0x" else null,
+                        onQuickChip = { onSpeedChange(1.0f) },
+                    )
+
+                    VibeSliderRow(
+                        label = "Hall reverb",
+                        valueText = "${(state.reverb * 100f).roundToInt()}%",
+                        fraction = state.reverb.coerceIn(0f, 1f),
+                        onValueFraction = onReverbChange,
+                    )
+
+                    VibeSliderRow(
+                        label = "Lo-fi warmth",
+                        valueText = "${(state.warmth * 100f).roundToInt()}%",
+                        fraction = state.warmth.coerceIn(0f, 1f),
+                        onValueFraction = onWarmthChange,
+                    )
+
+                    if (state.isActive) {
+                        var exportOptions by remember { mutableStateOf(AudioExportOptions()) }
+                        val previewName = if (trackTitle.isNotBlank()) {
+                            "${trackTitle.take(24)}_${state.preset.fileTag}.${exportOptions.format.extension}"
+                        } else {
+                            "<song>_${state.preset.fileTag}.${exportOptions.format.extension}"
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        ExportFormatPicker(
+                            options = exportOptions,
+                            onOptionsChange = { exportOptions = it },
+                            compact = true,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (isNeumorph) {
+                                        Modifier.neumorphicShadow(
+                                            shape = JoyTheme.shapes.button,
+                                            offset = 3.dp,
+                                            spread = 5.dp,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .clip(JoyTheme.shapes.button)
+                                .background(JoyAccent.brush)
+                                .glassClickable(onClick = { onSaveInMode(exportOptions) })
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DownloadForOffline,
+                                contentDescription = null,
+                                tint = onAccent,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Save ${exportOptions.format.label} (${state.preset.title})",
+                                    style = JoyTheme.typography.titleMedium.copy(fontSize = 14.sp),
+                                    color = onAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = previewName,
+                                    style = JoyTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    color = onAccent.copy(alpha = 0.82f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VibePresetCard(
+    preset: AudioVibePreset,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = JoyTheme.colors
+    val isLight = colors.isLight
+    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val shape = JoyTheme.shapes.button
+    val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
+
+    val bgBrush = when {
+        selected -> JoyAccent.brush
+        isNeumorph -> Brush.linearGradient(listOf(colors.neuInset, colors.neuInset))
+        else -> {
+            val idle = colors.textPrimary.copy(alpha = if (isLight) 0.06f else 0.08f)
+            Brush.linearGradient(listOf(idle, idle))
+        }
+    }
+    val borderColor = if (selected) {
+        Color.White.copy(alpha = 0.30f)
+    } else {
+        colors.glassBorder.copy(alpha = if (isLight) 0.50f else 0.16f)
+    }
+
+    Row(
+        modifier = modifier
+            .then(
+                when {
+                    isNeumorph && selected -> Modifier.neumorphicShadow(
+                        shape = shape,
+                        offset = 2.5.dp,
+                        spread = 4.dp,
+                    )
+                    else -> Modifier
+                },
+            )
+            .clip(shape)
+            .background(bgBrush)
+            .then(
+                when {
+                    isNeumorph && !selected -> Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
+                    !isNeumorph -> Modifier.border(0.8.dp, borderColor, shape)
+                    else -> Modifier
+                },
+            )
+            .glassClickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(
+                    when {
+                        selected -> selectedInk.copy(alpha = 0.16f)
+                        isNeumorph -> colors.neuSurfaceElevated
+                        else -> colors.textPrimary.copy(alpha = if (isLight) 0.07f else 0.10f)
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = audioPresetIcon(preset),
+                contentDescription = null,
+                tint = if (selected) selectedInk else colors.iconPrimary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = preset.title,
+                style = JoyTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = if (selected) selectedInk else colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = preset.subtitle,
+                style = JoyTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                color = if (selected) selectedInk.copy(alpha = 0.82f) else colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Active",
+                tint = selectedInk,
+                modifier = Modifier.size(15.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun VibeSliderRow(
+    label: String,
+    valueText: String,
+    fraction: Float,
+    onValueFraction: (Float) -> Unit,
+    quickChip: String? = null,
+    onQuickChip: (() -> Unit)? = null,
+) {
+    val colors = JoyTheme.colors
+    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val shownFraction = dragging ?: fraction
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = label,
+                style = JoyTheme.typography.labelMedium,
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f),
+            )
+            if (quickChip != null && onQuickChip != null) {
+                Box(
+                    modifier = Modifier
+                        .clip(JoyTheme.shapes.pill)
+                        .background(
+                            if (isNeumorph) {
+                                lerp(colors.neuSurface, accent, if (colors.isLight) 0.14f else 0.22f)
+                            } else {
+                                accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
+                            },
+                        )
+                        .glassClickable(onClick = onQuickChip)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = quickChip,
+                        style = JoyTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                        color = accent,
+                    )
+                }
+            }
+            Text(
+                text = valueText,
+                style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary,
+            )
+        }
+        GlassSeekBar(
+            progress = shownFraction,
+            buffered = 0f,
+            onSeekPreview = { f ->
+                dragging = f
+                onValueFraction(f)
+            },
+            onSeekCommit = { f ->
+                onValueFraction(f)
+                dragging = null
+            },
+            activeColor = accent,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
