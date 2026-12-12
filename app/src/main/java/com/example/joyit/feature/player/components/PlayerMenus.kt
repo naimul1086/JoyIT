@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,7 +78,6 @@ import com.example.joyit.core.designsystem.components.GlassIconBadge
 import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
@@ -86,7 +86,8 @@ import com.example.joyit.service.playback.SleepTimerState
 
 /**
  * The 3-dot menu: advanced options. Opens below the top bar, on the right.
- * Floats cleanly over video with zero light-mode halo in Neumorph and crystal sheen in Liquid Glass.
+ * Floats cleanly over video with zero shadows in Nothing UI, matte relief in Neumorph,
+ * and crystal sheen in Liquid Glass.
  */
 @Composable
 fun VideoOptionsMenu(
@@ -110,6 +111,8 @@ fun VideoOptionsMenu(
     voiceBoostLabel: String? = null,
     onVoiceBoost: () -> Unit = {},
 ) {
+    val isNothing = JoyTheme.colors.isNothing
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -126,8 +129,8 @@ fun VideoOptionsMenu(
                 .pointerInput(Unit) { detectTapGestures(onTap = { }) },
             shape = JoyTheme.shapes.panel,
             fill = playerGlassFill(),
-            elevation = 14.dp,
-            floating = true,
+            elevation = if (isNothing) 0.dp else 14.dp,
+            floating = !isNothing,
         ) {
             Column(
                 modifier = Modifier
@@ -172,12 +175,14 @@ fun VideoOptionsMenu(
 
 @Composable
 private fun MenuGroupDivider() {
+    val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 4.dp)
-            .height(0.6.dp)
-            .background(JoyTheme.colors.dividerSecondary),
+            .height(if (isNothing) 1.dp else 0.6.dp)
+            .background(if (isNothing) colors.nothingBorder else colors.dividerSecondary),
     )
 }
 
@@ -189,6 +194,7 @@ private fun OptionsMenuRow(
     onClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -205,7 +211,7 @@ private fun OptionsMenuRow(
         GlassIconBadge(
             modifier = Modifier.size(32.dp),
             shape = CircleShape,
-            elevation = 3.dp,
+            elevation = if (isNothing) 0.dp else 3.dp,
             floating = false,
         ) {
             Icon(
@@ -226,7 +232,9 @@ private fun OptionsMenuRow(
         if (!trailing.isNullOrBlank()) {
             Text(
                 text = trailing,
-                style = JoyTheme.typography.bodySmall,
+                style = JoyTheme.typography.bodySmall.copy(
+                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.bodySmall.fontFamily,
+                ),
                 color = colors.textSecondary,
                 maxLines = 1,
             )
@@ -245,6 +253,7 @@ fun SleepTimerPanel(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = JoyAccent.end
     val selectedInk = if (accent.luminance() > 0.62f) Color(0xFF141418) else Color.White
     var custom by remember { mutableIntStateOf(20) }
@@ -262,23 +271,50 @@ fun SleepTimerPanel(
     }
 
     val cardShape = RoundedCornerShape(16.dp)
-    val statusCardMod = if (isNeumorph) {
-        val insetFill = if (isActive) {
-            lerp(colors.neuInset, accent, if (colors.isLight) 0.14f else 0.18f)
-        } else {
-            colors.neuInset
+    val statusCardMod = when {
+        isNothing -> {
+            val fill = if (isActive) {
+                accent.copy(alpha = if (colors.isLight) 0.12f else 0.16f)
+            } else {
+                colors.nothingCanvas
+            }
+            Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(fill)
+                .border(
+                    width = 1.dp,
+                    color = if (isActive) accent.copy(alpha = 0.72f) else colors.nothingBorder,
+                    shape = cardShape,
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         }
-        Modifier
-            .fillMaxWidth()
-            .neumorphicInset(
-                shape = cardShape,
-                insetColor = insetFill,
-                depth = 2.5.dp,
-                blur = 5.dp,
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-    } else {
-        Modifier
+        isNeumorph -> {
+            val cardFill = if (isActive) {
+                lerp(colors.neuSurfaceElevated, accent, if (colors.isLight) 0.14f else 0.20f)
+            } else {
+                colors.neuSurfaceElevated
+            }
+            Modifier
+                .fillMaxWidth()
+                .neumorphicShadow(
+                    shape = cardShape,
+                    surfaceColor = cardFill,
+                    offset = 2.dp,
+                    blur = 5.dp,
+                    cornerRadius = 16.dp,
+                    floating = false,
+                )
+                .clip(cardShape)
+                .background(cardFill)
+                .border(
+                    width = 0.6.dp,
+                    color = if (isActive) accent.copy(alpha = 0.50f) else colors.dividerSecondary.copy(alpha = 0.45f),
+                    shape = cardShape,
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        }
+        else -> Modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(
@@ -293,18 +329,28 @@ fun SleepTimerPanel(
             .padding(horizontal = 12.dp, vertical = 10.dp)
     }
 
-    val customCardMod = if (isNeumorph) {
-        Modifier
+    val customCardMod = when {
+        isNothing -> Modifier
             .fillMaxWidth()
-            .neumorphicInset(
-                shape = cardShape,
-                insetColor = colors.neuInset,
-                depth = 2.5.dp,
-                blur = 5.dp,
-            )
+            .clip(cardShape)
+            .background(colors.nothingCanvas)
+            .border(1.dp, colors.nothingBorder, cardShape)
             .padding(horizontal = 12.dp, vertical = 10.dp)
-    } else {
-        Modifier
+        isNeumorph -> Modifier
+            .fillMaxWidth()
+            .neumorphicShadow(
+                shape = cardShape,
+                surfaceColor = colors.neuSurfaceElevated,
+                offset = 2.dp,
+                blur = 5.dp,
+                cornerRadius = 16.dp,
+                floating = false,
+            )
+            .clip(cardShape)
+            .background(colors.neuSurfaceElevated)
+            .border(0.6.dp, colors.dividerSecondary.copy(alpha = 0.45f), cardShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+        else -> Modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(colors.glassOverlay)
@@ -327,14 +373,27 @@ fun SleepTimerPanel(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .accentGlowShadow(
-                                glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.42f),
-                                offsetY = 2.dp,
-                                blur = 8.dp,
-                                isCircle = true,
+                            .then(
+                                if (!isNothing) {
+                                    Modifier.accentGlowShadow(
+                                        glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.42f),
+                                        offsetY = 2.dp,
+                                        blur = 8.dp,
+                                        isCircle = true,
+                                    )
+                                } else {
+                                    Modifier
+                                },
                             )
                             .clip(CircleShape)
-                            .background(JoyAccent.brush),
+                            .background(JoyAccent.brush)
+                            .then(
+                                if (isNothing) {
+                                    Modifier.border(1.dp, accent, CircleShape)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -348,7 +407,7 @@ fun SleepTimerPanel(
                     GlassIconBadge(
                         modifier = Modifier.size(34.dp),
                         shape = CircleShape,
-                        elevation = 3.dp,
+                        elevation = if (isNothing) 0.dp else 3.dp,
                         floating = false,
                     ) {
                         Icon(
@@ -376,29 +435,34 @@ fun SleepTimerPanel(
                     )
                 }
                 if (isActive) {
-                    val turnOffMod = if (isNeumorph) {
-                        val raisedFill = lerp(
-                            colors.neuSurface,
-                            Color.White,
-                            if (colors.isLight) 0.58f else 0.12f,
-                        )
-                        Modifier
-                            .neumorphicShadow(
-                                shape = JoyTheme.shapes.pill,
-                                surfaceColor = raisedFill,
-                                offset = 2.5.dp,
-                                blur = 5.5.dp,
-                                cornerRadius = 50.dp,
-                                floating = true,
-                            )
+                    val turnOffMod = when {
+                        isNothing -> Modifier
                             .clip(JoyTheme.shapes.pill)
-                            .border(
-                                0.6.dp,
-                                Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
-                                JoyTheme.shapes.pill,
+                            .background(colors.nothingSurface)
+                            .border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill)
+                        isNeumorph -> {
+                            val raisedFill = lerp(
+                                colors.neuSurface,
+                                Color.White,
+                                if (colors.isLight) 0.58f else 0.12f,
                             )
-                    } else {
-                        Modifier
+                            Modifier
+                                .neumorphicShadow(
+                                    shape = JoyTheme.shapes.pill,
+                                    surfaceColor = raisedFill,
+                                    offset = 2.5.dp,
+                                    blur = 5.5.dp,
+                                    cornerRadius = 50.dp,
+                                    floating = true,
+                                )
+                                .clip(JoyTheme.shapes.pill)
+                                .border(
+                                    0.6.dp,
+                                    Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                                    JoyTheme.shapes.pill,
+                                )
+                        }
+                        else -> Modifier
                             .clip(JoyTheme.shapes.pill)
                             .background(colors.glassElevated)
                             .border(0.8.dp, colors.glassBorder, JoyTheme.shapes.pill)
@@ -484,7 +548,10 @@ fun SleepTimerPanel(
                 }
                 Text(
                     text = "$custom min",
-                    style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = JoyTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.titleMedium.fontFamily,
+                    ),
                     color = colors.textPrimary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = 58.dp),
@@ -495,19 +562,25 @@ fun SleepTimerPanel(
                 Box(
                     modifier = Modifier
                         .height(36.dp)
-                        .accentGlowShadow(
-                            glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.40f),
-                            offsetY = 2.dp,
-                            blur = 8.dp,
-                            cornerRadius = 18.dp,
+                        .then(
+                            if (!isNothing) {
+                                Modifier.accentGlowShadow(
+                                    glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.40f),
+                                    offsetY = 2.dp,
+                                    blur = 8.dp,
+                                    cornerRadius = 18.dp,
+                                )
+                            } else {
+                                Modifier
+                            },
                         )
                         .clip(JoyTheme.shapes.pill)
                         .background(JoyAccent.brush)
                         .then(
-                            if (!isNeumorph) {
-                                Modifier.border(0.8.dp, Color.White.copy(alpha = 0.45f), JoyTheme.shapes.pill)
-                            } else {
-                                Modifier
+                            when {
+                                isNothing -> Modifier.border(1.dp, accent, JoyTheme.shapes.pill)
+                                !isNeumorph -> Modifier.border(0.8.dp, Color.White.copy(alpha = 0.45f), JoyTheme.shapes.pill)
+                                else -> Modifier
                             },
                         )
                         .glassClickable(onClick = { onStartMinutes(custom) })
@@ -534,10 +607,17 @@ private fun SleepPresetChip(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val pillShape = JoyTheme.shapes.pill
-    val selectedInk = if (JoyAccent.end.luminance() > 0.62f) Color(0xFF141418) else Color.White
+    val accent = JoyAccent.end
+    val selectedInk = if (accent.luminance() > 0.62f) Color(0xFF141418) else Color.White
 
     val chipMod = when {
+        selected && isNothing -> modifier
+            .height(40.dp)
+            .clip(pillShape)
+            .background(JoyAccent.brush)
+            .border(1.dp, accent, pillShape)
         selected -> modifier
             .height(40.dp)
             .accentGlowShadow(
@@ -555,6 +635,11 @@ private fun SleepPresetChip(
                     Modifier
                 },
             )
+        isNothing -> modifier
+            .height(40.dp)
+            .clip(pillShape)
+            .background(colors.nothingCanvas)
+            .border(1.dp, colors.nothingBorder, pillShape)
         isNeumorph -> {
             val raisedPill = lerp(
                 colors.neuSurface,
@@ -612,7 +697,7 @@ private fun StepButton(icon: ImageVector, description: String, onClick: () -> Un
             .size(34.dp)
             .glassClickable(onClick = onClick),
         shape = CircleShape,
-        elevation = 3.dp,
+        elevation = if (colors.isNothing) 0.dp else 3.dp,
         floating = false,
     ) {
         Icon(

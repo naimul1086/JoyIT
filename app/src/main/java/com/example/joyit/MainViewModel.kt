@@ -3,8 +3,10 @@ package com.example.joyit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.joyit.core.designsystem.theme.JoyColorPreset
+import com.example.joyit.core.designsystem.theme.JoyFontPreset
 import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.core.designsystem.theme.ThemeMode
+import com.example.joyit.domain.model.NowPlayingArtworkStyle
 import com.example.joyit.domain.repository.PreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,6 +27,12 @@ class MainViewModel @Inject constructor(
 
     val uiStyle: StateFlow<JoyUiStyle> = preferences.uiStyle
         .stateIn(viewModelScope, SharingStarted.Eagerly, JoyUiStyle.NEUMORPH)
+
+    val fontPreset: StateFlow<JoyFontPreset> = preferences.fontPreset
+        .stateIn(viewModelScope, SharingStarted.Eagerly, JoyFontPreset.SYSTEM)
+
+    val nowPlayingStyle: StateFlow<NowPlayingArtworkStyle> = preferences.nowPlayingStyle
+        .stateIn(viewModelScope, SharingStarted.Eagerly, NowPlayingArtworkStyle.CLASSIC)
 
     val lightThemePreset: StateFlow<JoyColorPreset> = preferences.lightThemePreset
         .stateIn(viewModelScope, SharingStarted.Eagerly, JoyColorPreset.CORAL_STUDIO)
@@ -48,6 +56,14 @@ class MainViewModel @Inject constructor(
 
     fun setUiStyle(style: JoyUiStyle) {
         viewModelScope.launch { preferences.setUiStyle(style) }
+    }
+
+    fun setFontPreset(preset: JoyFontPreset) {
+        viewModelScope.launch { preferences.setFontPreset(preset) }
+    }
+
+    fun setNowPlayingStyle(style: NowPlayingArtworkStyle) {
+        viewModelScope.launch { preferences.setNowPlayingStyle(style) }
     }
 
     fun setLightThemePreset(preset: JoyColorPreset) {

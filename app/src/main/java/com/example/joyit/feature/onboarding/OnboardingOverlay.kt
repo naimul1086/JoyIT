@@ -67,26 +67,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.joyit.core.designsystem.nothing.nothingDotMatrix
 import com.example.joyit.core.designsystem.theme.JoyAccent
+import com.example.joyit.core.designsystem.theme.JoyColors
 import com.example.joyit.core.designsystem.theme.JoyTheme
+import com.example.joyit.core.designsystem.theme.joyBackdropBrush
 
 object OnboardingPrefs {
     private const val PREF_NAME = "joyit_onboarding"
@@ -159,23 +159,23 @@ private val onboardingPages = listOf(
         heroIcon = Icons.Rounded.Palette,
         badgeLeftIcon = Icons.Rounded.Layers,
         badgeRightIcon = Icons.Rounded.Sort,
-        title = "Tailored Neumorph Look",
-        subtitle = "Switch UI styles, colors, surfaces & sorting anytime from Settings.",
+        title = "Tailored JoyIT Look",
+        subtitle = "Switch UI styles, fonts, colors, surfaces & sorting anytime from Settings.",
         features = listOf(
             OnboardingFeature(
                 icon = Icons.Rounded.AutoAwesome,
-                title = "Neumorph & Liquid Glass",
-                description = "Go to Settings → Appearance to toggle UI style, Light/Dark & accents.",
+                title = "Glass, Neumorph & Nothing UI",
+                description = "Go to Settings -> Appearance to switch between Liquid Glass, Neumorph & Nothing UI.",
             ),
             OnboardingFeature(
                 icon = Icons.Rounded.Layers,
-                title = "25+ Custom Surfaces",
-                description = "Pick independent card and background surfaces for Light and Dark modes.",
+                title = "12 Fonts & 25+ Surfaces",
+                description = "Pick typography and independent colors for Light and Dark modes.",
             ),
             OnboardingFeature(
                 icon = Icons.Rounded.Sort,
                 title = "Newest-First Sorting",
-                description = "Folders, songs & videos start newest-first; adjust layout in Settings → Library.",
+                description = "Folders, songs & videos start newest-first; adjust layout in Settings -> Library.",
             ),
         ),
     ),
@@ -189,7 +189,7 @@ fun OnboardingOverlay(
     var pageIndex by rememberSaveable { mutableIntStateOf(0) }
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val surfaceColor = colors.neuSurface
+    val isNothing = colors.isNothing
     val accentStart = JoyAccent.start
     val accentEnd = JoyAccent.end
     val accent = if (isLight) accentStart else accentEnd
@@ -202,7 +202,14 @@ fun OnboardingOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(surfaceColor)
+            .background(joyBackdropBrush())
+            .then(
+                if (isNothing) {
+                    Modifier.nothingDotMatrix(step = 16.dp, dotRadius = 0.85.dp, alpha = if (isLight) 0.14f else 0.18f)
+                } else {
+                    Modifier
+                },
+            )
             .windowInsetsPadding(WindowInsets.systemBars),
         contentAlignment = Alignment.Center,
     ) {
@@ -221,17 +228,17 @@ fun OnboardingOverlay(
                 val pageData = onboardingPages[pageIndex]
                 Box(
                     modifier = Modifier
-                        .neuInsetCard(
-                            surface = surfaceColor,
-                            isLight = isLight,
+                        .onboardingSurface(
+                            colors = colors,
                             cornerRadius = 20.dp,
-                            depth = 3.dp,
+                            elevation = 4.dp,
                         )
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Text(
                         text = pageData.stepTag,
                         style = JoyTheme.typography.labelMedium.copy(
+                            fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp,
                         ),
@@ -242,9 +249,8 @@ fun OnboardingOverlay(
                 if (pageIndex < onboardingPages.lastIndex) {
                     Box(
                         modifier = Modifier
-                            .neuRaisedCard(
-                                surface = surfaceColor,
-                                isLight = isLight,
+                            .onboardingSurface(
+                                colors = colors,
                                 cornerRadius = 20.dp,
                                 elevation = 5.dp,
                             )
@@ -290,12 +296,11 @@ fun OnboardingOverlay(
                             .padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        NeumorphHeroDial(
+                        OnboardingHeroDial(
                             heroIcon = page.heroIcon,
                             leftBadgeIcon = page.badgeLeftIcon,
                             rightBadgeIcon = page.badgeRightIcon,
-                            surfaceColor = surfaceColor,
-                            isLight = isLight,
+                            colors = colors,
                             accentStart = accentStart,
                             accentEnd = accentEnd,
                             onAccentInk = onAccentInk,
@@ -330,13 +335,10 @@ fun OnboardingOverlay(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             page.features.forEach { item ->
-                                NeumorphFeatureCard(
+                                OnboardingFeatureCard(
                                     feature = item,
-                                    surfaceColor = surfaceColor,
-                                    isLight = isLight,
+                                    colors = colors,
                                     accent = accent,
-                                    titleColor = colors.textPrimary,
-                                    bodyColor = colors.textSecondary,
                                 )
                             }
                         }
@@ -348,11 +350,10 @@ fun OnboardingOverlay(
 
             Row(
                 modifier = Modifier
-                    .neuInsetCard(
-                        surface = surfaceColor,
-                        isLight = isLight,
+                    .onboardingSurface(
+                        colors = colors,
                         cornerRadius = 50.dp,
-                        depth = 3.dp,
+                        elevation = 4.dp,
                     )
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -396,9 +397,8 @@ fun OnboardingOverlay(
                     Row(
                         modifier = Modifier
                             .height(54.dp)
-                            .neuRaisedCard(
-                                surface = surfaceColor,
-                                isLight = isLight,
+                            .onboardingSurface(
+                                colors = colors,
                                 cornerRadius = 27.dp,
                                 elevation = 7.dp,
                             )
@@ -431,10 +431,11 @@ fun OnboardingOverlay(
                     modifier = Modifier
                         .weight(1f)
                         .height(54.dp)
-                        .neuAccentButton(
+                        .onboardingAccentButton(
                             accentStart = accentStart,
                             accentEnd = accentEnd,
                             isLight = isLight,
+                            isNothing = isNothing,
                             cornerRadius = 27.dp,
                         )
                         .clip(RoundedCornerShape(27.dp))
@@ -471,16 +472,17 @@ fun OnboardingOverlay(
 }
 
 @Composable
-private fun NeumorphHeroDial(
+private fun OnboardingHeroDial(
     heroIcon: ImageVector,
     leftBadgeIcon: ImageVector,
     rightBadgeIcon: ImageVector,
-    surfaceColor: Color,
-    isLight: Boolean,
+    colors: JoyColors,
     accentStart: Color,
     accentEnd: Color,
     onAccentInk: Color,
 ) {
+    val isLight = colors.isLight
+    val isNothing = colors.isNothing
     val infinite = rememberInfiniteTransition(label = "onboardHeroMotion")
     val floatY by infinite.animateFloat(
         initialValue = -3.5f,
@@ -501,40 +503,45 @@ private fun NeumorphHeroDial(
         Box(
             modifier = Modifier
                 .size(144.dp)
-                .neuCircleRaised(
-                    surface = surfaceColor,
-                    isLight = isLight,
-                    elevation = 10.dp,
-                ),
+                .onboardingCircleSurface(colors = colors, elevation = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier
                     .size(110.dp)
-                    .neuCircleInset(
-                        surface = surfaceColor,
-                        isLight = isLight,
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = if (isLight) 0.10f else 0.16f))
+                    .border(
+                        width = 1.dp,
+                        color = accent.copy(alpha = if (isNothing) 0.55f else 0.35f),
+                        shape = CircleShape,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
                         .size(76.dp)
-                        .drawBehind {
-                            drawIntoCanvas { canvas ->
-                                val paint = Paint().apply {
-                                    isAntiAlias = true
-                                    color = accent.copy(alpha = if (isLight) 0.42f else 0.55f).toArgb()
-                                    maskFilter = BlurMaskFilter(18.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+                        .then(
+                            if (isNothing) {
+                                Modifier
+                            } else {
+                                Modifier.drawBehind {
+                                    drawIntoCanvas { canvas ->
+                                        val paint = Paint().apply {
+                                            isAntiAlias = true
+                                            color = accent.copy(alpha = if (isLight) 0.42f else 0.55f).toArgb()
+                                            maskFilter = BlurMaskFilter(18.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+                                        }
+                                        canvas.nativeCanvas.drawCircle(
+                                            size.width / 2f,
+                                            size.height / 2f,
+                                            size.minDimension / 2f,
+                                            paint,
+                                        )
+                                    }
                                 }
-                                canvas.nativeCanvas.drawCircle(
-                                    size.width / 2f,
-                                    size.height / 2f,
-                                    size.minDimension / 2f,
-                                    paint,
-                                )
-                            }
-                        }
+                            },
+                        )
                         .clip(CircleShape)
                         .background(Brush.linearGradient(listOf(accentStart, accentEnd)))
                         .border(1.dp, Color.White.copy(alpha = if (isLight) 0.55f else 0.25f), CircleShape),
@@ -556,11 +563,7 @@ private fun NeumorphHeroDial(
                 .offset(x = 8.dp, y = 16.dp)
                 .graphicsLayer { translationY = floatY }
                 .size(46.dp)
-                .neuCircleRaised(
-                    surface = surfaceColor,
-                    isLight = isLight,
-                    elevation = 6.dp,
-                ),
+                .onboardingCircleSurface(colors = colors, elevation = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -577,11 +580,7 @@ private fun NeumorphHeroDial(
                 .offset(x = (-8).dp, y = (-14).dp)
                 .graphicsLayer { translationY = -floatY }
                 .size(46.dp)
-                .neuCircleRaised(
-                    surface = surfaceColor,
-                    isLight = isLight,
-                    elevation = 6.dp,
-                ),
+                .onboardingCircleSurface(colors = colors, elevation = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -595,21 +594,19 @@ private fun NeumorphHeroDial(
 }
 
 @Composable
-private fun NeumorphFeatureCard(
+private fun OnboardingFeatureCard(
     feature: OnboardingFeature,
-    surfaceColor: Color,
-    isLight: Boolean,
+    colors: JoyColors,
     accent: Color,
-    titleColor: Color,
-    bodyColor: Color,
 ) {
+    val isLight = colors.isLight
+    val isNothing = colors.isNothing
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .neuRaisedCard(
-                surface = surfaceColor,
-                isLight = isLight,
-                cornerRadius = 22.dp,
+            .onboardingSurface(
+                colors = colors,
+                cornerRadius = if (isNothing) 18.dp else 22.dp,
                 elevation = 7.dp,
             )
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -619,26 +616,23 @@ private fun NeumorphFeatureCard(
         Box(
             modifier = Modifier
                 .size(46.dp)
-                .neuCircleInset(
-                    surface = surfaceColor,
-                    isLight = isLight,
+                .clip(CircleShape)
+                .background(accent.copy(alpha = if (isLight) 0.14f else 0.22f))
+                .then(
+                    if (isNothing) {
+                        Modifier.border(1.dp, accent.copy(alpha = 0.55f), CircleShape)
+                    } else {
+                        Modifier
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = if (isLight) 0.14f else 0.22f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = feature.icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
+            Icon(
+                imageVector = feature.icon,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(21.dp),
+            )
         }
 
         Column(
@@ -651,187 +645,182 @@ private fun NeumorphFeatureCard(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                 ),
-                color = titleColor,
+                color = colors.textPrimary,
             )
             Text(
                 text = feature.description,
                 style = JoyTheme.typography.bodySmall.copy(lineHeight = 17.sp),
-                color = bodyColor,
+                color = colors.textSecondary,
             )
         }
     }
 }
 
-private fun Modifier.neuRaisedCard(
-    surface: Color,
-    isLight: Boolean,
+private fun Modifier.onboardingSurface(
+    colors: JoyColors,
     cornerRadius: Dp,
     elevation: Dp = 7.dp,
-): Modifier = this
-    .drawBehind {
-        val radiusPx = cornerRadius.toPx()
-        val offsetPx = (elevation * 0.72f).toPx()
-        val blurPx = (elevation * 1.6f).toPx()
-        val lightColor = if (isLight) Color.White.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.06f)
-        val darkColor = if (isLight) Color(0xFFB3BCCB).copy(alpha = 0.54f) else Color.Black.copy(alpha = 0.68f)
+): Modifier {
+    val shape = RoundedCornerShape(cornerRadius)
+    return when {
+        colors.isNothing -> this
+            .clip(shape)
+            .background(colors.nothingSurface)
+            .border(1.dp, colors.nothingBorder, shape)
+        colors.isNeumorph -> {
+            val isLight = colors.isLight
+            val surface = colors.neuSurface
+            this
+                .drawBehind {
+                    val radiusPx = cornerRadius.toPx()
+                    val offsetPx = (elevation * 0.72f).toPx()
+                    val blurPx = (elevation * 1.6f).toPx()
+                    val lightColor = if (isLight) Color.White.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.06f)
+                    val darkColor = if (isLight) Color(0xFFB3BCCB).copy(alpha = 0.54f) else Color.Black.copy(alpha = 0.68f)
 
-        drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            val lightPaint = Paint().apply {
-                isAntiAlias = true
-                color = lightColor.toArgb()
-                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-            native.drawRoundRect(
-                -offsetPx,
-                -offsetPx,
-                size.width - offsetPx,
-                size.height - offsetPx,
-                radiusPx,
-                radiusPx,
-                lightPaint,
-            )
+                    drawIntoCanvas { canvas ->
+                        val native = canvas.nativeCanvas
+                        val lightPaint = Paint().apply {
+                            isAntiAlias = true
+                            color = lightColor.toArgb()
+                            maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                        }
+                        native.drawRoundRect(
+                            -offsetPx,
+                            -offsetPx,
+                            size.width - offsetPx,
+                            size.height - offsetPx,
+                            radiusPx,
+                            radiusPx,
+                            lightPaint,
+                        )
 
-            val darkPaint = Paint().apply {
-                isAntiAlias = true
-                color = darkColor.toArgb()
-                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-            native.drawRoundRect(
-                offsetPx,
-                offsetPx,
-                size.width + offsetPx,
-                size.height + offsetPx,
-                radiusPx,
-                radiusPx,
-                darkPaint,
-            )
+                        val darkPaint = Paint().apply {
+                            isAntiAlias = true
+                            color = darkColor.toArgb()
+                            maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                        }
+                        native.drawRoundRect(
+                            offsetPx,
+                            offsetPx,
+                            size.width + offsetPx,
+                            size.height + offsetPx,
+                            radiusPx,
+                            radiusPx,
+                            darkPaint,
+                        )
+                    }
+                }
+                .clip(shape)
+                .background(surface)
+                .border(
+                    width = 0.8.dp,
+                    color = if (isLight) Color.White.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.06f),
+                    shape = shape,
+                )
         }
+        else -> this
+            .clip(shape)
+            .background(colors.glassPrimary)
+            .border(0.85.dp, colors.glassBorder, shape)
     }
-    .clip(RoundedCornerShape(cornerRadius))
-    .background(surface)
-    .border(
-        width = 0.8.dp,
-        color = if (isLight) Color.White.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.06f),
-        shape = RoundedCornerShape(cornerRadius),
-    )
+}
 
-private fun Modifier.neuInsetCard(
-    surface: Color,
-    isLight: Boolean,
-    cornerRadius: Dp,
-    depth: Dp = 4.dp,
-): Modifier = this
-    .clip(RoundedCornerShape(cornerRadius))
-    .background(if (isLight) lerp(surface, Color.Black, 0.03f) else lerp(surface, Color.Black, 0.16f))
-    .drawWithContent {
-        drawContent()
-        val radiusPx = cornerRadius.toPx()
-        val dPx = depth.toPx()
-        val darkEdge = if (isLight) Color(0xFFAAB4C4).copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.60f)
-        val lightEdge = if (isLight) Color.White.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.06f)
-
-        drawRoundRect(
-            brush = Brush.verticalGradient(listOf(darkEdge, Color.Transparent)),
-            topLeft = Offset.Zero,
-            size = Size(size.width, dPx * 1.6f),
-            cornerRadius = CornerRadius(radiusPx, radiusPx),
-        )
-        drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color.Transparent, lightEdge)),
-            topLeft = Offset(0f, (size.height - dPx * 1.4f).coerceAtLeast(0f)),
-            size = Size(size.width, dPx * 1.4f),
-            cornerRadius = CornerRadius(radiusPx, radiusPx),
-        )
-    }
-
-private fun Modifier.neuCircleRaised(
-    surface: Color,
-    isLight: Boolean,
+private fun Modifier.onboardingCircleSurface(
+    colors: JoyColors,
     elevation: Dp = 8.dp,
-): Modifier = this
-    .drawBehind {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension / 2f
-        val offsetPx = (elevation * 0.70f).toPx()
-        val blurPx = (elevation * 1.6f).toPx()
-        val lightColor = if (isLight) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.06f)
-        val darkColor = if (isLight) Color(0xFFB3BCCB).copy(alpha = 0.56f) else Color.Black.copy(alpha = 0.68f)
+): Modifier {
+    return when {
+        colors.isNothing -> this
+            .clip(CircleShape)
+            .background(colors.nothingSurface)
+            .border(1.dp, colors.nothingBorder, CircleShape)
+        colors.isNeumorph -> {
+            val isLight = colors.isLight
+            val surface = colors.neuSurface
+            this
+                .drawBehind {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val radius = size.minDimension / 2f
+                    val offsetPx = (elevation * 0.70f).toPx()
+                    val blurPx = (elevation * 1.6f).toPx()
+                    val lightColor = if (isLight) Color.White.copy(alpha = 0.90f) else Color.White.copy(alpha = 0.06f)
+                    val darkColor = if (isLight) Color(0xFFB3BCCB).copy(alpha = 0.56f) else Color.Black.copy(alpha = 0.68f)
 
-        drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            val lightPaint = Paint().apply {
-                isAntiAlias = true
-                color = lightColor.toArgb()
-                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-            native.drawCircle(center.x - offsetPx, center.y - offsetPx, radius, lightPaint)
+                    drawIntoCanvas { canvas ->
+                        val native = canvas.nativeCanvas
+                        val lightPaint = Paint().apply {
+                            isAntiAlias = true
+                            color = lightColor.toArgb()
+                            maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                        }
+                        native.drawCircle(center.x - offsetPx, center.y - offsetPx, radius, lightPaint)
 
-            val darkPaint = Paint().apply {
-                isAntiAlias = true
-                color = darkColor.toArgb()
-                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-            native.drawCircle(center.x + offsetPx, center.y + offsetPx, radius, darkPaint)
+                        val darkPaint = Paint().apply {
+                            isAntiAlias = true
+                            color = darkColor.toArgb()
+                            maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                        }
+                        native.drawCircle(center.x + offsetPx, center.y + offsetPx, radius, darkPaint)
+                    }
+                }
+                .clip(CircleShape)
+                .background(surface)
+                .border(
+                    width = 0.8.dp,
+                    color = if (isLight) Color.White.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.07f),
+                    shape = CircleShape,
+                )
         }
+        else -> this
+            .clip(CircleShape)
+            .background(colors.glassPrimary)
+            .border(0.85.dp, colors.glassBorder, CircleShape)
     }
-    .clip(CircleShape)
-    .background(surface)
-    .border(
-        width = 0.8.dp,
-        color = if (isLight) Color.White.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.07f),
-        shape = CircleShape,
-    )
+}
 
-private fun Modifier.neuCircleInset(
-    surface: Color,
-    isLight: Boolean,
-): Modifier = this
-    .clip(CircleShape)
-    .background(if (isLight) lerp(surface, Color.Black, 0.035f) else lerp(surface, Color.Black, 0.18f))
-    .border(
-        width = 1.dp,
-        brush = Brush.linearGradient(
-            listOf(
-                if (isLight) Color(0xFFAAB4C4).copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.60f),
-                if (isLight) Color.White.copy(alpha = 0.82f) else Color.White.copy(alpha = 0.08f),
-            ),
-        ),
-        shape = CircleShape,
-    )
-
-private fun Modifier.neuAccentButton(
+private fun Modifier.onboardingAccentButton(
     accentStart: Color,
     accentEnd: Color,
     isLight: Boolean,
+    isNothing: Boolean,
     cornerRadius: Dp,
-): Modifier = this
-    .drawBehind {
-        val radiusPx = cornerRadius.toPx()
-        val glowColor = accentEnd.copy(alpha = if (isLight) 0.40f else 0.48f)
-        val blurPx = 16.dp.toPx()
-        val offsetY = 5.dp.toPx()
-        drawIntoCanvas { canvas ->
-            val paint = Paint().apply {
-                isAntiAlias = true
-                color = glowColor.toArgb()
-                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
-            }
-            canvas.nativeCanvas.drawRoundRect(
-                0f,
-                offsetY,
-                size.width,
-                size.height + offsetY,
-                radiusPx,
-                radiusPx,
-                paint,
-            )
-        }
-    }
-    .clip(RoundedCornerShape(cornerRadius))
-    .background(Brush.linearGradient(listOf(accentStart, accentEnd)))
-    .border(
-        width = 0.9.dp,
-        color = Color.White.copy(alpha = if (isLight) 0.48f else 0.22f),
-        shape = RoundedCornerShape(cornerRadius),
-    )
+): Modifier {
+    val shape = RoundedCornerShape(cornerRadius)
+    return this
+        .then(
+            if (isNothing) {
+                Modifier
+            } else {
+                Modifier.drawBehind {
+                    val radiusPx = cornerRadius.toPx()
+                    val glowColor = accentEnd.copy(alpha = if (isLight) 0.40f else 0.48f)
+                    val blurPx = 16.dp.toPx()
+                    val offsetY = 5.dp.toPx()
+                    drawIntoCanvas { canvas ->
+                        val paint = Paint().apply {
+                            isAntiAlias = true
+                            color = glowColor.toArgb()
+                            maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+                        }
+                        canvas.nativeCanvas.drawRoundRect(
+                            0f,
+                            offsetY,
+                            size.width,
+                            size.height + offsetY,
+                            radiusPx,
+                            radiusPx,
+                            paint,
+                        )
+                    }
+                }
+            },
+        )
+        .clip(shape)
+        .background(Brush.linearGradient(listOf(accentStart, accentEnd)))
+        .border(
+            width = 0.9.dp,
+            color = Color.White.copy(alpha = if (isLight) 0.48f else 0.22f),
+            shape = shape,
+        )
+}

@@ -1,6 +1,7 @@
 package com.example.joyit.feature.playlists
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,10 +41,8 @@ import com.example.joyit.core.designsystem.components.GlassButton
 import com.example.joyit.core.designsystem.components.GlassDialog
 import com.example.joyit.core.designsystem.components.GlassIconButton
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyTheme
-import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.domain.model.AudioItem
 import com.example.joyit.domain.model.Playlist
 import com.example.joyit.feature.audio.components.SongRow
@@ -183,8 +182,9 @@ private fun PlaylistRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
-    val artShape = RoundedCornerShape(if (isNeumorph) 12.dp else 2.dp)
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val artShape = RoundedCornerShape(if (isNeumorph || isNothing) 12.dp else 2.dp)
 
     Row(
         modifier = modifier
@@ -198,18 +198,24 @@ private fun PlaylistRow(
             modifier = Modifier
                 .size(52.dp)
                 .then(
-                    if (isNeumorph) {
-                        Modifier.neumorphicShadow(
-                            shape = artShape,
-                            offset = 3.dp,
-                            spread = 4.dp,
-                        )
-                    } else {
-                        Modifier
+                    when {
+                        isNothing -> Modifier
+                            .clip(artShape)
+                            .background(colors.nothingSurface)
+                            .border(1.dp, colors.nothingBorder, artShape)
+                        isNeumorph -> Modifier
+                            .neumorphicShadow(
+                                shape = artShape,
+                                offset = 3.dp,
+                                spread = 4.dp,
+                            )
+                            .clip(artShape)
+                            .background(colors.neuSurface)
+                        else -> Modifier
+                            .clip(artShape)
+                            .background(colors.backgroundTertiary)
                     },
-                )
-                .clip(artShape)
-                .background(if (isNeumorph) colors.neuSurface else colors.backgroundTertiary),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -261,7 +267,10 @@ fun PlaylistNameDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+    val fieldShape = RoundedCornerShape(if (isNeumorph || isNothing) 12.dp else 8.dp)
     var text by remember(visible, initial) { mutableStateOf(initial) }
     GlassDialog(
         visible = visible,
@@ -277,20 +286,28 @@ fun PlaylistNameDialog(
             onValueChange = { text = it.take(60) },
             singleLine = true,
             textStyle = JoyTheme.typography.bodyLarge.copy(color = colors.textPrimary),
-            cursorBrush = SolidColor(colors.textPrimary),
+            cursorBrush = SolidColor(accent),
             modifier = Modifier.fillMaxWidth(),
             decorationBox = { inner ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (isNeumorph) 12.dp else 8.dp))
-                        .background(if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.08f))
-                        .then(
-                            if (isNeumorph) {
-                                Modifier.neumorphicInset(cornerRadius = 12.dp, depth = 3.dp)
-                            } else {
-                                Modifier
+                        .clip(fieldShape)
+                        .background(
+                            when {
+                                isNothing -> colors.nothingCanvas
+                                isNeumorph -> colors.neuCanvas.copy(alpha = 0.78f)
+                                else -> colors.textPrimary.copy(alpha = 0.08f)
                             },
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = when {
+                                isNothing -> colors.nothingBorder
+                                isNeumorph -> accent.copy(alpha = 0.35f)
+                                else -> colors.dividerPrimary
+                            },
+                            shape = fieldShape,
                         )
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {

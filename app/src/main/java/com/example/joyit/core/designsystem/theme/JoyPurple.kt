@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.lerp
 
 /**
  * ===================================================================================
- * 24 Curated Theme Presets for both Liquid Glass & Solid Neumorph.
+ * 25 Curated Theme Presets for Liquid Glass, Solid Neumorph & Nothing UI.
  * Can be picked independently for Light/Dark Surface AND Button/Accent Color.
  * ===================================================================================
  */
@@ -22,6 +22,15 @@ enum class JoyColorPreset(
     val darkSurfaceLabel: String,
     val accentLabel: String,
 ) {
+    NOTHING_RED(
+        title = "Nothing Red",
+        subtitle = "Minimalist monochrome & crimson",
+        previewLight = Color(0xFFD71921),
+        previewDark = Color(0xFFD71921),
+        lightSurfaceLabel = "Pure Paper",
+        darkSurfaceLabel = "OLED Black",
+        accentLabel = "Nothing Red",
+    ),
     CORAL_STUDIO(
         title = "Coral Studio",
         subtitle = "Matte studio surface & signature coral",
@@ -338,6 +347,11 @@ object JoyPresetRegistry {
         }
 
         val (aStart, aEnd, aGlow, topBg, midBg, botBg, p0, p1, p2) = when (preset) {
+            JoyColorPreset.NOTHING_RED -> Tuple9(
+                Color(0xFFD71921), Color(0xFFFF3B44), Color(0xFFD71921),
+                Color(0xFFF3F3F6), Color(0xFFF7F7FA), Color(0xFFFAFAFC),
+                Color(0xFFEFEFF3), Color(0xFFF5F5F8), Color(0xFFFAFAFC),
+            )
             JoyColorPreset.CORAL_STUDIO -> Tuple9(
                 Color(0xFFF35627), Color(0xFFFF6D42), Color(0xFFF35627),
                 Color(0xFFEAECEF), Color(0xFFE7EAEF), Color(0xFFE6E9EF),
@@ -457,6 +471,7 @@ object JoyPresetRegistry {
         }
 
         val neuBase = when (preset) {
+            JoyColorPreset.NOTHING_RED -> Color(0xFFECECEF)
             JoyColorPreset.CORAL_STUDIO -> Color(0xFFE6E9EF)
             JoyColorPreset.ELECTRIC_BLUE -> Color(0xFFE6EAF3)
             JoyColorPreset.WARM_CREAM -> Color(0xFFEAE5DC)
@@ -471,6 +486,7 @@ object JoyPresetRegistry {
         val neuDarkShadow = lerp(neuBase, Color(0xFF7B859A), 0.34f)
 
         val darkInk = preset in setOf(
+            JoyColorPreset.NOTHING_RED,
             JoyColorPreset.CORAL_STUDIO,
             JoyColorPreset.ELECTRIC_BLUE,
             JoyColorPreset.WARM_CREAM,
@@ -573,6 +589,11 @@ object JoyPresetRegistry {
         }
 
         val (aStart, aEnd, aGlow, topBg, midBg, botBg, p0, p1, p2) = when (preset) {
+            JoyColorPreset.NOTHING_RED -> Tuple9(
+                Color(0xFFD71921), Color(0xFFFF3B44), Color(0xFFD71921),
+                Color(0xFF101013), Color(0xFF08080A), Color(0xFF000000),
+                Color(0xFF141418), Color(0xFF0B0B0E), Color(0xFF000000),
+            )
             JoyColorPreset.CORAL_STUDIO -> Tuple9(
                 Color(0xFFF35627), Color(0xFFFF7043), Color(0xFFF35627),
                 Color(0xFF28292C), Color(0xFF232427), Color(0xFF1F2022),
@@ -706,6 +727,7 @@ object JoyPresetRegistry {
         val neuDarkShadow = lerp(neuBase, Color.Black, 0.56f)
 
         val neutralInk = preset in setOf(
+            JoyColorPreset.NOTHING_RED,
             JoyColorPreset.CORAL_STUDIO,
             JoyColorPreset.ELECTRIC_BLUE,
             JoyColorPreset.OBSIDIAN_SLATE,
@@ -793,6 +815,78 @@ fun JoyColors.withTheme(
         JoyPresetRegistry.spec(accentPreset, isLight)
     } else {
         s
+    }
+
+    if (uiStyle == JoyUiStyle.NOTHING) {
+        val pureCanvas = if (isLight) Color(0xFFF3F3F5) else Color(0xFF000000)
+        val pureSurface = if (isLight) Color(0xFFFFFFFF) else Color(0xFF0E0E11)
+        val pureElevated = if (isLight) Color(0xFFEAEAEF) else Color(0xFF17171B)
+        val usePureMono = preset == JoyColorPreset.NOTHING_RED ||
+                preset == JoyColorPreset.PURE_MONOCHROME ||
+                preset == JoyColorPreset.CORAL_STUDIO
+        val canvas = if (usePureMono) pureCanvas else lerp(pureCanvas, s.background, 0.24f)
+        val surface = if (usePureMono) pureSurface else lerp(pureSurface, s.backgroundSecondary, 0.18f)
+        val elevated = if (usePureMono) pureElevated else lerp(pureElevated, s.backgroundTertiary, 0.22f)
+        val border = if (isLight) {
+            lerp(Color(0xFFD8D8DF), a.accentStart, 0.04f)
+        } else {
+            lerp(Color(0xFF28282E), a.accentEnd, 0.05f)
+        }
+        val dot = if (isLight) Color(0xFFC2C2CA) else Color(0xFF33333B)
+        val textMain = if (isLight) Color(0xFF101014) else Color(0xFFFFFFFF)
+        val textSub = if (isLight) Color(0xFF565660) else Color(0xFFA6A6B0)
+        val textMuted = if (isLight) Color(0xFF8C8C96) else Color(0xFF6E6E78)
+        val textOff = if (isLight) Color(0xFFB8B8C0) else Color(0xFF4A4A52)
+        return copy(
+            uiStyle = JoyUiStyle.NOTHING,
+            background = canvas,
+            backgroundSecondary = surface,
+            backgroundTertiary = elevated,
+            glassPrimary = surface,
+            glassElevated = elevated,
+            glassFloating = surface,
+            glassOverlay = elevated,
+            glassBorder = border,
+            glassHighlight = Color.Transparent,
+            textPrimary = textMain,
+            textSecondary = textSub,
+            textTertiary = textMuted,
+            textDisabled = textOff,
+            iconPrimary = textMain,
+            iconSecondary = textSub,
+            iconDisabled = textOff,
+            dividerPrimary = border,
+            dividerSecondary = border.copy(alpha = 0.55f),
+            progressActive = if (isLight) a.accentStart else a.accentEnd,
+            progressTrack = dot.copy(alpha = 0.50f),
+            bufferTrack = dot,
+            controlGlass = surface,
+            shadow = Color.Black.copy(alpha = if (isLight) 0.08f else 0.50f),
+            scrim = Color.Black.copy(alpha = if (isLight) 0.36f else 0.72f),
+            accentStart = a.accentStart,
+            accentEnd = a.accentEnd,
+            accentGlow = a.accentGlow,
+            iconGlassFill = surface,
+            iconGlassBorder = border,
+            barFill = surface,
+            barIdle = textSub,
+            barText = textMain,
+            restingPillFill = a.accentStart,
+            backdropStops = listOf(0.0f to canvas, 1.0f to canvas),
+            playerStops = listOf(0.0f to canvas, 0.55f to canvas, 1.0f to canvas),
+            playerTintStrength = 0.14f,
+            videoSeekActive = a.accentEnd,
+            neuCanvas = canvas,
+            neuSurface = surface,
+            neuInset = elevated,
+            neuShadowLight = Color.White.copy(alpha = if (isLight) 0.65f else 0.06f),
+            neuShadowDark = border,
+            nothingCanvas = canvas,
+            nothingSurface = surface,
+            nothingSurfaceElevated = elevated,
+            nothingBorder = border,
+            nothingDot = dot,
+        )
     }
 
     if (uiStyle == JoyUiStyle.NEUMORPH) {

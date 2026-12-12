@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -25,13 +26,10 @@ val LocalJoyUiStyle = staticCompositionLocalOf { JoyUiStyle.NEUMORPH }
 object JoyTheme {
     val colors: JoyColors
         @Composable @ReadOnlyComposable get() = LocalJoyColors.current
-
     val typography: JoyTypography
         @Composable @ReadOnlyComposable get() = LocalJoyTypography.current
-
     val shapes: JoyShapes
         @Composable @ReadOnlyComposable get() = LocalJoyShapes.current
-
     val uiStyle: JoyUiStyle
         @Composable @ReadOnlyComposable get() = LocalJoyUiStyle.current
 }
@@ -44,6 +42,7 @@ fun JoyTheme(
     darkPreset: JoyColorPreset = JoyColorPreset.CORAL_STUDIO,
     lightAccentPreset: JoyColorPreset? = null,
     darkAccentPreset: JoyColorPreset? = null,
+    fontPreset: JoyFontPreset = JoyFontPreset.SYSTEM,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -55,7 +54,7 @@ fun JoyTheme(
     val activeAccent = if (darkTheme) darkAccentPreset else lightAccentPreset
     val colors = (if (darkTheme) DarkJoyColors else LightJoyColors)
         .withTheme(preset = activePreset, uiStyle = uiStyle, accentPreset = activeAccent)
-    val typography = DefaultJoyTypography
+    val typography = remember(fontPreset) { joyTypography(fontPreset) }
 
     val materialColors = if (darkTheme) {
         darkColorScheme(

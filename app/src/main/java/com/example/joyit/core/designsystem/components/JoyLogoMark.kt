@@ -31,7 +31,7 @@ import kotlin.math.sin
 /**
  * Concept 2 ("Sonic Reel") brand mark:
  * Circular outer medallion with Cinema frame + film notches + grooved vinyl disc + soundwave + coral play.
- * Adapts automatically to Light/Dark, Neumorph/Glass, and any active Surface/Accent preset.
+ * Adapts automatically to Light/Dark, Glass / Neumorph / Nothing UI, and any active Surface/Accent preset.
  */
 @Composable
 fun JoyLogoMark(
@@ -45,21 +45,26 @@ fun JoyLogoMark(
     val colors = JoyTheme.colors
     val isLight = colors.isLight
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accentStart = JoyAccent.start
     val accentEnd = JoyAccent.end
     val accentGlow = JoyAccent.glow
     val accentBrush = Brush.linearGradient(listOf(accentStart, accentEnd))
 
-    val baseSurface = if (isNeumorph) colors.neuSurface else colors.glassElevated
-    val recessedFill = if (isNeumorph) {
-        colors.neuInset
-    } else {
-        if (isLight) lerp(colors.backgroundSecondary, accentStart, 0.08f) else Color.Black.copy(alpha = 0.28f)
+    val baseSurface = when {
+        isNothing -> colors.nothingSurface
+        isNeumorph -> colors.neuSurface
+        else -> colors.glassElevated
     }
-    val discFill = if (isNeumorph) {
-        if (isLight) colors.neuSurface else lerp(colors.neuSurface, Color.White, 0.03f)
-    } else {
-        if (isLight) Color.White.copy(alpha = 0.85f) else colors.backgroundSecondary.copy(alpha = 0.90f)
+    val frameFill = when {
+        isNothing -> if (isLight) colors.backgroundSecondary else colors.nothingCanvas
+        isNeumorph -> if (isLight) lerp(colors.neuSurface, colors.backgroundSecondary, 0.45f) else lerp(colors.neuSurface, Color.Black, 0.24f)
+        else -> if (isLight) lerp(colors.backgroundSecondary, accentStart, 0.08f) else Color.Black.copy(alpha = 0.28f)
+    }
+    val discFill = when {
+        isNothing -> colors.nothingSurfaceElevated
+        isNeumorph -> if (isLight) colors.neuSurface else lerp(colors.neuSurface, Color.White, 0.04f)
+        else -> if (isLight) Color.White.copy(alpha = 0.85f) else colors.backgroundSecondary.copy(alpha = 0.90f)
     }
 
     Box(modifier = modifier.size(size)) {
@@ -71,7 +76,7 @@ fun JoyLogoMark(
             val circleRadius = minOf(w, h) / 2f
             val sqRadius = cornerRadius.toPx()
 
-            // 1. Outer Neumorphic / Glass Circular Base
+            // 1. Outer Circular Base (elevated drop shadow in Neumorph, crisp 1dp frame in Nothing)
             if (isNeumorph) {
                 val shadowOffset = (w * 0.048f).coerceAtLeast(2.dp.toPx())
                 val shadowBlur = (w * 0.095f).coerceAtLeast(4.dp.toPx())
@@ -114,13 +119,17 @@ fun JoyLogoMark(
                 }
             }
 
-            val rimWidth = (w * 0.011f).coerceAtLeast(0.8.dp.toPx())
-            val rimBrush = Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = if (isLight) 0.78f else 0.14f),
-                    colors.neuShadowDark.copy(alpha = if (isLight) 0.16f else 0.42f),
-                ),
-            )
+            val rimWidth = if (isNothing) 1.dp.toPx() else (w * 0.011f).coerceAtLeast(0.8.dp.toPx())
+            val rimBrush = if (isNothing) {
+                Brush.linearGradient(listOf(colors.nothingBorder, colors.nothingBorder))
+            } else {
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (isLight) 0.78f else 0.14f),
+                        colors.neuShadowDark.copy(alpha = if (isLight) 0.16f else 0.42f),
+                    ),
+                )
+            }
 
             if (isCircle) {
                 drawCircle(
@@ -146,7 +155,7 @@ fun JoyLogoMark(
                 )
             }
 
-            // 2. Recessed Widescreen Cinema Frame fitted inside Circular Medallion
+            // 2. Clean Cinema Frame fitted inside Circular Medallion (zero inner shadows)
             val frameW = if (isCircle) w * 0.68f else w * 0.72f
             val frameH = if (isCircle) h * 0.52f else h * 0.56f
             val frameLeft = cx - frameW / 2f
@@ -154,29 +163,30 @@ fun JoyLogoMark(
             val frameCorner = frameH * 0.22f
 
             drawRoundRect(
-                color = recessedFill,
+                color = frameFill,
                 topLeft = Offset(frameLeft, frameTop),
                 size = Size(frameW, frameH),
                 cornerRadius = CornerRadius(frameCorner, frameCorner),
             )
             drawRoundRect(
-                brush = Brush.verticalGradient(
-                    listOf(
-                        colors.neuShadowDark.copy(alpha = if (isLight) 0.34f else 0.65f),
-                        colors.neuShadowLight.copy(alpha = if (isLight) 0.65f else 0.14f),
-                    ),
-                ),
+                color = if (isNothing) {
+                    colors.nothingBorder
+                } else if (isLight) {
+                    colors.dividerPrimary.copy(alpha = 0.75f)
+                } else {
+                    Color.White.copy(alpha = 0.10f)
+                },
                 topLeft = Offset(frameLeft, frameTop),
                 size = Size(frameW, frameH),
                 cornerRadius = CornerRadius(frameCorner, frameCorner),
-                style = Stroke(width = (w * 0.012f).coerceAtLeast(0.8.dp.toPx())),
+                style = Stroke(width = (w * 0.011f).coerceAtLeast(0.8.dp.toPx())),
             )
 
             // Film sprocket notches on left & right inside cinema frame
-            val notchColor = if (isLight) {
-                colors.neuShadowDark.copy(alpha = 0.45f)
-            } else {
-                Color.Black.copy(alpha = 0.55f)
+            val notchColor = when {
+                isNothing -> colors.textTertiary.copy(alpha = 0.55f)
+                isLight -> colors.neuShadowDark.copy(alpha = 0.40f)
+                else -> Color.White.copy(alpha = 0.22f)
             }
             if (compact) {
                 val notchW = frameW * 0.042f
@@ -203,20 +213,22 @@ fun JoyLogoMark(
                 }
             }
 
-            // 3. Coral Soundwave Arc & Pulse hugging the Vinyl Disc
+            // 3. Accent Soundwave Arc & Pulse hugging the Vinyl Disc
             val discRadius = frameH * 0.39f
             val waveBaseRadius = discRadius * 1.15f
             val waveStroke = (w * 0.024f).coerceAtLeast(1.4.dp.toPx())
 
-            drawIntoCanvas { canvas ->
-                val glowPaint = Paint().apply {
-                    isAntiAlias = true
-                    color = accentGlow.copy(alpha = if (isLight) 0.24f else 0.42f).toArgb()
-                    maskFilter = BlurMaskFilter((w * 0.05f).coerceAtLeast(3.dp.toPx()), BlurMaskFilter.Blur.NORMAL)
-                    style = Paint.Style.STROKE
-                    strokeWidth = waveStroke * 1.9f
+            if (!isNothing) {
+                drawIntoCanvas { canvas ->
+                    val glowPaint = Paint().apply {
+                        isAntiAlias = true
+                        color = accentGlow.copy(alpha = if (isLight) 0.24f else 0.42f).toArgb()
+                        maskFilter = BlurMaskFilter((w * 0.05f).coerceAtLeast(3.dp.toPx()), BlurMaskFilter.Blur.NORMAL)
+                        style = Paint.Style.STROKE
+                        strokeWidth = waveStroke * 1.9f
+                    }
+                    canvas.nativeCanvas.drawCircle(cx, cy, waveBaseRadius, glowPaint)
                 }
-                canvas.nativeCanvas.drawCircle(cx, cy, waveBaseRadius, glowPaint)
             }
 
             val arcAngles = listOf(128f to 104f, -52f to 104f)
@@ -250,24 +262,26 @@ fun JoyLogoMark(
             }
 
             // 4. Raised Circular Audio Vinyl Disc
-            drawIntoCanvas { canvas ->
-                val discShadowPaint = Paint().apply {
-                    isAntiAlias = true
-                    color = colors.neuShadowDark.copy(alpha = if (isLight) 0.48f else 0.78f).toArgb()
-                    maskFilter = BlurMaskFilter((w * 0.045f).coerceAtLeast(2.dp.toPx()), BlurMaskFilter.Blur.NORMAL)
+            if (!isNothing) {
+                drawIntoCanvas { canvas ->
+                    val discShadowPaint = Paint().apply {
+                        isAntiAlias = true
+                        color = colors.neuShadowDark.copy(alpha = if (isLight) 0.44f else 0.72f).toArgb()
+                        maskFilter = BlurMaskFilter((w * 0.045f).coerceAtLeast(2.dp.toPx()), BlurMaskFilter.Blur.NORMAL)
+                    }
+                    val dOff = (w * 0.018f).coerceAtLeast(1.dp.toPx())
+                    canvas.nativeCanvas.drawCircle(cx + dOff, cy + dOff, discRadius, discShadowPaint)
                 }
-                val dOff = (w * 0.018f).coerceAtLeast(1.dp.toPx())
-                canvas.nativeCanvas.drawCircle(cx + dOff, cy + dOff, discRadius, discShadowPaint)
             }
             drawCircle(
                 color = discFill,
                 radius = discRadius,
                 center = Offset(cx, cy),
             )
-            val grooveColor = if (isLight) {
-                colors.neuShadowDark.copy(alpha = 0.24f)
-            } else {
-                Color.White.copy(alpha = 0.07f)
+            val grooveColor = when {
+                isNothing -> colors.nothingBorder
+                isLight -> colors.neuShadowDark.copy(alpha = 0.24f)
+                else -> Color.White.copy(alpha = 0.07f)
             }
             drawCircle(
                 color = grooveColor,
@@ -287,23 +301,27 @@ fun JoyLogoMark(
             // Inner Raised Center Hub
             val hubRadius = discRadius * 0.47f
             drawCircle(
-                color = if (isNeumorph) baseSurface else discFill,
+                color = if (isNeumorph || isNothing) baseSurface else discFill,
                 radius = hubRadius,
                 center = Offset(cx, cy),
             )
             drawCircle(
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (isLight) 0.80f else 0.14f),
-                        colors.neuShadowDark.copy(alpha = if (isLight) 0.18f else 0.48f),
-                    ),
-                ),
+                brush = if (isNothing) {
+                    Brush.linearGradient(listOf(colors.nothingBorder, colors.nothingBorder))
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (isLight) 0.80f else 0.14f),
+                            colors.neuShadowDark.copy(alpha = if (isLight) 0.18f else 0.48f),
+                        ),
+                    )
+                },
                 radius = hubRadius,
                 center = Offset(cx, cy),
                 style = Stroke(width = (w * 0.009f).coerceAtLeast(0.7.dp.toPx())),
             )
 
-            // 5. Rounded Glowing Coral Play Triangle in Center Hub
+            // 5. Rounded Glowing Play Triangle in Center Hub
             val playR = hubRadius * 0.80f
             val playCenterX = cx + playR * 0.08f
             val left = playCenterX - playR * 0.40f
@@ -323,13 +341,15 @@ fun JoyLogoMark(
                 close()
             }
 
-            drawIntoCanvas { canvas ->
-                val glowPaint = Paint().apply {
-                    isAntiAlias = true
-                    color = accentGlow.copy(alpha = if (isLight) 0.30f else 0.46f).toArgb()
-                    maskFilter = BlurMaskFilter((w * 0.032f).coerceAtLeast(2.dp.toPx()), BlurMaskFilter.Blur.NORMAL)
+            if (!isNothing) {
+                drawIntoCanvas { canvas ->
+                    val glowPaint = Paint().apply {
+                        isAntiAlias = true
+                        color = accentGlow.copy(alpha = if (isLight) 0.30f else 0.46f).toArgb()
+                        maskFilter = BlurMaskFilter((w * 0.032f).coerceAtLeast(2.dp.toPx()), BlurMaskFilter.Blur.NORMAL)
+                    }
+                    canvas.nativeCanvas.drawCircle(playCenterX, cy, playR * 0.62f, glowPaint)
                 }
-                canvas.nativeCanvas.drawCircle(playCenterX, cy, playR * 0.62f, glowPaint)
             }
             drawPath(path = playPath, brush = accentBrush)
         }

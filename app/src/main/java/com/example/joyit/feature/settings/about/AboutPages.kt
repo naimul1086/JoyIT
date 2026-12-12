@@ -44,16 +44,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.joyit.core.designsystem.components.GlassIconBadge
 import com.example.joyit.core.designsystem.components.GlassIconButton
 import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyDimensions
@@ -69,6 +70,7 @@ fun SettingsSubPage(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val h = JoyDimensions.ScreenHorizontal
     BackHandler(onBack = onBack)
     Column(
@@ -87,13 +89,14 @@ fun SettingsSubPage(
                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
                 contentDescription = "Back",
                 onClick = onBack,
-                size = if (isNeumorph) 42.dp else 40.dp,
+                size = if (isNeumorph || isNothing) 42.dp else 40.dp,
                 iconSize = 20.dp,
             )
-            if (isNeumorph) {
+            if (isNeumorph || isNothing) {
                 Text(
                     text = title.uppercase(),
                     style = JoyTheme.typography.labelMedium.copy(
+                        fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
                         fontSize = 14.sp,
                         letterSpacing = 2.2.sp,
                         fontWeight = FontWeight.Medium,
@@ -132,10 +135,17 @@ private fun InfoCard(
     title: String?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val isNeumorph = JoyTheme.colors.isNeumorph
+    val colors = JoyTheme.colors
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     GlassSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = if (isNeumorph) RoundedCornerShape(22.dp) else JoyTheme.shapes.card,
+        shape = when {
+            isNothing -> RoundedCornerShape(18.dp)
+            isNeumorph -> RoundedCornerShape(22.dp)
+            else -> JoyTheme.shapes.card
+        },
+        fill = if (isNothing) colors.nothingSurface else colors.glassPrimary,
         elevation = if (isNeumorph) 7.dp else 4.dp,
     ) {
         Column(
@@ -144,9 +154,16 @@ private fun InfoCard(
         ) {
             if (title != null) {
                 Text(
-                    text = title,
-                    style = JoyTheme.typography.titleMedium,
-                    color = JoyTheme.colors.textPrimary,
+                    text = if (isNothing) "// ${title.uppercase()}" else title,
+                    style = if (isNothing) {
+                        JoyTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.0.sp,
+                        )
+                    } else {
+                        JoyTheme.typography.titleMedium
+                    },
+                    color = colors.textPrimary,
                 )
             }
             content()
@@ -189,8 +206,15 @@ private fun FactRow(label: String, value: String) {
 @Composable
 private fun BulletLine(text: String) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(text = "•", style = JoyTheme.typography.bodyMedium, color = colors.textSecondary)
+        Text(
+            text = if (colors.isNothing) "//" else "•",
+            style = JoyTheme.typography.bodyMedium.copy(
+                fontFamily = if (colors.isNothing) FontFamily.Monospace else JoyTheme.typography.bodyMedium.fontFamily,
+            ),
+            color = if (colors.isNothing) accent else colors.textSecondary,
+        )
         Text(
             text = text,
             style = JoyTheme.typography.bodyMedium,
@@ -206,17 +230,36 @@ private fun Chip(text: String) {
     Box(
         modifier = Modifier
             .then(
-                if (colors.isNeumorph) {
-                    Modifier.neumorphicInset(JoyTheme.shapes.pill)
-                } else {
-                    Modifier
+                when {
+                    colors.isNothing -> Modifier
+                        .clip(JoyTheme.shapes.pill)
+                        .background(colors.nothingCanvas)
+                        .border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill)
+                    colors.isNeumorph -> Modifier
+                        .neumorphicShadow(
+                            shape = JoyTheme.shapes.pill,
+                            surfaceColor = colors.neuSurface,
+                            offset = 2.5.dp,
+                            blur = 5.dp,
+                            cornerRadius = 20.dp,
+                        )
+                        .clip(JoyTheme.shapes.pill)
+                    else -> Modifier
                         .clip(JoyTheme.shapes.pill)
                         .background(colors.textPrimary.copy(alpha = 0.08f))
                 },
             )
             .padding(horizontal = 12.dp, vertical = 7.dp),
     ) {
-        Text(text = text, style = JoyTheme.typography.bodySmall, color = colors.textPrimary)
+        Text(
+            text = text,
+            style = if (colors.isNothing) {
+                JoyTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+            } else {
+                JoyTheme.typography.bodySmall
+            },
+            color = colors.textPrimary,
+        )
     }
 }
 
@@ -250,12 +293,11 @@ private fun NavRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (colors.isNeumorph) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .neumorphicInset(CircleShape),
-                contentAlignment = Alignment.Center,
+        if (colors.isNeumorph || colors.isNothing) {
+            GlassIconBadge(
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                elevation = 3.dp,
             ) {
                 Icon(
                     imageVector = icon,
@@ -296,12 +338,15 @@ fun CreatorPhoto(size: Dp, modifier: Modifier = Modifier) {
         modifier = modifier
             .size(size)
             .then(
-                if (colors.isNeumorph) {
-                    Modifier
-                        .neumorphicShadow(CircleShape, elevation = 6.dp, offset = 3.5.dp)
+                when {
+                    colors.isNothing -> Modifier
                         .clip(CircleShape)
-                } else {
-                    Modifier
+                        .background(colors.nothingSurface)
+                        .border(1.dp, colors.nothingBorder, CircleShape)
+                    colors.isNeumorph -> Modifier
+                        .neumorphicShadow(CircleShape, elevation = 6.dp, offset = 3.5.dp, isCircle = true)
+                        .clip(CircleShape)
+                    else -> Modifier
                         .clip(CircleShape)
                         .background(colors.backgroundTertiary)
                         .border(1.dp, colors.dividerPrimary, CircleShape)
@@ -333,15 +378,21 @@ fun AboutCard(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
             .glassClickable(onClick = onClick),
-        shape = if (isNeumorph) RoundedCornerShape(22.dp) else JoyTheme.shapes.card,
+        shape = when {
+            isNothing -> RoundedCornerShape(18.dp)
+            isNeumorph -> RoundedCornerShape(22.dp)
+            else -> JoyTheme.shapes.card
+        },
+        fill = if (isNothing) colors.nothingSurface else colors.glassPrimary,
         elevation = if (isNeumorph) 7.dp else 4.dp,
     ) {
         Row(
-            modifier = Modifier.padding(if (isNeumorph) 16.dp else 14.dp),
+            modifier = Modifier.padding(if (isNeumorph || isNothing) 16.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -376,13 +427,20 @@ fun AboutHubPage(
     onTeamInfo: () -> Unit,
     onCreator: () -> Unit,
 ) {
-    val isNeumorph = JoyTheme.colors.isNeumorph
+    val colors = JoyTheme.colors
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     SettingsSubPage(title = "About", onBack = onBack, contentPadding = contentPadding) {
         GlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .glassClickable(onClick = onCreator),
-            shape = if (isNeumorph) RoundedCornerShape(22.dp) else JoyTheme.shapes.card,
+            shape = when {
+                isNothing -> RoundedCornerShape(18.dp)
+                isNeumorph -> RoundedCornerShape(22.dp)
+                else -> JoyTheme.shapes.card
+            },
+            fill = if (isNothing) colors.nothingSurface else colors.glassPrimary,
             elevation = if (isNeumorph) 7.dp else 4.dp,
         ) {
             Row(
@@ -395,18 +453,18 @@ fun AboutHubPage(
                     Text(
                         text = "Learn about the creator",
                         style = JoyTheme.typography.titleMedium,
-                        color = JoyTheme.colors.textPrimary,
+                        color = colors.textPrimary,
                     )
                     Text(
                         text = "MD Naimul Islam",
                         style = JoyTheme.typography.bodyMedium,
-                        color = JoyTheme.colors.textSecondary,
+                        color = colors.textSecondary,
                     )
                 }
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = JoyTheme.colors.iconSecondary,
+                    tint = colors.iconSecondary,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -436,7 +494,7 @@ fun PlayerInfoPage(
     SettingsSubPage(title = "Player info", onBack = onBack, contentPadding = contentPadding) {
         InfoCard(title = "JoyIT") {
             Text(
-                text = "A clean, monochrome video and music player for the files on your phone.",
+                text = "A clean, modern video and music player for the files on your phone.",
                 style = JoyTheme.typography.bodyMedium,
                 color = JoyTheme.colors.textSecondary,
             )
@@ -461,7 +519,8 @@ fun PlayerInfoPage(
             BulletLine("Subtitles and audio tracks, with an equalizer for video and music")
             BulletLine("Playlists, favorites and selecting many files at once")
             BulletLine("Rename, share, delete with a Recycle bin")
-            BulletLine("Light, dark or system theme with Liquid Glass & Solid Neumorph")
+            BulletLine("Light, dark or system theme with Liquid Glass, Solid Neumorph & Nothing UI")
+            BulletLine("12 custom app typography fonts with live instant preview")
         }
     }
 }
@@ -501,13 +560,13 @@ private fun TeamLogo(size: Dp) {
             .size(size)
             .then(
                 if (colors.isNeumorph) {
-                    Modifier.neumorphicShadow(CircleShape, elevation = 8.dp, offset = 4.dp)
+                    Modifier.neumorphicShadow(CircleShape, elevation = 8.dp, offset = 4.dp, isCircle = true)
                 } else {
                     Modifier
                 },
             )
             .clip(CircleShape)
-            .background(colors.backgroundTertiary)
+            .background(if (colors.isNothing) colors.nothingSurface else colors.backgroundTertiary)
             .border(2.dp, JoyAccent.brush, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
@@ -553,10 +612,16 @@ fun TeamInfoPage(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     SettingsSubPage(title = "Team info", onBack = onBack, contentPadding = contentPadding) {
         GlassSurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = if (isNeumorph) RoundedCornerShape(22.dp) else JoyTheme.shapes.card,
+            shape = when {
+                isNothing -> RoundedCornerShape(18.dp)
+                isNeumorph -> RoundedCornerShape(22.dp)
+                else -> JoyTheme.shapes.card
+            },
+            fill = if (isNothing) colors.nothingSurface else colors.glassPrimary,
             elevation = if (isNeumorph) 7.dp else 4.dp,
         ) {
             Column(
@@ -583,8 +648,12 @@ fun TeamInfoPage(
         }
 
         Text(
-            text = "Core team",
-            style = JoyTheme.typography.bodySmall,
+            text = if (isNothing) "// CORE TEAM" else "Core team",
+            style = if (isNothing) {
+                JoyTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.2.sp)
+            } else {
+                JoyTheme.typography.bodySmall
+            },
             color = colors.textSecondary,
             modifier = Modifier.padding(start = 4.dp, top = 4.dp),
         )
@@ -615,8 +684,12 @@ fun TeamInfoPage(
         }
 
         Text(
-            text = "People who always inspire me",
-            style = JoyTheme.typography.bodySmall,
+            text = if (isNothing) "// INSPIRATION" else "People who always inspire me",
+            style = if (isNothing) {
+                JoyTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.2.sp)
+            } else {
+                JoyTheme.typography.bodySmall
+            },
             color = colors.textSecondary,
             modifier = Modifier.padding(start = 4.dp, top = 4.dp),
         )

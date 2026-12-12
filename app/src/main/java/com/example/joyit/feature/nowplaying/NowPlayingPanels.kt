@@ -1,6 +1,7 @@
 package com.example.joyit.feature.nowplaying
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ fun QueuePanel(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val accentOnInk = if (accent.luminance() > 0.65f) Color(0xFF111111) else Color.White
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (currentIndex - 1).coerceAtLeast(0))
@@ -58,12 +61,82 @@ fun QueuePanel(
     ) {
         LazyColumn(
             state = listState,
-            contentPadding = if (isNeumorph) PaddingValues(horizontal = 16.dp, vertical = 10.dp) else PaddingValues(0.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isNeumorph) 10.dp else 0.dp),
+            contentPadding = if (isNeumorph || isNothing) PaddingValues(horizontal = 16.dp, vertical = 10.dp) else PaddingValues(0.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isNeumorph || isNothing) 10.dp else 0.dp),
         ) {
             itemsIndexed(queue, key = { index, _ -> index }) { index, entry ->
                 val isCurrent = index == currentIndex
-                if (isNeumorph) {
+                if (isNothing) {
+                    val cardShape = RoundedCornerShape(16.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(if (isCurrent) accent.copy(alpha = 0.12f) else colors.nothingSurface)
+                            .border(
+                                width = 1.dp,
+                                color = if (isCurrent) accent else colors.nothingBorder,
+                                shape = cardShape,
+                            )
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { onSelect(index) },
+                            )
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        GlassIconBadge(
+                            modifier = Modifier.size(30.dp),
+                            shape = CircleShape,
+                            elevation = 0.dp,
+                            floating = false,
+                        ) {
+                            Text(
+                                text = "${index + 1}",
+                                style = JoyTheme.typography.labelMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                ),
+                                color = if (isCurrent) accent else colors.textTertiary,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = entry.title,
+                                style = if (isCurrent) JoyTheme.typography.titleMedium else JoyTheme.typography.bodyLarge,
+                                color = if (isCurrent) accent else colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (entry.subtitle.isNotBlank()) {
+                                Text(
+                                    text = entry.subtitle,
+                                    style = JoyTheme.typography.bodySmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (isCurrent) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(colors.accentStart, colors.accentEnd))),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                EqualizerBars(
+                                    playing = isPlaying,
+                                    color = accentOnInk,
+                                )
+                            }
+                        }
+                    }
+                } else if (isNeumorph) {
                     val cardShape = RoundedCornerShape(18.dp)
                     Row(
                         modifier = Modifier
@@ -159,14 +232,14 @@ fun QueuePanel(
                         Text(
                             text = "${index + 1}",
                             style = JoyTheme.typography.bodySmall,
-                            color = colors.textTertiary,
+                            color = if (isCurrent) accent else colors.textTertiary,
                             modifier = Modifier.widthIn(min = 28.dp),
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = entry.title,
                                 style = if (isCurrent) JoyTheme.typography.titleMedium else JoyTheme.typography.bodyLarge,
-                                color = colors.textPrimary,
+                                color = if (isCurrent) accent else colors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -180,7 +253,7 @@ fun QueuePanel(
                                 )
                             }
                         }
-                        if (isCurrent) EqualizerBars(playing = isPlaying)
+                        if (isCurrent) EqualizerBars(playing = isPlaying, color = accent)
                     }
                 }
             }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -54,7 +55,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -245,6 +248,8 @@ fun NowPlayingLyricsCard(
 ) {
     val colors = JoyTheme.colors
     val isLight = colors.isLight
+    val isNothing = colors.isNothing
+    val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     val listState = rememberLazyListState()
     var isSyncStudio by remember(document.rawText) { mutableStateOf(false) }
 
@@ -267,18 +272,25 @@ fun NowPlayingLyricsCard(
         }
     }
 
+    val cardShape = if (isNothing) RoundedCornerShape(18.dp) else JoyTheme.shapes.panel
     val cardFill = when {
+        isNothing -> colors.nothingSurface
         colors.isNeumorph -> colors.neuSurface
         isLight -> Color.White.copy(alpha = 0.48f)
         else -> Color(0xFF141122).copy(alpha = 0.56f)
+    }
+    val cardBorder = if (isNothing) {
+        colors.nothingBorder
+    } else {
+        colors.glassBorder.copy(alpha = if (isLight) 0.72f else 0.30f)
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(JoyTheme.shapes.panel)
+            .clip(cardShape)
             .background(cardFill)
-            .border(1.dp, colors.glassBorder.copy(alpha = if (isLight) 0.72f else 0.30f), JoyTheme.shapes.panel)
+            .border(1.dp, cardBorder, cardShape)
             .padding(14.dp),
     ) {
         if (isSyncStudio && !document.isEmpty) {
@@ -332,7 +344,10 @@ fun NowPlayingLyricsCard(
                 ) {
                     Text(
                         text = "${document.source.label} · ${if (document.isSynced) "Synced" else "Plain text"}",
-                        style = JoyTheme.typography.labelMedium.copy(fontSize = 11.sp),
+                        style = JoyTheme.typography.labelMedium.copy(
+                            fontSize = 11.sp,
+                            fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
+                        ),
                         color = accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -380,8 +395,8 @@ fun NowPlayingLyricsCard(
                                 .padding(horizontal = 9.dp, vertical = 4.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Rounded.Sync, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-                                Text("Tap to Sync", style = JoyTheme.typography.labelMedium.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = Color.White)
+                                Icon(Icons.Rounded.Sync, contentDescription = null, tint = onAccent, modifier = Modifier.size(12.dp))
+                                Text("Tap to Sync", style = JoyTheme.typography.labelMedium.copy(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold), color = onAccent)
                             }
                         }
                         if (durationMs > 5_000L) {
@@ -423,8 +438,13 @@ fun NowPlayingLyricsCard(
                                 .fillMaxWidth()
                                 .clip(JoyTheme.shapes.small)
                                 .then(
-                                    if (isActive) Modifier.background(accent.copy(alpha = if (isLight) 0.14f else 0.22f))
-                                    else Modifier,
+                                    if (isActive) {
+                                        Modifier
+                                            .background(accent.copy(alpha = if (isLight) 0.14f else 0.22f))
+                                            .then(if (isNothing) Modifier.border(1.dp, accent, JoyTheme.shapes.small) else Modifier)
+                                    } else {
+                                        Modifier
+                                    },
                                 )
                                 .clickable(
                                     enabled = line.timestampMs != null,
@@ -481,6 +501,8 @@ fun DeviceLyricsPickerDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     var search by remember(visible) { mutableStateOf("") }
     val filtered = remember(files, search) {
         val q = search.trim()
@@ -505,8 +527,18 @@ fun DeviceLyricsPickerDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(JoyTheme.shapes.pill)
-                    .background(colors.textPrimary.copy(alpha = if (colors.isLight) 0.06f else 0.10f))
-                    .border(0.75.dp, colors.glassBorder.copy(alpha = 0.45f), JoyTheme.shapes.pill)
+                    .background(
+                        when {
+                            isNothing -> colors.nothingCanvas
+                            colors.isNeumorph -> colors.neuCanvas.copy(alpha = 0.78f)
+                            else -> colors.textPrimary.copy(alpha = if (colors.isLight) 0.06f else 0.10f)
+                        },
+                    )
+                    .border(
+                        width = if (isNothing) 1.dp else 0.75.dp,
+                        color = if (isNothing) colors.nothingBorder else colors.glassBorder.copy(alpha = 0.45f),
+                        shape = JoyTheme.shapes.pill,
+                    )
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -579,12 +611,19 @@ fun DeviceLyricsPickerDialog(
                                 .fillMaxWidth()
                                 .clip(JoyTheme.shapes.button)
                                 .background(
-                                    if (item.isBestMatch) accent.copy(alpha = if (colors.isLight) 0.11f else 0.18f)
-                                    else colors.textPrimary.copy(alpha = if (colors.isLight) 0.05f else 0.08f),
+                                    when {
+                                        item.isBestMatch -> accent.copy(alpha = if (colors.isLight) 0.11f else 0.18f)
+                                        isNothing -> colors.nothingCanvas
+                                        else -> colors.textPrimary.copy(alpha = if (colors.isLight) 0.05f else 0.08f)
+                                    },
                                 )
                                 .border(
-                                    width = 0.75.dp,
-                                    color = if (item.isBestMatch) accent.copy(alpha = 0.45f) else colors.glassBorder.copy(alpha = 0.35f),
+                                    width = if (isNothing) 1.dp else 0.75.dp,
+                                    color = when {
+                                        item.isBestMatch -> accent.copy(alpha = if (isNothing) 1f else 0.45f)
+                                        isNothing -> colors.nothingBorder
+                                        else -> colors.glassBorder.copy(alpha = 0.35f)
+                                    },
                                     shape = JoyTheme.shapes.button,
                                 )
                                 .glassClickable { onSelectFile(item) }
@@ -630,7 +669,7 @@ fun DeviceLyricsPickerDialog(
                                     Text(
                                         text = "Match",
                                         style = JoyTheme.typography.labelMedium.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                                        color = Color.White,
+                                        color = onAccent,
                                     )
                                 }
                             }
@@ -652,6 +691,8 @@ private fun LyricsSyncStudio(
     onSave: (List<String>, List<Long>) -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     var currentIdx by remember { mutableIntStateOf(0) }
     val stamps = remember(rawLines) { mutableStateListOf<Long>() }
     val isDone = currentIdx >= rawLines.size
@@ -670,7 +711,10 @@ private fun LyricsSyncStudio(
         ) {
             Text(
                 text = "Tap-to-Sync · ${minOf(currentIdx + 1, rawLines.size)}/${rawLines.size}",
-                style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = JoyTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
+                ),
                 color = accent,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -725,7 +769,7 @@ private fun LyricsSyncStudio(
                     Text(
                         text = "Mark Line Now (${formatDuration(positionMs)})",
                         style = JoyTheme.typography.titleMedium.copy(fontSize = 14.sp),
-                        color = Color.White,
+                        color = onAccent,
                     )
                 }
             }
@@ -736,7 +780,8 @@ private fun LyricsSyncStudio(
                         .weight(1f)
                         .height(36.dp)
                         .clip(JoyTheme.shapes.pill)
-                        .background(colors.textPrimary.copy(alpha = 0.08f))
+                        .background(if (isNothing) colors.nothingCanvas else colors.textPrimary.copy(alpha = 0.08f))
+                        .then(if (isNothing) Modifier.border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill) else Modifier)
                         .glassClickable(enabled = stamps.isNotEmpty()) {
                             if (stamps.isNotEmpty()) {
                                 val prev = stamps.removeAt(stamps.lastIndex)
@@ -757,7 +802,8 @@ private fun LyricsSyncStudio(
                             .weight(1f)
                             .height(36.dp)
                             .clip(JoyTheme.shapes.pill)
-                            .background(colors.textPrimary.copy(alpha = 0.08f))
+                            .background(if (isNothing) colors.nothingCanvas else colors.textPrimary.copy(alpha = 0.08f))
+                            .then(if (isNothing) Modifier.border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill) else Modifier)
                             .glassClickable {
                                 val stamp = stamps.lastOrNull()?.plus(500L) ?: positionMs
                                 stamps.add(stamp)
@@ -777,8 +823,18 @@ private fun LyricsSyncStudio(
                         .height(36.dp)
                         .clip(JoyTheme.shapes.pill)
                         .background(
-                            if (stamps.isNotEmpty()) accent.copy(alpha = 0.22f)
-                            else colors.textPrimary.copy(alpha = 0.06f),
+                            when {
+                                stamps.isNotEmpty() -> accent.copy(alpha = 0.22f)
+                                isNothing -> colors.nothingCanvas
+                                else -> colors.textPrimary.copy(alpha = 0.06f)
+                            },
+                        )
+                        .then(
+                            if (isNothing) {
+                                Modifier.border(1.dp, if (stamps.isNotEmpty()) accent else colors.nothingBorder, JoyTheme.shapes.pill)
+                            } else {
+                                Modifier
+                            },
                         )
                         .glassClickable(enabled = stamps.isNotEmpty()) {
                             val finalStamps = stamps.toMutableList()
@@ -809,6 +865,7 @@ fun EditLyricsDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     var text by remember(visible, initialText) { mutableStateOf(initialText) }
 
     GlassDialog(
@@ -825,8 +882,18 @@ fun EditLyricsDialog(
                 .fillMaxWidth()
                 .heightIn(min = 140.dp, max = 230.dp)
                 .clip(JoyTheme.shapes.button)
-                .background(colors.textPrimary.copy(alpha = 0.06f))
-                .border(0.8.dp, colors.glassBorder.copy(alpha = 0.5f), JoyTheme.shapes.button)
+                .background(
+                    when {
+                        isNothing -> colors.nothingCanvas
+                        colors.isNeumorph -> colors.neuCanvas.copy(alpha = 0.78f)
+                        else -> colors.textPrimary.copy(alpha = 0.06f)
+                    },
+                )
+                .border(
+                    width = if (isNothing) 1.dp else 0.8.dp,
+                    color = if (isNothing) colors.nothingBorder else colors.glassBorder.copy(alpha = 0.5f),
+                    shape = JoyTheme.shapes.button,
+                )
                 .padding(12.dp),
         ) {
             if (text.isEmpty()) {
@@ -856,24 +923,36 @@ private fun SmallGlassActionChip(
     onClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     Row(
         modifier = Modifier
             .clip(JoyTheme.shapes.pill)
             .background(
-                brush = if (primary) JoyAccent.brush else Brush.linearGradient(
-                    listOf(lerp(colors.glassPrimary, accent, 0.14f), lerp(colors.glassPrimary, accent, 0.14f)),
-                ),
+                brush = when {
+                    primary -> JoyAccent.brush
+                    colors.isNothing -> Brush.linearGradient(listOf(colors.nothingCanvas, colors.nothingCanvas))
+                    else -> Brush.linearGradient(
+                        listOf(lerp(colors.glassPrimary, accent, 0.14f), lerp(colors.glassPrimary, accent, 0.14f)),
+                    )
+                },
+            )
+            .then(
+                if (!primary && colors.isNothing) {
+                    Modifier.border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill)
+                } else {
+                    Modifier
+                },
             )
             .glassClickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = if (primary) Color.White else colors.iconPrimary, modifier = Modifier.size(14.dp))
+        Icon(icon, contentDescription = null, tint = if (primary) onAccent else colors.iconPrimary, modifier = Modifier.size(14.dp))
         Text(
             text = label,
             style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = if (primary) Color.White else colors.textPrimary,
+            color = if (primary) onAccent else colors.textPrimary,
         )
     }
 }
@@ -887,7 +966,14 @@ private fun MiniTextAction(
     Box(
         modifier = Modifier
             .clip(JoyTheme.shapes.pill)
-            .background(colors.textPrimary.copy(alpha = 0.08f))
+            .background(if (colors.isNothing) colors.nothingCanvas else colors.textPrimary.copy(alpha = 0.08f))
+            .then(
+                if (colors.isNothing) {
+                    Modifier.border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill)
+                } else {
+                    Modifier
+                },
+            )
             .glassClickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {

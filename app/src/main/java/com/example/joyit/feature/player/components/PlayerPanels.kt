@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,7 +73,6 @@ import com.example.joyit.core.designsystem.components.GlassSegmentedControl
 import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
@@ -97,10 +97,12 @@ fun PlayerPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.scrim.copy(alpha = 0.36f))
+            .background(colors.scrim.copy(alpha = if (isNothing) 0.46f else 0.36f))
             .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
     ) {
         val landscape = maxWidth > maxHeight
@@ -125,8 +127,8 @@ fun PlayerPanel(
             modifier = panelModifier.pointerInput(Unit) { detectTapGestures(onTap = { }) },
             shape = JoyTheme.shapes.panel,
             fill = playerGlassFill(),
-            elevation = 12.dp,
-            floating = true,
+            elevation = if (isNothing) 0.dp else 12.dp,
+            floating = !isNothing,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -147,7 +149,7 @@ fun PlayerPanel(
                                 .size(34.dp)
                                 .glassClickable(onClick = onBackClick),
                             shape = CircleShape,
-                            elevation = 2.dp,
+                            elevation = if (isNothing) 0.dp else 2.dp,
                             floating = false,
                         ) {
                             Icon(
@@ -172,7 +174,7 @@ fun PlayerPanel(
                             .size(34.dp)
                             .glassClickable(onClick = onDismiss),
                         shape = CircleShape,
-                        elevation = 2.dp,
+                        elevation = if (isNothing) 0.dp else 2.dp,
                         floating = false,
                     ) {
                         Icon(
@@ -187,8 +189,8 @@ fun PlayerPanel(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(0.7.dp)
-                        .background(colors.dividerSecondary),
+                        .height(if (isNothing) 1.dp else 0.7.dp)
+                        .background(if (isNothing) colors.nothingBorder else colors.dividerSecondary),
                 )
 
                 Column(
@@ -219,6 +221,7 @@ private fun OptionRow(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val rowShape = JoyTheme.shapes.small
 
@@ -226,13 +229,29 @@ private fun OptionRow(
         !selected -> Modifier
             .clip(rowShape)
             .background(Color.Transparent)
-        isNeumorph -> Modifier
-            .neumorphicInset(
-                shape = rowShape,
-                insetColor = lerp(colors.neuInset, accent, if (colors.isLight) 0.14f else 0.18f),
-                depth = 2.dp,
-                blur = 5.dp,
+        isNothing -> Modifier
+            .clip(rowShape)
+            .background(accent.copy(alpha = if (colors.isLight) 0.12f else 0.16f))
+            .border(1.dp, accent.copy(alpha = 0.72f), rowShape)
+        isNeumorph -> {
+            val activeSurface = lerp(
+                colors.neuSurfaceElevated,
+                accent,
+                if (colors.isLight) 0.14f else 0.20f,
             )
+            Modifier
+                .neumorphicShadow(
+                    shape = rowShape,
+                    surfaceColor = activeSurface,
+                    offset = 1.8.dp,
+                    blur = 4.dp,
+                    cornerRadius = 12.dp,
+                    floating = false,
+                )
+                .clip(rowShape)
+                .background(activeSurface)
+                .border(0.6.dp, accent.copy(alpha = 0.45f), rowShape)
+        }
         else -> Modifier
             .clip(rowShape)
             .background(accent.copy(alpha = 0.14f))
@@ -336,6 +355,7 @@ fun SubtitlePanel(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var tab by remember { mutableIntStateOf(initialTab) }
     var browsingDevice by remember { mutableStateOf(false) }
@@ -354,20 +374,32 @@ fun SubtitlePanel(
             }
         }
 
-        val searchBoxMod = if (isNeumorph) {
-            Modifier
+        val searchBoxMod = when {
+            isNothing -> Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .height(38.dp)
-                .neumorphicInset(
-                    shape = JoyTheme.shapes.pill,
-                    insetColor = colors.neuInset,
-                    depth = 2.5.dp,
-                    blur = 5.dp,
-                )
+                .clip(JoyTheme.shapes.pill)
+                .background(colors.nothingCanvas)
+                .border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill)
                 .padding(horizontal = 12.dp)
-        } else {
-            Modifier
+            isNeumorph -> Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .height(38.dp)
+                .neumorphicShadow(
+                    shape = JoyTheme.shapes.pill,
+                    surfaceColor = colors.neuSurfaceElevated,
+                    offset = 1.5.dp,
+                    blur = 4.dp,
+                    cornerRadius = 50.dp,
+                    floating = false,
+                )
+                .clip(JoyTheme.shapes.pill)
+                .background(colors.neuSurfaceElevated)
+                .border(0.6.dp, colors.dividerSecondary.copy(alpha = 0.55f), JoyTheme.shapes.pill)
+                .padding(horizontal = 12.dp)
+            else -> Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .height(38.dp)
@@ -377,32 +409,40 @@ fun SubtitlePanel(
                 .padding(horizontal = 12.dp)
         }
 
-        val browseBtnMod = if (isNeumorph) {
-            val raisedPill = lerp(
-                colors.neuSurface,
-                Color.White,
-                if (colors.isLight) 0.58f else 0.12f,
-            )
-            Modifier
+        val browseBtnMod = when {
+            isNothing -> Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .height(38.dp)
-                .neumorphicShadow(
-                    shape = JoyTheme.shapes.pill,
-                    surfaceColor = raisedPill,
-                    offset = 2.5.dp,
-                    blur = 5.5.dp,
-                    cornerRadius = 50.dp,
-                    floating = true,
-                )
                 .clip(JoyTheme.shapes.pill)
-                .border(
-                    0.6.dp,
-                    Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
-                    JoyTheme.shapes.pill,
+                .background(colors.nothingCanvas)
+                .border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill)
+            isNeumorph -> {
+                val raisedPill = lerp(
+                    colors.neuSurface,
+                    Color.White,
+                    if (colors.isLight) 0.58f else 0.12f,
                 )
-        } else {
-            Modifier
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .height(38.dp)
+                    .neumorphicShadow(
+                        shape = JoyTheme.shapes.pill,
+                        surfaceColor = raisedPill,
+                        offset = 2.5.dp,
+                        blur = 5.5.dp,
+                        cornerRadius = 50.dp,
+                        floating = true,
+                    )
+                    .clip(JoyTheme.shapes.pill)
+                    .border(
+                        0.6.dp,
+                        Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                        JoyTheme.shapes.pill,
+                    )
+            }
+            else -> Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .height(38.dp)
@@ -422,7 +462,7 @@ fun SubtitlePanel(
                         .size(34.dp)
                         .glassClickable(onClick = onScanDeviceSubtitles),
                     shape = CircleShape,
-                    elevation = 2.dp,
+                    elevation = if (isNothing) 0.dp else 2.dp,
                     floating = false,
                 ) {
                     Icon(
@@ -533,6 +573,8 @@ fun SubtitlePanel(
                 ) {
                     items(filtered, key = { "${it.uri}_${it.displayName}" }) { sub ->
                         val badgeFill = when {
+                            isNothing && sub.isBestMatch -> accent.copy(alpha = 0.16f)
+                            isNothing -> colors.nothingCanvas
                             isNeumorph && sub.isBestMatch -> lerp(
                                 lerp(colors.neuSurface, Color.White, if (colors.isLight) 0.58f else 0.12f),
                                 accent,
@@ -548,6 +590,17 @@ fun SubtitlePanel(
                                 .fillMaxWidth()
                                 .clip(JoyTheme.shapes.small)
                                 .background(if (sub.isBestMatch) accent.copy(alpha = 0.08f) else Color.Transparent)
+                                .then(
+                                    if (isNothing && sub.isBestMatch) {
+                                        Modifier.border(
+                                            1.dp,
+                                            accent.copy(alpha = 0.62f),
+                                            JoyTheme.shapes.small,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -562,7 +615,7 @@ fun SubtitlePanel(
                                 modifier = Modifier.size(32.dp),
                                 shape = CircleShape,
                                 fill = badgeFill,
-                                elevation = 3.dp,
+                                elevation = if (isNothing) 0.dp else 3.dp,
                                 floating = false,
                             ) {
                                 Icon(
@@ -593,6 +646,17 @@ fun SubtitlePanel(
                                             modifier = Modifier
                                                 .clip(JoyTheme.shapes.pill)
                                                 .background(accent.copy(alpha = 0.18f))
+                                                .then(
+                                                    if (isNothing) {
+                                                        Modifier.border(
+                                                            1.dp,
+                                                            accent.copy(alpha = 0.65f),
+                                                            JoyTheme.shapes.pill,
+                                                        )
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                )
                                                 .padding(horizontal = 6.dp, vertical = 1.dp),
                                         ) {
                                             Text(
@@ -600,6 +664,7 @@ fun SubtitlePanel(
                                                 style = JoyTheme.typography.labelMedium.copy(
                                                     fontSize = 9.5.sp,
                                                     fontWeight = FontWeight.SemiBold,
+                                                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
                                                 ),
                                                 color = accent,
                                             )
@@ -608,7 +673,10 @@ fun SubtitlePanel(
                                 }
                                 Text(
                                     text = "${sub.folderName} · ${formatSize(sub.sizeBytes)} · ${sub.extension}",
-                                    style = JoyTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                    style = JoyTheme.typography.bodySmall.copy(
+                                        fontSize = 11.sp,
+                                        fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.bodySmall.fontFamily,
+                                    ),
                                     color = colors.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -664,32 +732,40 @@ fun SubtitlePanel(
                 )
             }
 
-            val addSubMod = if (isNeumorph) {
-                val raisedBtn = lerp(
-                    colors.neuSurface,
-                    Color.White,
-                    if (colors.isLight) 0.58f else 0.12f,
-                )
-                Modifier
+            val addSubMod = when {
+                isNothing -> Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .heightIn(min = 48.dp)
-                    .neumorphicShadow(
-                        shape = JoyTheme.shapes.button,
-                        surfaceColor = raisedBtn,
-                        offset = 2.5.dp,
-                        blur = 6.dp,
-                        cornerRadius = 14.dp,
-                        floating = true,
-                    )
                     .clip(JoyTheme.shapes.button)
-                    .border(
-                        0.6.dp,
-                        Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
-                        JoyTheme.shapes.button,
+                    .background(accent.copy(alpha = 0.12f))
+                    .border(1.dp, accent.copy(alpha = 0.72f), JoyTheme.shapes.button)
+                isNeumorph -> {
+                    val raisedBtn = lerp(
+                        colors.neuSurface,
+                        Color.White,
+                        if (colors.isLight) 0.58f else 0.12f,
                     )
-            } else {
-                Modifier
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .heightIn(min = 48.dp)
+                        .neumorphicShadow(
+                            shape = JoyTheme.shapes.button,
+                            surfaceColor = raisedBtn,
+                            offset = 2.5.dp,
+                            blur = 6.dp,
+                            cornerRadius = 14.dp,
+                            floating = true,
+                        )
+                        .clip(JoyTheme.shapes.button)
+                        .border(
+                            0.6.dp,
+                            Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                            JoyTheme.shapes.button,
+                        )
+                }
+                else -> Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .heightIn(min = 48.dp)
@@ -758,6 +834,7 @@ fun SubtitlePanel(
 @Composable
 private fun SubtitleStylePreview(prefs: SubtitlePrefs) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     val isThemeSync = prefs.color == SubtitleTextColor.THEME
     val themeAccent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val previewTextColor = when {
@@ -787,7 +864,11 @@ private fun SubtitleStylePreview(prefs: SubtitlePrefs) {
             .height(44.dp)
             .clip(JoyTheme.shapes.small)
             .background(Color(0xFF14111D))
-            .border(0.7.dp, colors.dividerSecondary, JoyTheme.shapes.small),
+            .border(
+                width = if (isNothing) 1.dp else 0.7.dp,
+                color = if (isNothing) colors.nothingBorder else colors.dividerSecondary,
+                shape = JoyTheme.shapes.small,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -818,6 +899,7 @@ private fun SubtitleColorRow(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val pillShape = JoyTheme.shapes.pill
     val selectedInk = if (colors.accentEnd.luminance() > 0.62f) Color(0xFF141418) else Color.White
 
@@ -832,6 +914,11 @@ private fun SubtitleColorRow(
             val isSelected = option == selected
             val isTheme = option == SubtitleTextColor.THEME
             val pillMod = when {
+                isSelected && isNothing -> Modifier
+                    .height(32.dp)
+                    .clip(pillShape)
+                    .background(JoyAccent.brush)
+                    .border(1.dp, colors.accentEnd, pillShape)
                 isSelected -> Modifier
                     .height(32.dp)
                     .accentGlowShadow(
@@ -849,6 +936,11 @@ private fun SubtitleColorRow(
                             Modifier
                         },
                     )
+                isNothing -> Modifier
+                    .height(32.dp)
+                    .clip(pillShape)
+                    .background(colors.nothingCanvas)
+                    .border(1.dp, colors.nothingBorder, pillShape)
                 isNeumorph -> {
                     val raisedPill = lerp(
                         colors.neuSurface,
@@ -931,6 +1023,7 @@ private fun StyleLabel(text: String) {
 private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val pillShape = JoyTheme.shapes.pill
     val selectedInk = if (colors.accentEnd.luminance() > 0.62f) Color(0xFF141418) else Color.White
 
@@ -943,6 +1036,12 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
         options.forEach { option ->
             val isSelected = option == selected
             val chipMod = when {
+                isSelected && isNothing -> Modifier
+                    .weight(1f)
+                    .height(32.dp)
+                    .clip(pillShape)
+                    .background(JoyAccent.brush)
+                    .border(1.dp, colors.accentEnd, pillShape)
                 isSelected -> Modifier
                     .weight(1f)
                     .height(32.dp)
@@ -961,6 +1060,12 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
                             Modifier
                         },
                     )
+                isNothing -> Modifier
+                    .weight(1f)
+                    .height(32.dp)
+                    .clip(pillShape)
+                    .background(colors.nothingCanvas)
+                    .border(1.dp, colors.nothingBorder, pillShape)
                 isNeumorph -> {
                     val raisedPill = lerp(
                         colors.neuSurface,
@@ -1013,6 +1118,7 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
 @Composable
 fun InfoPanel(rows: List<InfoRow>, onDismiss: () -> Unit) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     PlayerPanel(title = "Video Info", onDismiss = onDismiss) {
         Spacer(modifier = Modifier.height(6.dp))
         if (rows.isEmpty()) {
@@ -1038,7 +1144,10 @@ fun InfoPanel(rows: List<InfoRow>, onDismiss: () -> Unit) {
                 )
                 Text(
                     text = row.value,
-                    style = JoyTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    style = JoyTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.bodyMedium.fontFamily,
+                    ),
                     color = colors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
@@ -1058,6 +1167,7 @@ fun VideoMenu(
     onPictureInPicture: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
+    val isNothing = JoyTheme.colors.isNothing
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1072,8 +1182,8 @@ fun VideoMenu(
                 .pointerInput(Unit) { detectTapGestures(onTap = { }) },
             shape = JoyTheme.shapes.card,
             fill = playerGlassFill(),
-            elevation = 12.dp,
-            floating = true,
+            elevation = if (isNothing) 0.dp else 12.dp,
+            floating = !isNothing,
         ) {
             Column(modifier = Modifier.padding(vertical = 6.dp)) {
                 MenuRow(Icons.Rounded.Speed, "Playback speed", formatSpeed(speed), onSpeed)
@@ -1091,6 +1201,7 @@ fun VideoMenu(
 @Composable
 private fun MenuRow(icon: ImageVector, label: String, trailing: String?, onClick: () -> Unit) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1107,12 +1218,20 @@ private fun MenuRow(icon: ImageVector, label: String, trailing: String?, onClick
         GlassIconBadge(
             modifier = Modifier.size(32.dp),
             shape = CircleShape,
-            elevation = 3.dp,
+            elevation = if (isNothing) 0.dp else 3.dp,
             floating = false,
         ) {
             Icon(icon, contentDescription = null, tint = colors.iconPrimary, modifier = Modifier.size(17.dp))
         }
         Text(label, style = JoyTheme.typography.bodyLarge, color = colors.textPrimary, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, style = JoyTheme.typography.bodyMedium, color = colors.textSecondary)
+        if (trailing != null) {
+            Text(
+                trailing,
+                style = JoyTheme.typography.bodyMedium.copy(
+                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.bodyMedium.fontFamily,
+                ),
+                color = colors.textSecondary,
+            )
+        }
     }
 }

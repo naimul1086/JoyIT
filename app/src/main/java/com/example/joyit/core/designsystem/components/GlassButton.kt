@@ -26,19 +26,23 @@ fun GlassButton(
     fill: Color = JoyTheme.colors.controlGlass,
 ) {
     val colors = JoyTheme.colors
-    val resolvedFill = if (colors.isNeumorph && fill == colors.controlGlass) {
-        colors.neuSurface
-    } else {
-        fill
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+    val resolvedFill = when {
+        colors.isNothing && fill == colors.controlGlass -> colors.nothingSurface
+        colors.isNeumorph && fill == colors.controlGlass -> colors.neuSurface
+        else -> fill
     }
-
     GlassSurface(
         modifier = modifier
             .heightIn(min = JoyDimensions.MinTouchTarget)
             .glassClickable(enabled = enabled, onClick = onClick),
         shape = JoyTheme.shapes.button,
         fill = resolvedFill,
-        elevation = if (colors.isNeumorph) 5.dp else 6.dp,
+        elevation = when {
+            colors.isNothing -> 0.dp
+            colors.isNeumorph -> 5.dp
+            else -> 6.dp
+        },
         floating = false,
     ) {
         Row(
@@ -52,7 +56,7 @@ fun GlassButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (enabled) colors.iconPrimary else colors.iconDisabled,
+                    tint = if (enabled) accent else colors.iconDisabled,
                     modifier = Modifier.size(20.dp),
                 )
             }

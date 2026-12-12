@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
     <style name="Theme.JoyIT" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">#16181D</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
@@ -9,8 +8,7 @@
 
     <style name="Theme.JoyIT.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#16181D</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/app_logo_night</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
         <item name="postSplashScreenTheme">@style/Theme.JoyIT</item>
     </style>
-
 </resources>

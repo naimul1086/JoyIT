@@ -23,7 +23,7 @@ import com.example.joyit.core.designsystem.theme.JoyTheme
 fun EqualizerBars(
     playing: Boolean,
     modifier: Modifier = Modifier,
-    color: Color = JoyTheme.colors.iconPrimary,
+    color: Color = if (JoyTheme.colors.isLight) JoyTheme.colors.accentStart else JoyTheme.colors.accentEnd,
     barsSize: Dp = 22.dp,
 ) {
     val transition = rememberInfiniteTransition(label = "equalizer")
@@ -38,7 +38,6 @@ fun EqualizerBars(
             label = "bar$index",
         )
     }
-
     Canvas(modifier = modifier.size(barsSize)) {
         val barWidth = this.size.width / 7f
         bars.forEachIndexed { index, state ->

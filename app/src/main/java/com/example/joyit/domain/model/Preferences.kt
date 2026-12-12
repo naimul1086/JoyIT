@@ -17,6 +17,15 @@ data class AudioPrefs(
     val ascending: Boolean = false,
 )
 
+enum class NowPlayingArtworkStyle(
+    val title: String,
+    val subtitle: String,
+) {
+    CLASSIC("Classic Stage", "Vinyl artwork disc & centered controls"),
+    COVER_FLOW("3D CoverFlow", "Fanned 3D album cards & floating dock"),
+    POSTER_QUEUE("Poster & Queue", "Top player card, inline queue & hero poster"),
+}
+
 enum class SubtitleSize(val label: String, val fraction: Float) {
     SMALL("S", 0.042f),
     MEDIUM("M", 0.0533f),

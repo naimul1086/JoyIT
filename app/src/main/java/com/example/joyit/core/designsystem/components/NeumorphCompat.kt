@@ -8,105 +8,42 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.joyit.core.designsystem.neumorph.neumorphicFlatWell
+import com.example.joyit.core.designsystem.neumorph.neumorphicShadow as baseNeumorphicShadow
 
 @Composable
 fun Modifier.neumorphicShadow(
-    shape: Shape,
-    elevation: Dp,
-    offset: Dp = 3.dp,
+    shape: Shape = RoundedCornerShape(20.dp),
+    elevation: Dp = 6.dp,
+    offset: Dp = 6.dp,
     spread: Dp = 0.dp,
-    blur: Dp = 6.dp,
-    cornerRadius: Dp = 12.dp,
+    blur: Dp = 13.dp,
+    cornerRadius: Dp = 20.dp,
     depth: Dp = 4.dp,
     isCircle: Boolean = false,
-): Modifier = this.neumorphicShadow(shape, offset = offset)
-
-@Composable
-fun Modifier.neumorphicShadow(
-    shape: Shape,
-    spread: Dp,
-    offset: Dp = 3.dp,
-    blur: Dp = 6.dp,
-    cornerRadius: Dp = 12.dp,
     surfaceColor: Color? = null,
-    isCircle: Boolean = false,
-): Modifier = this.neumorphicShadow(shape, offset = offset)
+    floating: Boolean = false,
+): Modifier = this.baseNeumorphicShadow(
+    shape = shape,
+    surfaceColor = surfaceColor,
+    offset = offset,
+    blur = blur,
+    cornerRadius = cornerRadius,
+    isCircle = isCircle,
+    floating = floating,
+)
 
 @Composable
-fun Modifier.neumorphicShadow(
-    shape: Shape,
-    depth: Dp,
-    offset: Dp = 3.dp,
-    blur: Dp = 6.dp,
-    cornerRadius: Dp = 12.dp,
-    isCircle: Boolean = false,
-): Modifier = this.neumorphicShadow(shape, offset = offset)
-
-@Composable
-fun Modifier.neumorphicShadow(
-    cornerRadius: Dp,
-    offset: Dp = 3.dp,
-    blur: Dp = 6.dp,
-    spread: Dp = 0.dp,
+fun Modifier.neumorphicInset(
+    shape: Shape = RoundedCornerShape(12.dp),
     elevation: Dp = 4.dp,
     depth: Dp = 4.dp,
-    isCircle: Boolean = false,
-): Modifier = this.neumorphicShadow(
-    shape = if (isCircle) CircleShape else RoundedCornerShape(cornerRadius),
-    offset = offset,
-)
-
-@Composable
-fun Modifier.neumorphicInset(
-    shape: Shape,
-    elevation: Dp,
-    offset: Dp = 2.dp,
-    blur: Dp = 5.dp,
-    cornerRadius: Dp = 12.dp,
-    depth: Dp = 4.dp,
-    insetColor: Color? = null,
-    isCircle: Boolean = false,
-): Modifier = this.neumorphicInset(
-    shape = shape,
-    insetColor = insetColor,
-    offset = offset,
-    blur = blur,
-    cornerRadius = cornerRadius,
-    isCircle = isCircle,
-)
-
-@Composable
-fun Modifier.neumorphicInset(
-    shape: Shape,
-    depth: Dp,
     offset: Dp = 2.dp,
     blur: Dp = 5.dp,
     cornerRadius: Dp = 12.dp,
     insetColor: Color? = null,
     isCircle: Boolean = false,
-): Modifier = this.neumorphicInset(
-    shape = shape,
-    insetColor = insetColor,
-    offset = offset,
-    blur = blur,
-    cornerRadius = cornerRadius,
-    isCircle = isCircle,
-)
-
-@Composable
-fun Modifier.neumorphicInset(
-    cornerRadius: Dp,
-    depth: Dp = 4.dp,
-    elevation: Dp = 4.dp,
-    offset: Dp = 2.dp,
-    blur: Dp = 5.dp,
-    insetColor: Color? = null,
-    isCircle: Boolean = false,
-): Modifier = this.neumorphicInset(
-    shape = if (isCircle) CircleShape else RoundedCornerShape(cornerRadius),
-    insetColor = insetColor,
-    offset = offset,
-    blur = blur,
-    cornerRadius = cornerRadius,
-    isCircle = isCircle,
+): Modifier = this.neumorphicFlatWell(
+    shape = if (isCircle) CircleShape else shape,
+    surfaceColor = insetColor,
 )

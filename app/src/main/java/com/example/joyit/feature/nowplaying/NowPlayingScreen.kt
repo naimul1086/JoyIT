@@ -8,12 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +26,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +46,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -66,6 +70,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,18 +89,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -103,8 +104,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -129,6 +132,7 @@ import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.designsystem.theme.joyPlayerBackdropBrush
 import com.example.joyit.core.image.AudioArtwork
 import com.example.joyit.core.util.formatDuration
+import com.example.joyit.domain.model.NowPlayingArtworkStyle
 import com.example.joyit.feature.equalizer.EqualizerPanel
 import com.example.joyit.feature.equalizer.EqualizerViewModel
 import com.example.joyit.feature.files.LocalMediaActions
@@ -158,6 +162,7 @@ fun NowPlayingScreen(
     val isFavorite by viewModel.isFavorite.collectAsStateWithLifecycle()
     val sleepState by viewModel.sleepTimer.collectAsStateWithLifecycle()
     val vibeState by viewModel.vibeState.collectAsStateWithLifecycle()
+    val artworkStyle by viewModel.artworkStyle.collectAsStateWithLifecycle()
     val player by viewModel.player.collectAsStateWithLifecycle()
 
     val eqViewModel: EqualizerViewModel = hiltViewModel()
@@ -179,10 +184,12 @@ fun NowPlayingScreen(
     val scope = rememberCoroutineScope()
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val heroIconTint = if (accent.luminance() > 0.65f) Color(0xFF111111) else Color.White
     val context = LocalContext.current
+    val density = LocalDensity.current
     val volumeController = remember(context) { VolumeController(context) }
 
     LaunchedEffect(state.mediaId, state.uri, state.title) {
@@ -221,7 +228,7 @@ fun NowPlayingScreen(
     var showRemainingTime by remember { mutableStateOf(true) }
     var visualizerMode by rememberSaveable { mutableStateOf(false) }
 
-    if (visualizerMode && !lyricsOpen) {
+    if (visualizerMode && !lyricsOpen && artworkStyle == NowPlayingArtworkStyle.CLASSIC) {
         DisposableEffect(eqViewModel) {
             eqViewModel.startSpectrum()
             onDispose { eqViewModel.stopSpectrum() }
@@ -306,38 +313,86 @@ fun NowPlayingScreen(
     val secondaryInk = colors.textPrimary.copy(alpha = if (isLight) 0.68f else 0.74f)
     val inactiveAccent = accent.copy(alpha = if (isLight) 0.48f else 0.56f)
 
+    // Interactive swipe-down collapse back to MiniPlayer
+    val dragY = remember { Animatable(0f) }
+    val dismissThresholdPx = with(density) { 108.dp.toPx() }
+    val dragProgress = (dragY.value / (dismissThresholdPx * 2.2f)).coerceIn(0f, 1f)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backdrop),
+            .graphicsLayer {
+                translationY = dragY.value
+                val scale = 1f - (dragProgress * 0.06f)
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0.5f, 0.92f)
+            }
+            .clip(RoundedCornerShape(topStart = (dragProgress * 28f).dp, topEnd = (dragProgress * 28f).dp))
+            .background(backdrop)
+            .joyNothingDotMatrix(
+                enabled = isNothing,
+                dotColor = colors.textPrimary,
+            ),
     ) {
-        BoxWithConstraints(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars),
         ) {
-            val artSize = minOf(maxWidth - 72.dp, maxHeight * 0.34f, 308.dp)
-
+            // Top swipe handle & unified header
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
+                    .fillMaxWidth()
+                    .pointerInput(dismissThresholdPx) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (dragY.value >= dismissThresholdPx) {
+                                    onBack()
+                                } else {
+                                    scope.launch {
+                                        dragY.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 460f))
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                scope.launch {
+                                    dragY.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 460f))
+                                }
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                val next = (dragY.value + dragAmount).coerceAtLeast(0f)
+                                if (next > 0f || dragAmount > 0f) {
+                                    change.consume()
+                                    scope.launch { dragY.snapTo(next) }
+                                }
+                            },
+                        )
+                    }
+                    .padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 8.dp, bottom = 2.dp)
+                        .size(width = 38.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(colors.textPrimary.copy(alpha = if (isLight) 0.20f else 0.26f)),
+                )
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     NowPlayingStageIconButton(
                         icon = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = "Close player",
                         onClick = onBack,
-                        size = 44.dp,
+                        size = 42.dp,
                         iconSize = 24.dp,
-                        tint = if (isNeumorph) accent else colors.iconPrimary,
+                        tint = if (isNeumorph || isNothing) accent else colors.iconPrimary,
                     )
                     Column(
                         modifier = Modifier.weight(1f),
@@ -379,317 +434,466 @@ fun NowPlayingScreen(
                             }
                         }
                     }
-                    NowPlayingStageIconButton(
-                        icon = Icons.Rounded.MoreHoriz,
-                        contentDescription = "More options",
-                        onClick = { moreMenuOpen = true },
-                        size = 44.dp,
-                        iconSize = 22.dp,
-                        tint = if (isNeumorph) accent else colors.iconPrimary,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                AnimatedContent(
-                    targetState = lyricsOpen,
-                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(200)) },
-                    label = "stageContent",
-                ) { showingLyrics ->
-                    if (showingLyrics) {
-                        NowPlayingLyricsCard(
-                            document = lyricsDoc,
-                            hasCustom = hasCustomLyrics,
-                            offsetMs = lyricsOffsetMs,
-                            positionMs = shownPosition,
-                            durationMs = duration,
-                            accent = accent,
-                            onSeekTo = viewModel::seekTo,
-                            onImportFile = {
-                                deviceLyricsOpen = true
-                                lyricsViewModel.scanDeviceLyrics()
-                            },
-                            onOpenPasteEditor = { editLyricsOpen = true },
-                            onClearCustom = lyricsViewModel::clearCustom,
-                            onSaveStampedLrc = lyricsViewModel::saveStampedLrc,
-                            onAutoDistributeTiming = lyricsViewModel::autoDistributeTiming,
-                            onNudgeOffset = lyricsViewModel::nudgeOffset,
-                            onResetOffset = lyricsViewModel::resetOffset,
-                            modifier = Modifier
-                                .widthIn(max = 460.dp)
-                                .fillMaxWidth()
-                                .height(artSize),
-                        )
-                    } else {
-                        NowPlayingArtwork(
-                            uri = state.uri,
-                            isVideo = state.isVideo,
-                            isPlaying = state.isPlaying,
-                            progress = shownFraction,
-                            visualizerMode = visualizerMode,
-                            spectrum = spectrum,
-                            glowTint = if (artworkTint != null) tintColor else JoyAccent.glow,
-                            accent = accent,
-                            onToggleVisualizer = { visualizerMode = !visualizerMode },
-                            modifier = Modifier.size(artSize),
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                NowPlayingQuickToolsRow(
-                    voiceBoostBadge = voiceBoostState.badgeLabel,
-                    lyricsOpen = lyricsOpen,
-                    hasLyrics = !lyricsDoc.isEmpty,
-                    accent = accent,
-                    onVoiceBoostClick = { voiceBoostOpen = true },
-                    onLyricsToggle = { lyricsOpen = !lyricsOpen },
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = 460.dp)
-                        .fillMaxWidth(),
-                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = state.title,
-                                style = JoyTheme.typography.headlineLarge,
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                            )
-                            Text(
-                                text = state.subtitle,
-                                style = JoyTheme.typography.bodyLarge,
-                                color = secondaryInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        EqualizerBars(
-                            playing = state.isPlaying,
-                            color = if (state.isPlaying) accent else secondaryInk,
+                        NowPlayingStageIconButton(
+                            icon = Icons.Rounded.ViewCarousel,
+                            contentDescription = "Switch layout",
+                            onClick = {
+                                val all = NowPlayingArtworkStyle.entries
+                                val next = all[(artworkStyle.ordinal + 1) % all.size]
+                                viewModel.setArtworkStyle(next)
+                            },
+                            size = 42.dp,
+                            iconSize = 20.dp,
+                            active = artworkStyle != NowPlayingArtworkStyle.CLASSIC,
+                            tint = if (artworkStyle != NowPlayingArtworkStyle.CLASSIC || isNeumorph) {
+                                accent
+                            } else {
+                                colors.iconPrimary
+                            },
                         )
                         NowPlayingStageIconButton(
-                            icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                            onClick = { viewModel.toggleFavorite() },
-                            size = 44.dp,
+                            icon = Icons.Rounded.MoreHoriz,
+                            contentDescription = "More options",
+                            onClick = { moreMenuOpen = true },
+                            size = 42.dp,
                             iconSize = 22.dp,
-                            active = isFavorite,
-                            tint = when {
-                                isFavorite -> accent
-                                isNeumorph -> inactiveAccent
-                                else -> colors.iconPrimary
-                            },
+                            tint = if (isNeumorph || isNothing) accent else colors.iconPrimary,
                         )
                     }
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+            // Shared lyrics card builder used by all 3 layouts
+            val lyricsCard: @Composable (Modifier) -> Unit = { cardModifier ->
+                NowPlayingLyricsCard(
+                    document = lyricsDoc,
+                    hasCustom = hasCustomLyrics,
+                    offsetMs = lyricsOffsetMs,
+                    positionMs = shownPosition,
+                    durationMs = duration,
+                    accent = accent,
+                    onSeekTo = viewModel::seekTo,
+                    onImportFile = {
+                        deviceLyricsOpen = true
+                        lyricsViewModel.scanDeviceLyrics()
+                    },
+                    onOpenPasteEditor = { editLyricsOpen = true },
+                    onClearCustom = lyricsViewModel::clearCustom,
+                    onSaveStampedLrc = lyricsViewModel::saveStampedLrc,
+                    onAutoDistributeTiming = lyricsViewModel::autoDistributeTiming,
+                    onNudgeOffset = lyricsViewModel::nudgeOffset,
+                    onResetOffset = lyricsViewModel::resetOffset,
+                    modifier = cardModifier,
+                )
+            }
 
-                    GlassSeekBar(
-                        progress = shownFraction,
-                        buffered = snapshot.bufferedFraction,
+            AnimatedContent(
+                targetState = artworkStyle,
+                transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
+                label = "nowPlayingLayoutStyle",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { style ->
+                when (style) {
+                    NowPlayingArtworkStyle.COVER_FLOW -> CoverFlowStageLayout(
+                        state = state,
+                        accent = accent,
+                        secondaryInk = secondaryInk,
+                        isFavorite = isFavorite,
+                        shownFraction = shownFraction,
+                        bufferedFraction = snapshot.bufferedFraction,
+                        shownPosition = shownPosition,
+                        remaining = remaining,
+                        duration = duration,
+                        showRemainingTime = showRemainingTime,
+                        lyricsOpen = lyricsOpen,
+                        hasLyrics = !lyricsDoc.isEmpty,
+                        eqActive = eqState.enabled,
+                        modeActive = vibeState.isActive,
+                        sleepActive = sleepState != SleepTimerState.Off,
+                        sleepLabel = sleepLabel,
+                        voiceBoostBadge = voiceBoostState.badgeLabel,
+                        onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
                         onSeekPreview = { scrub = it },
                         onSeekCommit = { fraction ->
                             scrub = fraction
                             commitTick++
                             viewModel.seekTo((fraction * duration).toLong())
                         },
-                        enabled = duration > 0,
-                        activeColor = accent,
-                        trackColor = if (isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
-                        bufferColor = if (isLight) colors.textPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.36f),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = formatDuration(shownPosition),
-                            style = JoyTheme.typography.labelMedium,
-                            color = secondaryInk,
-                        )
-                        Text(
-                            text = if (showRemainingTime) "-${formatDuration(remaining)}" else formatDuration(duration),
-                            style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                            color = secondaryInk,
-                            modifier = Modifier
-                                .clip(JoyTheme.shapes.small)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = { showRemainingTime = !showRemainingTime },
-                                )
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        NowPlayingStageIconButton(
-                            icon = Icons.Rounded.Shuffle,
-                            contentDescription = if (state.shuffle) "Shuffle on" else "Shuffle off",
-                            onClick = { viewModel.toggleShuffle() },
-                            size = 44.dp,
-                            iconSize = 21.dp,
-                            active = state.shuffle,
-                            tint = when {
-                                state.shuffle -> accent
-                                isNeumorph -> inactiveAccent
-                                else -> colors.iconPrimary.copy(alpha = 0.45f)
-                            },
-                        )
-                        NowPlayingStageIconButton(
-                            icon = Icons.Rounded.SkipPrevious,
-                            contentDescription = "Previous",
-                            onClick = { viewModel.previous() },
-                            size = 54.dp,
-                            iconSize = 30.dp,
-                            tint = if (isNeumorph) accent else colors.iconPrimary,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(72.dp)
-                                .shadow(
-                                    elevation = 14.dp,
-                                    shape = CircleShape,
-                                    clip = false,
-                                    ambientColor = JoyAccent.glow,
-                                    spotColor = JoyAccent.glow,
-                                )
-                                .clip(CircleShape)
-                                .background(JoyAccent.brush)
-                                .border(
-                                    width = 1.dp,
-                                    color = Color.White.copy(alpha = if (isNeumorph) 0.28f else 0.35f),
-                                    shape = CircleShape,
-                                )
-                                .glassClickable(onClick = { viewModel.togglePlayPause() }),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (state.wantsPlayback) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (state.wantsPlayback) "Pause" else "Play",
-                                tint = heroIconTint,
-                                modifier = Modifier.size(38.dp),
-                            )
-                        }
-                        NowPlayingStageIconButton(
-                            icon = Icons.Rounded.SkipNext,
-                            contentDescription = "Next",
-                            onClick = { viewModel.next() },
-                            enabled = state.canSkipNext,
-                            size = 54.dp,
-                            iconSize = 30.dp,
-                            tint = if (isNeumorph) accent else colors.iconPrimary,
-                        )
-                        val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
-                        NowPlayingStageIconButton(
-                            icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
-                                Icons.Rounded.RepeatOne
-                            } else {
-                                Icons.Rounded.Repeat
-                            },
-                            contentDescription = when (state.repeatMode) {
-                                Player.REPEAT_MODE_ONE -> "Repeat one"
-                                Player.REPEAT_MODE_ALL -> "Repeat all"
-                                else -> "Repeat off"
-                            },
-                            onClick = { viewModel.cycleRepeat() },
-                            size = 44.dp,
-                            iconSize = 21.dp,
-                            active = repeatOn,
-                            tint = when {
-                                repeatOn -> accent
-                                isNeumorph -> inactiveAccent
-                                else -> colors.iconPrimary.copy(alpha = 0.45f)
-                            },
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (volume <= 0.01f) {
-                                Icons.AutoMirrored.Rounded.VolumeOff
-                            } else {
-                                Icons.AutoMirrored.Rounded.VolumeDown
-                            },
-                            contentDescription = null,
-                            tint = if (volume <= 0.01f) secondaryInk else accent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        GlassSeekBar(
-                            progress = volume,
-                            buffered = 0f,
-                            onSeekPreview = { fraction ->
-                                draggingVolume = true
-                                volume = fraction
-                                volumeController.set(fraction)
-                            },
-                            onSeekCommit = { fraction ->
-                                volume = fraction
-                                volumeController.set(fraction)
-                                draggingVolume = false
-                            },
-                            activeColor = accent,
-                            trackColor = if (isLight) {
-                                lerp(colors.textPrimary, accent, 0.18f).copy(alpha = 0.14f)
-                            } else {
-                                Color.White.copy(alpha = 0.20f)
-                            },
-                            bufferColor = accent.copy(alpha = 0.30f),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    NowPlayingGlassDock(
-                        isVideo = state.isVideo,
-                        modeActive = vibeState.isActive,
-                        eqActive = eqState.enabled,
-                        sleepActive = sleepState != SleepTimerState.Off,
-                        sleepLabel = sleepLabel,
+                        onPlayPause = viewModel::togglePlayPause,
+                        onPrevious = viewModel::previous,
+                        onNext = viewModel::next,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onSelectTrack = viewModel::jumpTo,
                         onQueueClick = { panel = PlayerPanelType.Menu },
-                        onModeClick = { modeOpen = true },
+                        onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                        onVoiceBoostClick = { voiceBoostOpen = true },
                         onEqClick = { eqOpen = true },
+                        onModeClick = { modeOpen = true },
                         onSleepClick = { panel = PlayerPanelType.SleepTimer },
-                        onVideoClick = {
+                        onMoreClick = { moreMenuOpen = true },
+                        onWatchVideo = {
                             MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
                         },
+                        lyricsContent = lyricsCard,
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    NowPlayingArtworkStyle.POSTER_QUEUE -> PosterQueueStageLayout(
+                        state = state,
+                        accent = accent,
+                        secondaryInk = secondaryInk,
+                        heroIconTint = heroIconTint,
+                        isFavorite = isFavorite,
+                        shownFraction = shownFraction,
+                        bufferedFraction = snapshot.bufferedFraction,
+                        shownPosition = shownPosition,
+                        remaining = remaining,
+                        duration = duration,
+                        showRemainingTime = showRemainingTime,
+                        lyricsOpen = lyricsOpen,
+                        hasLyrics = !lyricsDoc.isEmpty,
+                        eqActive = eqState.enabled,
+                        modeActive = vibeState.isActive,
+                        sleepActive = sleepState != SleepTimerState.Off,
+                        sleepLabel = sleepLabel,
+                        voiceBoostBadge = voiceBoostState.badgeLabel,
+                        onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
+                        onSeekPreview = { scrub = it },
+                        onSeekCommit = { fraction ->
+                            scrub = fraction
+                            commitTick++
+                            viewModel.seekTo((fraction * duration).toLong())
+                        },
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        onPrevious = viewModel::previous,
+                        onPlayPause = viewModel::togglePlayPause,
+                        onNext = viewModel::next,
+                        onCycleRepeat = viewModel::cycleRepeat,
+                        onToggleFavorite = viewModel::toggleFavorite,
+                        onSelectTrack = viewModel::jumpTo,
+                        onTrackMenuClick = { moreMenuOpen = true },
+                        onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                        onVoiceBoostClick = { voiceBoostOpen = true },
+                        onEqClick = { eqOpen = true },
+                        onModeClick = { modeOpen = true },
+                        onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                        onWatchVideo = {
+                            MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
+                        },
+                        lyricsContent = lyricsCard,
+                    )
+
+                    NowPlayingArtworkStyle.CLASSIC -> BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        val artSize = minOf(maxWidth - 72.dp, maxHeight * 0.36f, 308.dp)
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            AnimatedContent(
+                                targetState = lyricsOpen,
+                                transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(200)) },
+                                label = "stageContent",
+                            ) { showingLyrics ->
+                                if (showingLyrics) {
+                                    lyricsCard(
+                                        Modifier
+                                            .widthIn(max = 460.dp)
+                                            .fillMaxWidth()
+                                            .height(artSize),
+                                    )
+                                } else {
+                                    NowPlayingArtwork(
+                                        uri = state.uri,
+                                        isVideo = state.isVideo,
+                                        isPlaying = state.isPlaying,
+                                        progress = shownFraction,
+                                        visualizerMode = visualizerMode,
+                                        spectrum = spectrum,
+                                        glowTint = if (artworkTint != null) tintColor else JoyAccent.glow,
+                                        accent = accent,
+                                        onToggleVisualizer = { visualizerMode = !visualizerMode },
+                                        modifier = Modifier.size(artSize),
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            NowPlayingQuickToolsRow(
+                                voiceBoostBadge = voiceBoostState.badgeLabel,
+                                lyricsOpen = lyricsOpen,
+                                hasLyrics = !lyricsDoc.isEmpty,
+                                accent = accent,
+                                onVoiceBoostClick = { voiceBoostOpen = true },
+                                onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = 460.dp)
+                                    .fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = state.title,
+                                            style = JoyTheme.typography.headlineLarge,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                                        )
+                                        Text(
+                                            text = state.subtitle,
+                                            style = JoyTheme.typography.bodyLarge,
+                                            color = secondaryInk,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    EqualizerBars(
+                                        playing = state.isPlaying,
+                                        color = if (state.isPlaying) accent else secondaryInk,
+                                    )
+                                    NowPlayingStageIconButton(
+                                        icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                                        onClick = { viewModel.toggleFavorite() },
+                                        size = 44.dp,
+                                        iconSize = 22.dp,
+                                        active = isFavorite,
+                                        tint = when {
+                                            isFavorite -> accent
+                                            isNeumorph -> inactiveAccent
+                                            else -> colors.iconPrimary
+                                        },
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(18.dp))
+
+                                GlassSeekBar(
+                                    progress = shownFraction,
+                                    buffered = snapshot.bufferedFraction,
+                                    onSeekPreview = { scrub = it },
+                                    onSeekCommit = { fraction ->
+                                        scrub = fraction
+                                        commitTick++
+                                        viewModel.seekTo((fraction * duration).toLong())
+                                    },
+                                    enabled = duration > 0,
+                                    activeColor = accent,
+                                    trackColor = if (isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
+                                    bufferColor = if (isLight) colors.textPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.36f),
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = formatDuration(shownPosition),
+                                        style = JoyTheme.typography.labelMedium,
+                                        color = secondaryInk,
+                                    )
+                                    Text(
+                                        text = if (showRemainingTime) "-${formatDuration(remaining)}" else formatDuration(duration),
+                                        style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = secondaryInk,
+                                        modifier = Modifier
+                                            .clip(JoyTheme.shapes.small)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                                onClick = { showRemainingTime = !showRemainingTime },
+                                            )
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    NowPlayingStageIconButton(
+                                        icon = Icons.Rounded.Shuffle,
+                                        contentDescription = "Shuffle",
+                                        onClick = { viewModel.toggleShuffle() },
+                                        size = 44.dp,
+                                        iconSize = 21.dp,
+                                        active = state.shuffle,
+                                        tint = when {
+                                            state.shuffle -> accent
+                                            isNeumorph -> inactiveAccent
+                                            else -> colors.iconPrimary.copy(alpha = 0.45f)
+                                        },
+                                    )
+                                    NowPlayingStageIconButton(
+                                        icon = Icons.Rounded.SkipPrevious,
+                                        contentDescription = "Previous",
+                                        onClick = { viewModel.previous() },
+                                        size = 54.dp,
+                                        iconSize = 30.dp,
+                                        tint = if (isNeumorph) accent else colors.iconPrimary,
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(68.dp)
+                                            .then(
+                                                if (!isNothing) {
+                                                    Modifier.shadow(
+                                                        elevation = 14.dp,
+                                                        shape = CircleShape,
+                                                        clip = false,
+                                                        ambientColor = JoyAccent.glow,
+                                                        spotColor = JoyAccent.glow,
+                                                    )
+                                                } else Modifier,
+                                            )
+                                            .clip(CircleShape)
+                                            .then(
+                                                if (isNothing) Modifier.background(accent)
+                                                else Modifier.background(JoyAccent.brush)
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                color = if (isNothing) accent else Color.White.copy(alpha = if (isNeumorph) 0.28f else 0.35f),
+                                                shape = CircleShape,
+                                            )
+                                            .glassClickable(onClick = { viewModel.togglePlayPause() }),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = if (state.wantsPlayback) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            contentDescription = if (state.wantsPlayback) "Pause" else "Play",
+                                            tint = heroIconTint,
+                                            modifier = Modifier.size(38.dp),
+                                        )
+                                    }
+                                    NowPlayingStageIconButton(
+                                        icon = Icons.Rounded.SkipNext,
+                                        contentDescription = "Next",
+                                        onClick = { viewModel.next() },
+                                        enabled = state.canSkipNext,
+                                        size = 54.dp,
+                                        iconSize = 30.dp,
+                                        tint = if (isNeumorph) accent else colors.iconPrimary,
+                                    )
+                                    val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
+                                    NowPlayingStageIconButton(
+                                        icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
+                                            Icons.Rounded.RepeatOne
+                                        } else {
+                                            Icons.Rounded.Repeat
+                                        },
+                                        contentDescription = when (state.repeatMode) {
+                                            Player.REPEAT_MODE_ONE -> "Repeat one"
+                                            Player.REPEAT_MODE_ALL -> "Repeat all"
+                                            else -> "Repeat off"
+                                        },
+                                        onClick = { viewModel.cycleRepeat() },
+                                        size = 44.dp,
+                                        iconSize = 21.dp,
+                                        active = repeatOn,
+                                        tint = when {
+                                            repeatOn -> accent
+                                            isNeumorph -> inactiveAccent
+                                            else -> colors.iconPrimary.copy(alpha = 0.45f)
+                                        },
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (volume <= 0.01f) {
+                                            Icons.AutoMirrored.Rounded.VolumeOff
+                                        } else {
+                                            Icons.AutoMirrored.Rounded.VolumeDown
+                                        },
+                                        contentDescription = null,
+                                        tint = if (volume <= 0.01f) secondaryInk else accent,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    GlassSeekBar(
+                                        progress = volume,
+                                        buffered = 0f,
+                                        onSeekPreview = { fraction ->
+                                            draggingVolume = true
+                                            volume = fraction
+                                            volumeController.set(fraction)
+                                        },
+                                        onSeekCommit = { fraction ->
+                                            volume = fraction
+                                            volumeController.set(fraction)
+                                            draggingVolume = false
+                                        },
+                                        activeColor = accent,
+                                        trackColor = if (isLight) {
+                                            lerp(colors.textPrimary, accent, 0.18f).copy(alpha = 0.14f)
+                                        } else {
+                                            Color.White.copy(alpha = 0.20f)
+                                        },
+                                        bufferColor = accent.copy(alpha = 0.30f),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(20.dp))
+
+                                NowPlayingGlassDock(
+                                    isVideo = state.isVideo,
+                                    modeActive = vibeState.isActive,
+                                    eqActive = eqState.enabled,
+                                    sleepActive = sleepState != SleepTimerState.Off,
+                                    sleepLabel = sleepLabel,
+                                    onQueueClick = { panel = PlayerPanelType.Menu },
+                                    onModeClick = { modeOpen = true },
+                                    onEqClick = { eqOpen = true },
+                                    onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                                    onVideoClick = {
+                                        MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
+                                    },
+                                )
+
+                                Spacer(modifier = Modifier.height(24.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -831,7 +1035,6 @@ fun NowPlayingScreen(
         )
     }
 }
-
 @Composable
 private fun NowPlayingStageIconButton(
     icon: ImageVector,
@@ -845,6 +1048,31 @@ private fun NowPlayingStageIconButton(
     tint: Color = JoyTheme.colors.accentStart,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    if (isNothing) {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(if (active) tint.copy(alpha = 0.14f) else colors.nothingSurface)
+                .border(
+                    width = 1.dp,
+                    color = if (active) tint else colors.nothingBorder,
+                    shape = CircleShape,
+                )
+                .glassClickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) tint else tint.copy(alpha = 0.30f),
+                modifier = Modifier.size(iconSize),
+            )
+        }
+        return
+    }
+
     if (!colors.isNeumorph) {
         val fill = if (active) {
             JoyAccent.glow.copy(alpha = if (colors.isLight) 0.18f else 0.26f)
@@ -865,53 +1093,32 @@ private fun NowPlayingStageIconButton(
         return
     }
 
-    if (active) {
-        val insetFill = lerp(colors.neuInset, tint, if (colors.isLight) 0.08f else 0.14f)
-        Box(
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .stageNeuInset(
-                    fillColor = insetFill,
-                    shadowDark = colors.neuShadowDark,
-                    shadowLight = colors.neuShadowLight,
-                    isLight = colors.isLight,
-                    cornerRadius = size / 2,
-                    isCircle = true,
-                )
-                .glassClickable(enabled = enabled, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (enabled) tint else tint.copy(alpha = 0.30f),
-                modifier = Modifier.size(iconSize),
-            )
-        }
-        return
+    val surfaceFill = if (active) {
+        lerp(colors.neuSurface, tint, if (colors.isLight) 0.12f else 0.18f)
+    } else {
+        colors.neuSurface
     }
-
-    val borderBrush = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (colors.isLight) 0.72f else 0.10f),
-            colors.neuShadowDark.copy(alpha = if (colors.isLight) 0.16f else 0.42f),
-        ),
-    )
-
     Box(
         modifier = modifier
             .size(size)
             .stageNeuRaised(
                 isLight = colors.isLight,
-                offset = 4.dp,
-                blur = 10.dp,
+                offset = if (active) 2.5.dp else 4.dp,
+                blur = if (active) 6.dp else 10.dp,
                 cornerRadius = size / 2,
                 isCircle = true,
             )
             .clip(CircleShape)
-            .background(colors.neuSurface)
-            .border(0.75.dp, borderBrush, CircleShape)
+            .background(surfaceFill)
+            .border(
+                width = if (active) 1.dp else 0.8.dp,
+                color = if (active) {
+                    tint.copy(alpha = 0.55f)
+                } else {
+                    Color.White.copy(alpha = if (colors.isLight) 0.72f else 0.10f)
+                },
+                shape = CircleShape,
+            )
             .glassClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -982,7 +1189,8 @@ private fun NowPlayingToolPill(
 ) {
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
     val pillShape = JoyTheme.shapes.pill
 
     val iconTint = when {
@@ -995,61 +1203,32 @@ private fun NowPlayingToolPill(
         else -> colors.textPrimary
     }
 
-    if (isNeumorph && active) {
-        val insetFill = lerp(colors.neuInset, accent, if (isLight) 0.08f else 0.14f)
-        Row(
-            modifier = modifier
-                .height(42.dp)
-                .clip(pillShape)
-                .stageNeuInset(
-                    fillColor = insetFill,
-                    shadowDark = colors.neuShadowDark,
-                    shadowLight = colors.neuShadowLight,
-                    isLight = isLight,
-                    cornerRadius = 21.dp,
-                    isCircle = false,
-                )
-                .glassClickable(onClick = onClick)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(17.dp),
-            )
-            Spacer(modifier = Modifier.width(7.dp))
-            Text(
-                text = label,
-                style = JoyTheme.typography.labelMedium.copy(
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = textTint,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        return
-    }
-
     val fillColor = when {
+        isNothing -> if (active || highlighted) accent.copy(alpha = 0.14f) else colors.nothingSurface
+        isNeumorph && active -> lerp(colors.neuSurface, accent, if (isLight) 0.10f else 0.16f)
         isNeumorph -> colors.neuSurface
         active -> accent.copy(alpha = if (isLight) 0.20f else 0.26f)
         else -> colors.glassPrimary
     }
     val borderBrush = when {
-        highlighted -> Brush.linearGradient(listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0.28f)))
+        isNothing -> Brush.linearGradient(
+            listOf(
+                if (active || highlighted) accent else colors.nothingBorder,
+                if (active || highlighted) accent else colors.nothingBorder,
+            ),
+        )
+        highlighted || (isNeumorph && active) -> Brush.linearGradient(
+            listOf(accent.copy(alpha = 0.58f), accent.copy(alpha = 0.28f)),
+        )
         isNeumorph -> Brush.verticalGradient(
             listOf(
                 Color.White.copy(alpha = if (isLight) 0.72f else 0.10f),
                 colors.neuShadowDark.copy(alpha = if (isLight) 0.16f else 0.42f),
             ),
         )
-        else -> Brush.linearGradient(listOf(colors.glassBorder.copy(alpha = 0.55f), colors.glassBorder.copy(alpha = 0.30f)))
+        else -> Brush.linearGradient(
+            listOf(colors.glassBorder.copy(alpha = 0.55f), colors.glassBorder.copy(alpha = 0.30f)),
+        )
     }
 
     Row(
@@ -1059,8 +1238,8 @@ private fun NowPlayingToolPill(
                 if (isNeumorph) {
                     Modifier.stageNeuRaised(
                         isLight = isLight,
-                        offset = 4.dp,
-                        blur = 10.dp,
+                        offset = if (active) 2.5.dp else 4.dp,
+                        blur = if (active) 6.dp else 10.dp,
                         cornerRadius = 21.dp,
                         isCircle = false,
                     )
@@ -1070,7 +1249,7 @@ private fun NowPlayingToolPill(
             )
             .clip(pillShape)
             .background(fillColor)
-            .border(0.8.dp, borderBrush, pillShape)
+            .border(if (isNothing) 1.dp else 0.85.dp, borderBrush, pillShape)
             .glassClickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1112,41 +1291,42 @@ private fun NowPlayingGlassDock(
 ) {
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val dockShape = JoyTheme.shapes.pill
     val compact = isVideo
 
     val glassBase = if (isLight) lerp(Color.White, accent, 0.14f) else lerp(Color(0xFF141122), accent, 0.22f)
-    val glassFill = if (isNeumorph) {
-        Brush.verticalGradient(listOf(colors.neuSurface, colors.neuSurface))
-    } else {
-        Brush.verticalGradient(
+    val glassFill = when {
+        isNothing -> Brush.verticalGradient(listOf(colors.nothingSurface, colors.nothingSurface))
+        isNeumorph -> Brush.verticalGradient(listOf(colors.neuSurface, colors.neuSurface))
+        else -> Brush.verticalGradient(
             0.00f to glassBase.copy(alpha = if (isLight) 0.34f else 0.26f),
             1.00f to glassBase.copy(alpha = if (isLight) 0.18f else 0.14f),
         )
     }
-    val specularSheen = if (isNeumorph) {
-        Brush.verticalGradient(
+    val specularSheen = when {
+        isNothing -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+        isNeumorph -> Brush.verticalGradient(
             0.00f to Color.White.copy(alpha = if (isLight) 0.16f else 0.03f),
             1.00f to Color.Transparent,
         )
-    } else {
-        Brush.verticalGradient(
+        else -> Brush.verticalGradient(
             0.00f to Color.White.copy(alpha = if (isLight) 0.36f else 0.12f),
             0.45f to Color.Transparent,
             1.00f to accent.copy(alpha = if (isLight) 0.06f else 0.08f),
         )
     }
-    val rimBorder = if (isNeumorph) {
-        Brush.verticalGradient(
+    val rimBorder = when {
+        isNothing -> Brush.linearGradient(listOf(colors.nothingBorder, colors.nothingBorder))
+        isNeumorph -> Brush.verticalGradient(
             listOf(
                 Color.White.copy(alpha = if (isLight) 0.72f else 0.10f),
                 colors.neuShadowDark.copy(alpha = if (isLight) 0.16f else 0.42f),
             ),
         )
-    } else {
-        Brush.linearGradient(
+        else -> Brush.linearGradient(
             listOf(
                 lerp(Color.White, accent, 0.28f).copy(alpha = if (isLight) 0.78f else 0.38f),
                 accent.copy(alpha = if (isLight) 0.30f else 0.24f),
@@ -1175,7 +1355,7 @@ private fun NowPlayingGlassDock(
             .clip(dockShape)
             .background(glassFill)
             .background(specularSheen)
-            .border(0.85.dp, rimBorder, dockShape)
+            .border(if (isNothing) 1.dp else 0.85.dp, rimBorder, dockShape)
             .padding(horizontal = 8.dp, vertical = 5.dp),
     ) {
         Row(
@@ -1209,7 +1389,8 @@ private fun DockActionItem(
 ) {
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val itemShape = JoyTheme.shapes.pill
 
@@ -1222,11 +1403,12 @@ private fun DockActionItem(
     val iconTint = when {
         active -> accent
         isNeumorph -> accent.copy(alpha = if (isLight) 0.78f else 0.84f)
+        isNothing -> colors.iconPrimary
         else -> lerp(colors.textPrimary, accent, if (isLight) 0.24f else 0.22f)
     }
     val textTint = when {
         active -> accent
-        isNeumorph -> colors.textSecondary
+        isNeumorph || isNothing -> colors.textSecondary
         else -> lerp(colors.textPrimary, accent, if (isLight) 0.24f else 0.22f)
     }
 
@@ -1236,17 +1418,12 @@ private fun DockActionItem(
             .clip(itemShape)
             .then(
                 when {
-                    active && isNeumorph -> Modifier.stageNeuInset(
-                        fillColor = colors.neuInset,
-                        shadowDark = colors.neuShadowDark,
-                        shadowLight = colors.neuShadowLight,
-                        isLight = isLight,
-                        cornerRadius = 26.dp,
-                        isCircle = false,
-                    )
+                    active && isNothing -> Modifier
+                        .background(accent.copy(alpha = 0.14f))
+                        .border(1.dp, accent, itemShape)
                     active -> Modifier
                         .background(activeFill)
-                        .border(0.75.dp, accent.copy(alpha = 0.44f), itemShape)
+                        .border(0.8.dp, accent.copy(alpha = 0.44f), itemShape)
                     else -> Modifier
                 },
             )
@@ -1287,13 +1464,17 @@ private fun DockDivider() {
             .width(0.8.dp)
             .height(24.dp)
             .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color.Transparent,
-                        lerp(colors.textPrimary, accent, 0.28f).copy(alpha = if (colors.isLight) 0.14f else 0.22f),
-                        Color.Transparent,
-                    ),
-                ),
+                if (colors.isNothing) {
+                    Brush.verticalGradient(listOf(colors.nothingBorder, colors.nothingBorder))
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Transparent,
+                            lerp(colors.textPrimary, accent, 0.28f).copy(alpha = if (colors.isLight) 0.14f else 0.22f),
+                            Color.Transparent,
+                        ),
+                    )
+                },
             ),
     )
 }
@@ -1314,7 +1495,8 @@ private fun NowPlayingArtwork(
     val context = LocalContext.current
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
     val request = remember(uri, isVideo) {
         ImageRequest.Builder(context)
             .data(if (isVideo) uri else AudioArtwork(uri, null))
@@ -1367,6 +1549,7 @@ private fun NowPlayingArtwork(
     val outerMargin = 8.dp
     val ringStroke = 7.dp
     val trackColor = when {
+        isNothing -> colors.nothingBorder.copy(alpha = 0.55f)
         isNeumorph && isLight -> lerp(colors.neuSurface, Color.Black, 0.08f)
         isNeumorph && !isLight -> lerp(colors.neuSurface, Color.White, 0.11f)
         isLight -> colors.textPrimary.copy(alpha = 0.14f)
@@ -1383,35 +1566,36 @@ private fun NowPlayingArtwork(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val center = Offset(size.width / 2f, size.height / 2f)
-            val artRadius = ((minOf(size.width, size.height) / 2f) - outerMargin.toPx()) * discScale
+        if (!isNothing) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val artRadius = ((minOf(size.width, size.height) / 2f) - outerMargin.toPx()) * discScale
 
-            drawIntoCanvas { canvas ->
-                val native = canvas.nativeCanvas
+                drawIntoCanvas { canvas ->
+                    val native = canvas.nativeCanvas
 
-                val glowPaint = Paint().apply {
-                    isAntiAlias = true
-                    color = glowTint.copy(alpha = if (isLight) 0.24f else 0.42f).toArgb()
-                    maskFilter = BlurMaskFilter(22.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
-                }
-                native.drawCircle(center.x, center.y, artRadius + 4.dp.toPx(), glowPaint)
-
-                // Clean downward ambient drop shadow only (no white/gray halo on colored album bg)
-                if (isNeumorph && !visualizerMode) {
-                    val shadowOffset = 6.dp.toPx()
-                    val shadowBlur = 16.dp.toPx()
-                    val darkDropPaint = Paint().apply {
+                    val glowPaint = Paint().apply {
                         isAntiAlias = true
-                        color = Color.Black.copy(alpha = if (isLight) 0.15f else 0.52f).toArgb()
-                        maskFilter = BlurMaskFilter(shadowBlur, BlurMaskFilter.Blur.NORMAL)
+                        color = glowTint.copy(alpha = if (isLight) 0.24f else 0.42f).toArgb()
+                        maskFilter = BlurMaskFilter(22.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
                     }
-                    native.drawCircle(
-                        center.x,
-                        center.y + shadowOffset,
-                        artRadius + ringStroke.toPx() * 0.55f,
-                        darkDropPaint,
-                    )
+                    native.drawCircle(center.x, center.y, artRadius + 4.dp.toPx(), glowPaint)
+
+                    if (isNeumorph && !visualizerMode) {
+                        val shadowOffset = 6.dp.toPx()
+                        val shadowBlur = 16.dp.toPx()
+                        val darkDropPaint = Paint().apply {
+                            isAntiAlias = true
+                            color = Color.Black.copy(alpha = if (isLight) 0.15f else 0.52f).toArgb()
+                            maskFilter = BlurMaskFilter(shadowBlur, BlurMaskFilter.Blur.NORMAL)
+                        }
+                        native.drawCircle(
+                            center.x,
+                            center.y + shadowOffset,
+                            artRadius + ringStroke.toPx() * 0.55f,
+                            darkDropPaint,
+                        )
+                    }
                 }
             }
         }
@@ -1477,7 +1661,17 @@ private fun NowPlayingArtwork(
                     rotationZ = if (visualizerMode) discAngle else 0f
                 }
                 .clip(CircleShape)
-                .background(if (isNeumorph) colors.neuSurface else colors.backgroundTertiary),
+                .background(
+                    when {
+                        isNothing -> colors.nothingSurface
+                        isNeumorph -> colors.neuSurface
+                        else -> colors.backgroundTertiary
+                    },
+                )
+                .then(
+                    if (isNothing) Modifier.border(1.dp, colors.nothingBorder, CircleShape)
+                    else Modifier,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             SubcomposeAsyncImage(
@@ -1517,15 +1711,17 @@ private fun NowPlayingArtwork(
 
                 val sweep = 360f * animatedProgress
                 if (sweep > 0.5f) {
-                    drawArc(
-                        color = accent.copy(alpha = (if (isLight) 0.22f else 0.34f) * loaderAlpha),
-                        startAngle = -90f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        topLeft = arcTopLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokePx + 3.dp.toPx(), cap = StrokeCap.Round),
-                    )
+                    if (!isNothing) {
+                        drawArc(
+                            color = accent.copy(alpha = (if (isLight) 0.22f else 0.34f) * loaderAlpha),
+                            startAngle = -90f,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            topLeft = arcTopLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokePx + 3.dp.toPx(), cap = StrokeCap.Round),
+                        )
+                    }
                     drawArc(
                         brush = Brush.linearGradient(
                             colors = listOf(
@@ -1547,13 +1743,15 @@ private fun NowPlayingArtwork(
                     x = center.x + ringRadius * cos(thumbAngleRad),
                     y = center.y + ringRadius * sin(thumbAngleRad),
                 )
+                if (!isNothing) {
+                    drawCircle(
+                        color = accent.copy(alpha = 0.36f * loaderAlpha),
+                        radius = 8.5.dp.toPx(),
+                        center = thumbCenter,
+                    )
+                }
                 drawCircle(
-                    color = accent.copy(alpha = 0.36f * loaderAlpha),
-                    radius = 8.5.dp.toPx(),
-                    center = thumbCenter,
-                )
-                drawCircle(
-                    color = (if (isLight) Color.White else colors.neuSurface).copy(alpha = loaderAlpha),
+                    color = (if (isLight) Color.White else if (isNothing) colors.nothingSurface else colors.neuSurface).copy(alpha = loaderAlpha),
                     radius = 6.dp.toPx(),
                     center = thumbCenter,
                 )
@@ -1605,77 +1803,27 @@ private fun Modifier.stageNeuRaised(
     }
 }
 
-private fun Modifier.stageNeuInset(
-    fillColor: Color,
-    shadowDark: Color,
-    shadowLight: Color,
-    isLight: Boolean,
-    cornerRadius: Dp,
-    isCircle: Boolean,
-): Modifier = this.drawBehind {
-    val radiusPx = if (isCircle) minOf(size.width, size.height) / 2f else cornerRadius.toPx()
-    val corner = CornerRadius(radiusPx, radiusPx)
-    val pocketPath = Path().apply {
-        addRoundRect(
-            RoundRect(
-                rect = Rect(Offset.Zero, size),
-                cornerRadius = corner,
-            ),
-        )
-    }
-
-    drawRoundRect(
-        color = fillColor,
-        cornerRadius = corner,
-    )
-
-    val strokeW = 14.dp.toPx()
-    val halfW = strokeW * 0.5f
-    val cornerR = radiusPx + halfW
-    val blurDark = 4.8.dp.toPx()
-    val blurLight = 3.8.dp.toPx()
-    val ox = 2.3.dp.toPx()
-    val oy = 2.3.dp.toPx()
-    val clearDark = blurDark + 4.dp.toPx()
-    val oxL = 1.8.dp.toPx()
-    val oyL = 1.8.dp.toPx()
-    val clearLight = blurLight + 4.dp.toPx()
-
-    clipPath(pocketPath) {
-        drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            val darkPaint = Paint().apply {
-                isAntiAlias = true
-                style = Paint.Style.STROKE
-                strokeWidth = strokeW
-                color = shadowDark.copy(alpha = if (isLight) 0.50f else 0.78f).toArgb()
-                maskFilter = BlurMaskFilter(blurDark, BlurMaskFilter.Blur.NORMAL)
+private fun Modifier.joyNothingDotMatrix(
+    enabled: Boolean,
+    dotColor: Color,
+    step: Dp = 18.dp,
+    dotRadius: Dp = 0.9.dp,
+    alpha: Float = 0.055f,
+): Modifier = if (!enabled) {
+    this
+} else {
+    this.drawBehind {
+        val stepPx = step.toPx().coerceAtLeast(1f)
+        val radiusPx = dotRadius.toPx()
+        val tint = dotColor.copy(alpha = alpha)
+        var y = stepPx * 0.5f
+        while (y < size.height) {
+            var x = stepPx * 0.5f
+            while (x < size.width) {
+                drawCircle(color = tint, radius = radiusPx, center = Offset(x, y))
+                x += stepPx
             }
-            val lightPaint = Paint().apply {
-                isAntiAlias = true
-                style = Paint.Style.STROKE
-                strokeWidth = strokeW
-                color = shadowLight.copy(alpha = if (isLight) 0.85f else 0.22f).toArgb()
-                maskFilter = BlurMaskFilter(blurLight, BlurMaskFilter.Blur.NORMAL)
-            }
-            native.drawRoundRect(
-                -halfW + ox,
-                -halfW + oy,
-                size.width + halfW + clearDark,
-                size.height + halfW + clearDark,
-                cornerR,
-                cornerR,
-                darkPaint,
-            )
-            native.drawRoundRect(
-                -halfW - clearLight,
-                -halfW - clearLight,
-                size.width + halfW - oxL,
-                size.height + halfW - oyL,
-                cornerR,
-                cornerR,
-                lightPaint,
-            )
+            y += stepPx
         }
     }
 }

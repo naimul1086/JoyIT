@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.example.joyit"
-    compileSdk=37
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.joyit"
@@ -44,6 +44,7 @@ ksp {
 
 dependencies {
     implementation(libs.androidx.compose.foundation.layout)
+
     // Core
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
@@ -57,6 +58,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation("androidx.compose.ui:ui-text-google-fonts")
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)

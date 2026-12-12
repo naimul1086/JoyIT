@@ -16,6 +16,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,25 +26,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,10 +65,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -70,15 +85,19 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.joyit.core.designsystem.components.GlassButton
 import com.example.joyit.core.designsystem.components.GlassSegmentedControl
+import com.example.joyit.core.designsystem.components.GlassSurface
+import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyColorPreset
 import com.example.joyit.core.designsystem.theme.JoyDimensions
+import com.example.joyit.core.designsystem.theme.JoyFontPreset
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.core.designsystem.theme.ThemeMode
+import com.example.joyit.core.designsystem.theme.joyTypography
+import com.example.joyit.domain.model.NowPlayingArtworkStyle
 import com.example.joyit.domain.model.VideoSort
 import com.example.joyit.feature.settings.about.AboutCard
 import com.example.joyit.feature.settings.about.AboutHubPage
@@ -88,11 +107,15 @@ import com.example.joyit.feature.settings.about.SettingsSubPage
 import com.example.joyit.feature.settings.about.TeamInfoPage
 
 private val themeLabels = listOf("Light", "Dark", "System")
-private val styleLabels = listOf("Liquid Glass", "Solid Neumorph")
 
 private enum class SettingsPage {
     Home,
     Appearance,
+    AppearanceStyle,
+    AppearanceThemeMode,
+    AppearanceColors,
+    AppearanceFonts,
+    AppearanceNowPlaying,
     Library,
     Notifications,
     About,
@@ -108,6 +131,10 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     uiStyle: JoyUiStyle,
     onUiStyleChange: (JoyUiStyle) -> Unit,
+    fontPreset: JoyFontPreset,
+    onFontPresetChange: (JoyFontPreset) -> Unit,
+    nowPlayingStyle: NowPlayingArtworkStyle,
+    onNowPlayingStyleChange: (NowPlayingArtworkStyle) -> Unit,
     lightThemePreset: JoyColorPreset,
     onLightThemePresetChange: (JoyColorPreset) -> Unit,
     darkThemePreset: JoyColorPreset,
@@ -124,6 +151,11 @@ fun SettingsScreen(
 
     BackHandler(enabled = page != SettingsPage.Home) {
         page = when (page) {
+            SettingsPage.AppearanceStyle,
+            SettingsPage.AppearanceThemeMode,
+            SettingsPage.AppearanceColors,
+            SettingsPage.AppearanceFonts,
+            SettingsPage.AppearanceNowPlaying -> SettingsPage.Appearance
             SettingsPage.PlayerInfo,
             SettingsPage.TeamInfo,
             SettingsPage.Creator -> SettingsPage.About
@@ -141,16 +173,42 @@ fun SettingsScreen(
                 contentPadding = contentPadding,
                 themeMode = themeMode,
                 uiStyle = uiStyle,
+                fontPreset = fontPreset,
+                nowPlayingStyle = nowPlayingStyle,
                 onOpen = { page = it },
                 onOpenRecycleBin = onOpenRecycleBin,
             )
 
-            SettingsPage.Appearance -> AppearancePage(
+            SettingsPage.Appearance -> AppearanceHubPage(
+                contentPadding = contentPadding,
+                themeMode = themeMode,
+                uiStyle = uiStyle,
+                fontPreset = fontPreset,
+                nowPlayingStyle = nowPlayingStyle,
+                lightThemePreset = lightThemePreset,
+                darkThemePreset = darkThemePreset,
+                onOpen = { page = it },
+                onBack = { page = SettingsPage.Home },
+            )
+
+            SettingsPage.AppearanceStyle -> AppearanceStylePage(
+                contentPadding = contentPadding,
+                uiStyle = uiStyle,
+                onUiStyleChange = onUiStyleChange,
+                onBack = { page = SettingsPage.Appearance },
+            )
+
+            SettingsPage.AppearanceThemeMode -> AppearanceThemeModePage(
                 contentPadding = contentPadding,
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
+                onBack = { page = SettingsPage.Appearance },
+            )
+
+            SettingsPage.AppearanceColors -> AppearanceColorsPage(
+                contentPadding = contentPadding,
                 uiStyle = uiStyle,
-                onUiStyleChange = onUiStyleChange,
+                themeMode = themeMode,
                 lightThemePreset = lightThemePreset,
                 onLightThemePresetChange = onLightThemePresetChange,
                 darkThemePreset = darkThemePreset,
@@ -160,7 +218,21 @@ fun SettingsScreen(
                 darkAccentPreset = darkAccentPreset,
                 onDarkAccentPresetChange = onDarkAccentPresetChange,
                 onResetThemeColors = onResetThemeColors,
-                onBack = { page = SettingsPage.Home },
+                onBack = { page = SettingsPage.Appearance },
+            )
+
+            SettingsPage.AppearanceFonts -> AppearanceFontsPage(
+                contentPadding = contentPadding,
+                fontPreset = fontPreset,
+                onFontPresetChange = onFontPresetChange,
+                onBack = { page = SettingsPage.Appearance },
+            )
+
+            SettingsPage.AppearanceNowPlaying -> AppearanceNowPlayingPage(
+                contentPadding = contentPadding,
+                nowPlayingStyle = nowPlayingStyle,
+                onNowPlayingStyleChange = onNowPlayingStyleChange,
+                onBack = { page = SettingsPage.Appearance },
             )
 
             SettingsPage.Library -> LibraryPage(
@@ -206,11 +278,16 @@ private fun SettingsHome(
     contentPadding: PaddingValues,
     themeMode: ThemeMode,
     uiStyle: JoyUiStyle,
+    fontPreset: JoyFontPreset,
+    nowPlayingStyle: NowPlayingArtworkStyle,
     onOpen: (SettingsPage) -> Unit,
     onOpenRecycleBin: () -> Unit,
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val themeName = themeLabels[ThemeMode.entries.indexOf(themeMode)]
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -218,9 +295,23 @@ private fun SettingsHome(
             .padding(top = contentPadding.calculateTopPadding())
             .padding(horizontal = JoyDimensions.ScreenHorizontal, vertical = JoyDimensions.SpaceStandard)
             .padding(bottom = contentPadding.calculateBottomPadding()),
-        verticalArrangement = Arrangement.spacedBy(if (isNeumorph) 14.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isNeumorph || isNothing) 14.dp else 16.dp),
     ) {
-        if (isNeumorph) {
+        if (isNothing) {
+            Text(
+                text = "// SETTINGS",
+                style = JoyTheme.typography.labelMedium.copy(
+                    fontSize = 13.sp,
+                    letterSpacing = 2.6.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = colors.textPrimary,
+                textAlign = TextAlign.Start,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+        } else if (isNeumorph) {
             Text(
                 text = "SETTINGS",
                 style = JoyTheme.typography.labelMedium.copy(
@@ -240,69 +331,169 @@ private fun SettingsHome(
 
         AboutCard(onClick = { onOpen(SettingsPage.About) })
 
-        if (isNeumorph) {
-            SettingsCard {
-                SettingsRow(
-                    icon = Icons.Rounded.Palette,
-                    title = "Appearance",
-                    subtitle = "24 Light & 24 Dark Themes + Separate Button Colors",
-                    trailing = if (uiStyle == JoyUiStyle.NEUMORPH) null else themeLabels[ThemeMode.entries.indexOf(themeMode)],
-                    onClick = { onOpen(SettingsPage.Appearance) },
+        SettingsCard {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = "Appearance",
+                subtitle = "${uiStyle.title} • $themeName • ${fontPreset.title} • ${nowPlayingStyle.title}",
+                onClick = { onOpen(SettingsPage.Appearance) },
+            )
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = Icons.Rounded.VideoLibrary,
+                title = "Library",
+                subtitle = "Sorting and layout of videos and folders",
+                onClick = { onOpen(SettingsPage.Library) },
+            )
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = Icons.Rounded.Notifications,
+                title = "Origin Island & Player",
+                subtitle = "Live playback capsule, lock screen & background access",
+                onClick = { onOpen(SettingsPage.Notifications) },
+            )
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = Icons.Rounded.Delete,
+                title = "Recycle bin",
+                subtitle = "Restore or permanently erase deleted items",
+                onClick = onOpenRecycleBin,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceHubPage(
+    contentPadding: PaddingValues,
+    themeMode: ThemeMode,
+    uiStyle: JoyUiStyle,
+    fontPreset: JoyFontPreset,
+    nowPlayingStyle: NowPlayingArtworkStyle,
+    lightThemePreset: JoyColorPreset,
+    darkThemePreset: JoyColorPreset,
+    onOpen: (SettingsPage) -> Unit,
+    onBack: () -> Unit,
+) {
+    val systemDark = isSystemInDarkTheme()
+    val effectiveDark = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> systemDark
+    }
+    val themeName = themeLabels[ThemeMode.entries.indexOf(themeMode)]
+    val activePaletteLabel = if (effectiveDark) darkThemePreset.title else lightThemePreset.title
+
+    SettingsSubPage(title = "Appearance", onBack = onBack, contentPadding = contentPadding) {
+        SectionLabel("Interface & Style")
+        SettingsCard {
+            SettingsRow(
+                icon = Icons.Rounded.Tune,
+                title = "UI Style",
+                subtitle = uiStyle.subtitle,
+                trailing = uiStyle.title,
+                onClick = { onOpen(SettingsPage.AppearanceStyle) },
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.DarkMode,
+                title = "Theme Mode",
+                subtitle = "Light, Dark or follow system",
+                trailing = themeName,
+                onClick = { onOpen(SettingsPage.AppearanceThemeMode) },
+            )
+        }
+
+        SectionLabel("Player & Typography")
+        SettingsCard {
+            SettingsRow(
+                icon = Icons.Rounded.ViewCarousel,
+                title = "Now Playing Layout",
+                subtitle = nowPlayingStyle.subtitle,
+                trailing = nowPlayingStyle.title,
+                onClick = { onOpen(SettingsPage.AppearanceNowPlaying) },
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.ColorLens,
+                title = "Colors & Accents",
+                subtitle = if (uiStyle == JoyUiStyle.NOTHING) {
+                    "Nothing signature monochrome & red dot"
+                } else {
+                    "Active: $activePaletteLabel"
+                },
+                trailing = if (uiStyle == JoyUiStyle.NOTHING) "Red Dot" else "24 Presets",
+                onClick = { onOpen(SettingsPage.AppearanceColors) },
+            )
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.TextFields,
+                title = "Fonts",
+                subtitle = "Typography across menus, players & lists",
+                trailing = fontPreset.title,
+                onClick = { onOpen(SettingsPage.AppearanceFonts) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceStylePage(
+    contentPadding: PaddingValues,
+    uiStyle: JoyUiStyle,
+    onUiStyleChange: (JoyUiStyle) -> Unit,
+    onBack: () -> Unit,
+) {
+    SettingsSubPage(title = "UI Style", onBack = onBack, contentPadding = contentPadding) {
+        SectionLabel("Select visual language")
+        SettingsCard {
+            JoyUiStyle.entries.forEachIndexed { index, style ->
+                if (index > 0) SettingsDivider(startInset = 16.dp)
+                ChoiceRow(
+                    title = style.title,
+                    subtitle = style.subtitle,
+                    selected = uiStyle == style,
+                    onClick = { onUiStyleChange(style) },
                 )
             }
-            SettingsCard {
-                SettingsRow(
-                    icon = Icons.Rounded.VideoLibrary,
-                    title = "Library",
-                    subtitle = "Sorting and layout of videos and folders",
-                    onClick = { onOpen(SettingsPage.Library) },
-                )
-            }
-            SettingsCard {
-                SettingsRow(
-                    icon = Icons.Rounded.Notifications,
-                    title = "Origin Island & Player",
-                    subtitle = "Lock-screen artwork & Media Controls",
-                    onClick = { onOpen(SettingsPage.Notifications) },
-                )
-            }
-            SettingsCard {
-                SettingsRow(
-                    icon = Icons.Rounded.Delete,
-                    title = "Recycle bin",
-                    subtitle = "Deleted files are kept for 30 days",
-                    onClick = onOpenRecycleBin,
-                )
-            }
-        } else {
-            SettingsCard {
-                SettingsRow(
-                    icon = Icons.Rounded.Palette,
-                    title = "Appearance",
-                    subtitle = "UI style, theme mode & 24 surface / button colors",
-                    trailing = themeLabels[ThemeMode.entries.indexOf(themeMode)],
-                    onClick = { onOpen(SettingsPage.Appearance) },
-                )
-                SettingsDivider()
-                SettingsRow(
-                    icon = Icons.Rounded.VideoLibrary,
-                    title = "Library",
-                    subtitle = "Sorting and layout of videos and folders",
-                    onClick = { onOpen(SettingsPage.Library) },
-                )
-                SettingsDivider()
-                SettingsRow(
-                    icon = Icons.Rounded.Notifications,
-                    title = "Origin Island & Player",
-                    subtitle = "Dynamic capsule, lock screen & MP3 player sync",
-                    onClick = { onOpen(SettingsPage.Notifications) },
-                )
-                SettingsDivider()
-                SettingsRow(
-                    icon = Icons.Rounded.Delete,
-                    title = "Recycle bin",
-                    subtitle = "Deleted files are kept for 30 days",
-                    onClick = onOpenRecycleBin,
+        }
+        Text(
+            text = "Switching to Nothing UI uses monochrome & Nothing Red; switching back restores your saved Neumorph or Liquid Glass palette.",
+            style = JoyTheme.typography.bodySmall,
+            color = JoyTheme.colors.textSecondary,
+            modifier = Modifier.padding(horizontal = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun AppearanceThemeModePage(
+    contentPadding: PaddingValues,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onBack: () -> Unit,
+) {
+    val descriptions = listOf(
+        "Bright surfaces and crisp high-contrast ink",
+        "Deep obsidian surfaces for comfortable night viewing",
+        "Automatically match Android system dark mode",
+    )
+    SettingsSubPage(title = "Theme Mode", onBack = onBack, contentPadding = contentPadding) {
+        SectionLabel("Brightness preference")
+        SettingsCard {
+            ThemeMode.entries.forEachIndexed { index, mode ->
+                if (index > 0) SettingsDivider(startInset = 16.dp)
+                ChoiceRow(
+                    title = themeLabels[index],
+                    subtitle = descriptions[index],
+                    selected = themeMode == mode,
+                    onClick = { onThemeModeChange(mode) },
                 )
             }
         }
@@ -310,12 +501,10 @@ private fun SettingsHome(
 }
 
 @Composable
-private fun AppearancePage(
+private fun AppearanceColorsPage(
     contentPadding: PaddingValues,
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
     uiStyle: JoyUiStyle,
-    onUiStyleChange: (JoyUiStyle) -> Unit,
+    themeMode: ThemeMode,
     lightThemePreset: JoyColorPreset,
     onLightThemePresetChange: (JoyColorPreset) -> Unit,
     darkThemePreset: JoyColorPreset,
@@ -328,146 +517,465 @@ private fun AppearancePage(
     onBack: () -> Unit,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = colors.isNeumorph
-    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val systemDark = isSystemInDarkTheme()
-    val captions = listOf(
-        "Always light",
-        "Always dark",
-        "Follows your phone (now ${if (systemDark) "dark" else "light"})",
-    )
-    var editingDark by rememberSaveable { mutableStateOf(!colors.isLight) }
+    val effectiveDark = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> systemDark
+    }
+    val initialColorTab = if (effectiveDark) 1 else 0
+    var colorTab by rememberSaveable(effectiveDark) { mutableIntStateOf(initialColorTab) }
+    val previewingDark = colorTab == 1
+    val selectedSurface = if (previewingDark) darkThemePreset else lightThemePreset
+    val selectedAccent = if (previewingDark) darkAccentPreset else lightAccentPreset
 
-    SettingsSubPage(
-        title = if (isNeumorph) "APPEARANCE" else "Appearance",
-        onBack = onBack,
-        contentPadding = contentPadding,
-    ) {
-        SectionLabel("Interface Style")
+    SettingsSubPage(title = "Colors & Accents", onBack = onBack, contentPadding = contentPadding) {
+        if (uiStyle == JoyUiStyle.NOTHING) {
+            SectionLabel("Nothing Signature Palette")
+            SettingsCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Nothing Red Accent & Monochrome Surface",
+                        style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = "Nothing UI pairs pure light/obsidian surfaces with Nothing Red (#D71921). You can customize accents anytime below or switch back to Neumorph / Liquid Glass to restore your previous colors.",
+                        style = JoyTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+        }
+
+        SectionLabel("Customize mode")
         GlassSegmentedControl(
-            options = styleLabels,
-            selectedIndex = if (uiStyle == JoyUiStyle.NEUMORPH) 1 else 0,
-            onSelect = { index ->
-                onUiStyleChange(if (index == 1) JoyUiStyle.NEUMORPH else JoyUiStyle.GLASS)
-            },
+            options = listOf("Light Mode", "Dark Mode"),
+            selectedIndex = colorTab,
+            onSelect = { colorTab = it },
         )
 
-        if (isNeumorph) {
-            SectionLabel("Theme Mode")
-            GlassSegmentedControl(
-                options = themeLabels,
-                selectedIndex = ThemeMode.entries.indexOf(themeMode),
-                onSelect = { index -> onThemeModeChange(ThemeMode.entries[index]) },
-            )
-
-            SectionLabel("Customize Colors Separately")
-            GlassSegmentedControl(
-                options = listOf("Customize Light Mode", "Customize Dark Mode"),
-                selectedIndex = if (editingDark) 1 else 0,
-                onSelect = { editingDark = it == 1 },
-            )
-
-            val activeSurface = if (editingDark) darkThemePreset else lightThemePreset
-            val onSurfaceSelect = if (editingDark) onDarkThemePresetChange else onLightThemePresetChange
-            val activeAccent = if (editingDark) darkAccentPreset else lightAccentPreset
-            val onAccentSelect = if (editingDark) onDarkAccentPresetChange else onLightAccentPresetChange
-
+        if (uiStyle != JoyUiStyle.GLASS) {
+            SectionLabel(if (previewingDark) "Dark Background Surface" else "Light Background Surface")
             SettingsCard {
                 SurfaceThemePicker(
-                    title = if (editingDark) "Dark Surface Theme (24)" else "Light Surface Theme (24)",
-                    selected = activeSurface,
-                    isLightPreview = !editingDark,
-                    onSelect = onSurfaceSelect,
-                )
-            }
-
-            SettingsCard {
-                AccentColorPicker(
-                    title = if (editingDark) {
-                        "Dark Mode Button & Accent Color (24)"
-                    } else {
-                        "Light Mode Button & Accent Color (24)"
+                    title = if (previewingDark) "Dark Surface" else "Light Surface",
+                    selected = selectedSurface,
+                    isLightPreview = !previewingDark,
+                    onSelect = { preset ->
+                        if (previewingDark) onDarkThemePresetChange(preset)
+                        else onLightThemePresetChange(preset)
                     },
-                    surfacePreset = activeSurface,
-                    selectedAccent = activeAccent,
-                    isLightPreview = !editingDark,
-                    onSelect = onAccentSelect,
                 )
             }
+        }
 
-            Box(
+        SectionLabel(if (previewingDark) "Dark Button & Accent Color" else "Light Button & Accent Color")
+        SettingsCard {
+            AccentColorPicker(
+                title = if (previewingDark) "Dark Accent" else "Light Accent",
+                surfacePreset = selectedSurface,
+                selectedAccent = selectedAccent,
+                isLightPreview = !previewingDark,
+                onSelect = { preset ->
+                    if (previewingDark) onDarkAccentPresetChange(preset)
+                    else onLightAccentPresetChange(preset)
+                },
+            )
+        }
+
+        GlassButton(
+            text = "Reset Default Colors",
+            icon = Icons.Rounded.Palette,
+            onClick = onResetThemeColors,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun AppearanceFontsPage(
+    contentPadding: PaddingValues,
+    fontPreset: JoyFontPreset,
+    onFontPresetChange: (JoyFontPreset) -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = JoyTheme.colors
+    val previewTypo = remember(fontPreset) { joyTypography(fontPreset) }
+
+    SettingsSubPage(title = "Fonts", onBack = onBack, contentPadding = contentPadding) {
+        SectionLabel("Live Preview")
+        SettingsCard {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp)
-                    .neumorphicShadow(RoundedCornerShape(22.dp), elevation = 7.dp, offset = 4.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .glassClickable(onClick = onResetThemeColors)
-                    .padding(vertical = 15.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = "Reset Light & Dark Colors to Main Default",
-                    style = JoyTheme.typography.titleMedium.copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = accent,
-                    textAlign = TextAlign.Center,
+                    text = fontPreset.title,
+                    style = previewTypo.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = "The quick brown fox jumps over the lazy dog • 01:24 / 04:18",
+                    style = previewTypo.bodyMedium,
+                    color = colors.textSecondary,
                 )
             }
-        } else {
-            SectionLabel("Theme mode")
-            SettingsCard {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    if (index > 0) SettingsDivider(startInset = 16.dp)
-                    ChoiceRow(
-                        title = themeLabels[index],
-                        subtitle = captions[index],
-                        selected = mode == themeMode,
-                        onClick = { onThemeModeChange(mode) },
+        }
+
+        SectionLabel("Choose App Font (${JoyFontPreset.entries.size} styles)")
+        SettingsCard {
+            JoyFontPreset.entries.forEachIndexed { index, preset ->
+                if (index > 0) SettingsDivider(startInset = 68.dp)
+                FontChoiceRow(
+                    preset = preset,
+                    selected = fontPreset == preset,
+                    onClick = { onFontPresetChange(preset) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceNowPlayingPage(
+    contentPadding: PaddingValues,
+    nowPlayingStyle: NowPlayingArtworkStyle,
+    onNowPlayingStyleChange: (NowPlayingArtworkStyle) -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
+    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    val selectedInk = if (accent.luminance() > 0.65f) Color(0xFF14161D) else Color.White
+
+    SettingsSubPage(title = "Now Playing Layout", onBack = onBack, contentPadding = contentPadding) {
+        SectionLabel("Choose artwork & queue view")
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            NowPlayingArtworkStyle.entries.forEach { style ->
+                val selected = nowPlayingStyle == style
+                val cardShape = RoundedCornerShape(22.dp)
+                val cardModifier = when {
+                    isNothing -> Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(colors.nothingSurface)
+                        .border(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) accent else colors.nothingBorder,
+                            shape = cardShape,
+                        )
+                    isNeumorph -> Modifier
+                        .fillMaxWidth()
+                        .neumorphicShadow(
+                            shape = cardShape,
+                            surfaceColor = colors.neuSurface,
+                            elevation = if (selected) 10.dp else 7.dp,
+                            offset = 5.dp,
+                            cornerRadius = 22.dp,
+                        )
+                        .clip(cardShape)
+                        .background(colors.neuSurface)
+                        .then(
+                            if (selected) Modifier.border(1.3.dp, accent.copy(alpha = 0.72f), cardShape)
+                            else Modifier,
+                        )
+                    else -> Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(
+                            if (selected) accent.copy(alpha = 0.14f) else colors.glassPrimary,
+                        )
+                        .border(
+                            width = if (selected) 1.3.dp else 0.8.dp,
+                            color = if (selected) accent.copy(alpha = 0.78f) else colors.glassBorder,
+                            shape = cardShape,
+                        )
+                }
+
+                Row(
+                    modifier = cardModifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.RadioButton,
+                            onClick = { onNowPlayingStyleChange(style) },
+                        )
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    NowPlayingLayoutPreview(style = style, accent = accent)
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = style.title,
+                            style = JoyTheme.typography.titleMedium.copy(
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            ),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = style.subtitle,
+                            style = JoyTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .then(
+                                    if (!isNothing) {
+                                        Modifier.accentGlowShadow(
+                                            glowColor = colors.accentGlow,
+                                            offsetY = 2.dp,
+                                            blur = 8.dp,
+                                            isCircle = true,
+                                        )
+                                    } else Modifier,
+                                )
+                                .clip(CircleShape)
+                                .then(
+                                    if (isNothing) Modifier.background(accent)
+                                    else Modifier.background(Brush.linearGradient(listOf(colors.accentStart, colors.accentEnd)))
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Selected",
+                                tint = selectedInk,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isNothing) colors.nothingBorder else colors.dividerPrimary,
+                                    shape = CircleShape,
+                                ),
+                        )
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = "Changes apply immediately to the Now Playing screen. You can also switch layouts anytime from the player top bar.",
+            style = JoyTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            modifier = Modifier.padding(horizontal = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun NowPlayingLayoutPreview(
+    style: NowPlayingArtworkStyle,
+    accent: Color,
+) {
+    val colors = JoyTheme.colors
+    val frameBg = if (colors.isLight) Color(0xFF171922) else Color(0xFF0E1016)
+    val cardFill = Color.White.copy(alpha = 0.14f)
+    val mutedInk = Color.White.copy(alpha = 0.32f)
+
+    Box(
+        modifier = Modifier
+            .size(width = 74.dp, height = 94.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(accent.copy(alpha = 0.34f), frameBg),
+                ),
+            )
+            .border(0.8.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
+            .padding(7.dp),
+    ) {
+        when (style) {
+            NowPlayingArtworkStyle.CLASSIC -> {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(cardFill)
+                            .border(2.dp, accent, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.8f)),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.75f)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.8f)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            repeat(3) { i ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (i == 1) 12.dp else 8.dp)
+                                        .clip(CircleShape)
+                                        .background(if (i == 1) accent else mutedInk),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            NowPlayingArtworkStyle.COVER_FLOW -> {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 18.dp)
+                                .size(width = 24.dp, height = 34.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(5.dp)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 18.dp)
+                                .size(width = 24.dp, height = 34.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(5.dp)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(width = 32.dp, height = 46.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Brush.verticalGradient(listOf(accent, Color(0xFF232631))))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(6.dp)),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(12.dp)
+                                    .background(Color.Black.copy(alpha = 0.55f)),
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .border(0.6.dp, Color.White.copy(alpha = 0.35f), CircleShape),
                     )
                 }
             }
 
-            SectionLabel("Light mode color")
-            SettingsCard {
-                ThemePresetPicker(
-                    selected = lightThemePreset,
-                    isLightPreview = true,
-                    onSelect = onLightThemePresetChange,
-                )
-                SettingsDivider(startInset = 16.dp)
-                AccentColorPicker(
-                    title = "Light Button & Accent Color (24)",
-                    surfacePreset = lightThemePreset,
-                    selectedAccent = lightAccentPreset,
-                    isLightPreview = true,
-                    onSelect = onLightAccentPresetChange,
-                )
+            NowPlayingArtworkStyle.POSTER_QUEUE -> {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(26.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(cardFill)
+                            .border(0.6.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(6.dp))
+                            .padding(4.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(2.5.dp)
+                                .clip(CircleShape)
+                                .background(accent),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1.1f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            repeat(4) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(mutedInk),
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.85f), Color(0xFF1A1C24))))
+                                .border(0.6.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(6.dp)),
+                        )
+                    }
+                }
             }
-
-            SectionLabel("Dark mode color")
-            SettingsCard {
-                ThemePresetPicker(
-                    selected = darkThemePreset,
-                    isLightPreview = false,
-                    onSelect = onDarkThemePresetChange,
-                )
-                SettingsDivider(startInset = 16.dp)
-                AccentColorPicker(
-                    title = "Dark Button & Accent Color (24)",
-                    surfacePreset = darkThemePreset,
-                    selectedAccent = darkAccentPreset,
-                    isLightPreview = false,
-                    onSelect = onDarkAccentPresetChange,
-                )
-            }
-
-            GlassButton(
-                text = "Reset colors to default",
-                onClick = onResetThemeColors,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }
@@ -544,18 +1052,18 @@ private fun LibraryPage(
                 )
             }
 
-            SectionLabel("Layout")
+            SectionLabel("View")
             SettingsCard {
                 ChoiceRow(
                     title = "Grid",
-                    subtitle = null,
+                    subtitle = "Two-column cards",
                     selected = grid,
                     onClick = { viewModel.setGrid(folders, true) },
                 )
                 SettingsDivider(startInset = 16.dp)
                 ChoiceRow(
                     title = "List",
-                    subtitle = null,
+                    subtitle = "Single-column rows",
                     selected = !grid,
                     onClick = { viewModel.setGrid(folders, false) },
                 )
@@ -569,12 +1077,12 @@ private fun NotificationsPage(
     contentPadding: PaddingValues,
     onBack: () -> Unit,
 ) {
-    val colors = JoyTheme.colors
-    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
+    val colors = JoyTheme.colors
+    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
     var refreshTick by remember { mutableIntStateOf(0) }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refreshTick++
@@ -588,14 +1096,12 @@ private fun NotificationsPage(
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
     }
-    val notificationsEnabled = remember(refreshTick) {
-        notificationPermissionGranted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    val notificationsEnabled = remember(refreshTick, notificationPermissionGranted) {
+        NotificationManagerCompat.from(context).areNotificationsEnabled() && notificationPermissionGranted
     }
     val batteryUnrestricted = remember(refreshTick) {
-        runCatching {
-            context.getSystemService(PowerManager::class.java)
-                ?.isIgnoringBatteryOptimizations(context.packageName) == true
-        }.getOrDefault(false)
+        val pm = context.getSystemService(PowerManager::class.java)
+        pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -726,8 +1232,11 @@ private fun ReadinessRow(
     readyLabel: String,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
     val statusColor = if (ready) accent else colors.textSecondary
+    val iconShape = RoundedCornerShape(12.dp)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -735,18 +1244,30 @@ private fun ReadinessRow(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(
-            modifier = Modifier
+        val boxModifier = when {
+            isNothing -> Modifier
                 .size(40.dp)
-                .then(
-                    if (colors.isNeumorph) {
-                        Modifier.neumorphicInset(CircleShape, elevation = 4.dp, offset = 2.5.dp)
-                    } else {
-                        Modifier
-                            .clip(CircleShape)
-                            .background(statusColor.copy(alpha = if (colors.isLight) 0.14f else 0.20f))
-                    },
-                ),
+                .clip(iconShape)
+                .background(colors.nothingSurface)
+                .border(1.dp, colors.nothingBorder, iconShape)
+            colors.isNeumorph -> Modifier
+                .size(40.dp)
+                .neumorphicShadow(
+                    shape = iconShape,
+                    surfaceColor = colors.neuSurface,
+                    elevation = 4.dp,
+                    offset = 2.5.dp,
+                    cornerRadius = 12.dp,
+                )
+                .clip(iconShape)
+                .background(colors.neuSurface)
+            else -> Modifier
+                .size(40.dp)
+                .clip(iconShape)
+                .background(statusColor.copy(alpha = 0.14f))
+        }
+        Box(
+            modifier = boxModifier,
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -761,32 +1282,26 @@ private fun ReadinessRow(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = title,
-                    style = JoyTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = if (ready) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
-                        contentDescription = null,
-                        tint = statusColor,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = readyLabel,
-                        style = JoyTheme.typography.labelMedium,
-                        color = statusColor,
-                    )
-                }
+                Icon(
+                    imageVector = if (ready) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                    contentDescription = null,
+                    tint = statusColor,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
+                    text = readyLabel,
+                    style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = statusColor,
+                )
             }
             Text(
                 text = detail,

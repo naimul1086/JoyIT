@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,7 +75,6 @@ import com.example.joyit.core.designsystem.components.glassClickable
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
-import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.feature.convert.ExportFormatPicker
 import com.example.joyit.feature.player.components.playerGlassFill
 import com.example.joyit.service.convert.AudioExportOptions
@@ -123,6 +124,7 @@ fun NowPlayingOverflowMenu(
     onFileOptionsClick: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val colors = JoyTheme.colors
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -135,8 +137,8 @@ fun NowPlayingOverflowMenu(
                 .padding(top = 56.dp, end = 16.dp)
                 .widthIn(min = 248.dp, max = 290.dp)
                 .pointerInput(Unit) { detectTapGestures(onTap = { }) },
-            shape = JoyTheme.shapes.card,
-            fill = playerGlassFill(),
+            shape = if (colors.isNothing) RoundedCornerShape(18.dp) else JoyTheme.shapes.card,
+            fill = if (colors.isNothing) colors.nothingSurface else playerGlassFill(),
             elevation = 12.dp,
             floating = true,
         ) {
@@ -185,9 +187,12 @@ private fun OverflowRow(
     onClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
     val badgeFill = when {
+        isNothing && highlighted -> accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
+        isNothing -> colors.nothingCanvas
         isNeumorph && highlighted -> lerp(
             lerp(colors.neuSurface, Color.White, if (colors.isLight) 0.58f else 0.12f),
             accent,
@@ -215,7 +220,7 @@ private fun OverflowRow(
             modifier = Modifier.size(34.dp),
             shape = CircleShape,
             fill = badgeFill,
-            elevation = 3.dp,
+            elevation = if (isNothing) 0.dp else 3.dp,
             floating = false,
         ) {
             Icon(
@@ -272,7 +277,8 @@ fun AudioModePanel(
 ) {
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     val switchThumbOn = if (JoyAccent.start.luminance() > 0.65f) Color(0xFF111111) else Color.White
@@ -300,8 +306,8 @@ fun AudioModePanel(
                 .padding(10.dp)
                 .heightIn(max = maxHeight * 0.90f)
                 .pointerInput(Unit) { detectTapGestures(onTap = { }) },
-            shape = JoyTheme.shapes.panel,
-            fill = playerGlassFill(),
+            shape = if (isNothing) RoundedCornerShape(18.dp) else JoyTheme.shapes.panel,
+            fill = if (isNothing) colors.nothingSurface else playerGlassFill(),
             elevation = 12.dp,
             floating = true,
         ) {
@@ -336,8 +342,15 @@ fun AudioModePanel(
                             .padding(horizontal = 4.dp),
                     ) {
                         Text(
-                            text = "Audio mode",
-                            style = JoyTheme.typography.titleMedium,
+                            text = if (isNothing) "AUDIO MODE // DSP" else "Audio mode",
+                            style = if (isNothing) {
+                                JoyTheme.typography.titleMedium.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    letterSpacing = 1.0.sp,
+                                )
+                            } else {
+                                JoyTheme.typography.titleMedium
+                            },
                             color = colors.textPrimary,
                         )
                         Text(
@@ -428,8 +441,12 @@ fun AudioModePanel(
                                 checkedTrackColor = JoyAccent.start,
                                 checkedBorderColor = Color.Transparent,
                                 uncheckedThumbColor = colors.textSecondary,
-                                uncheckedTrackColor = if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.12f),
-                                uncheckedBorderColor = Color.Transparent,
+                                uncheckedTrackColor = when {
+                                    isNothing -> colors.nothingCanvas
+                                    isNeumorph -> lerp(colors.neuSurface, colors.dividerPrimary, if (isLight) 0.55f else 0.45f)
+                                    else -> colors.textPrimary.copy(alpha = 0.12f)
+                                },
+                                uncheckedBorderColor = if (isNothing) colors.nothingBorder else Color.Transparent,
                             ),
                         )
                     }
@@ -478,11 +495,17 @@ fun AudioModePanel(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .accentGlowShadow(
-                                    glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.40f),
-                                    offsetY = 3.dp,
-                                    blur = 9.dp,
-                                    cornerRadius = 16.dp,
+                                .then(
+                                    if (isNothing) {
+                                        Modifier
+                                    } else {
+                                        Modifier.accentGlowShadow(
+                                            glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.40f),
+                                            offsetY = 3.dp,
+                                            blur = 9.dp,
+                                            cornerRadius = 16.dp,
+                                        )
+                                    },
                                 )
                                 .clip(JoyTheme.shapes.button)
                                 .background(JoyAccent.brush)
@@ -530,27 +553,38 @@ private fun VibePresetCard(
 ) {
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val shape = JoyTheme.shapes.button
     val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
 
     val cardMod = when {
         selected -> modifier
-            .accentGlowShadow(
-                glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.38f),
-                offsetY = 2.5.dp,
-                blur = 8.dp,
-                cornerRadius = 16.dp,
+            .then(
+                if (isNothing) {
+                    Modifier
+                } else {
+                    Modifier.accentGlowShadow(
+                        glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.38f),
+                        offsetY = 2.5.dp,
+                        blur = 8.dp,
+                        cornerRadius = 16.dp,
+                    )
+                },
             )
             .clip(shape)
             .background(JoyAccent.brush)
             .then(
-                if (!isNeumorph) {
+                if (!isNeumorph && !isNothing) {
                     Modifier.border(0.8.dp, Color.White.copy(alpha = 0.30f), shape)
                 } else {
                     Modifier
                 },
             )
+        isNothing -> modifier
+            .clip(shape)
+            .background(colors.nothingCanvas)
+            .border(1.dp, colors.nothingBorder, shape)
         isNeumorph -> {
             val raisedCard = lerp(
                 colors.neuSurface,
@@ -597,14 +631,16 @@ private fun VibePresetCard(
                 .background(
                     when {
                         selected -> selectedInk.copy(alpha = 0.16f)
+                        isNothing -> colors.nothingSurface
                         isNeumorph -> lerp(colors.neuSurface, Color.White, if (isLight) 0.85f else 0.20f)
                         else -> colors.textPrimary.copy(alpha = if (isLight) 0.07f else 0.10f)
                     },
                 )
                 .border(
-                    width = 0.6.dp,
+                    width = if (isNothing) 1.dp else 0.6.dp,
                     color = when {
                         selected -> selectedInk.copy(alpha = 0.25f)
+                        isNothing -> colors.nothingBorder
                         isNeumorph -> Color.White.copy(alpha = if (isLight) 0.80f else 0.16f)
                         else -> colors.iconGlassBorder
                     },
@@ -659,7 +695,8 @@ private fun VibeSliderRow(
     onQuickChip: (() -> Unit)? = null,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shownFraction = dragging ?: fraction
@@ -685,6 +722,13 @@ private fun VibeSliderRow(
                                 lerp(colors.neuSurface, accent, if (colors.isLight) 0.14f else 0.22f)
                             } else {
                                 accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
+                            },
+                        )
+                        .then(
+                            if (isNothing) {
+                                Modifier.border(1.dp, accent, JoyTheme.shapes.pill)
+                            } else {
+                                Modifier
                             },
                         )
                         .glassClickable(onClick = onQuickChip)

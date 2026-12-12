@@ -1,6 +1,15 @@
 package com.example.joyit.core.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,9 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -39,6 +50,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -53,16 +65,20 @@ import com.example.joyit.core.designsystem.components.ThemePullBulbOverlay
 import com.example.joyit.core.designsystem.components.ToolbarSearch
 import com.example.joyit.core.designsystem.theme.JoyColorPreset
 import com.example.joyit.core.designsystem.theme.JoyDimensions
+import com.example.joyit.core.designsystem.theme.JoyFontPreset
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.core.designsystem.theme.ThemeMode
 import com.example.joyit.core.designsystem.theme.joyBackdropBrush
+import com.example.joyit.domain.model.NowPlayingArtworkStyle
 import com.example.joyit.feature.convert.ConvertStatusHost
 import com.example.joyit.feature.files.LocalMediaActions
 import com.example.joyit.feature.files.MediaActionsHost
 import com.example.joyit.feature.files.rememberMediaActions
 import com.example.joyit.feature.player.MiniPlayerHost
 import com.example.joyit.feature.player.SleepTimerReminderHost
+
+private val DockGlideEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 data class ExternalMediaRequest(
     val id: Long,
@@ -76,6 +92,10 @@ fun JoyApp(
     onThemeModeChange: (ThemeMode) -> Unit,
     uiStyle: JoyUiStyle,
     onUiStyleChange: (JoyUiStyle) -> Unit,
+    fontPreset: JoyFontPreset,
+    onFontPresetChange: (JoyFontPreset) -> Unit,
+    nowPlayingStyle: NowPlayingArtworkStyle,
+    onNowPlayingStyleChange: (NowPlayingArtworkStyle) -> Unit,
     lightThemePreset: JoyColorPreset,
     onLightThemePresetChange: (JoyColorPreset) -> Unit,
     darkThemePreset: JoyColorPreset,
@@ -212,7 +232,11 @@ fun JoyApp(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(joyBackdropBrush()),
+                            .background(joyBackdropBrush())
+                            .joyNothingDotMatrix(
+                                enabled = colors.isNothing,
+                                dotColor = colors.textPrimary,
+                            ),
                     )
 
                     Scaffold(
@@ -285,6 +309,10 @@ fun JoyApp(
                             onThemeModeChange = onThemeModeChange,
                             uiStyle = uiStyle,
                             onUiStyleChange = onUiStyleChange,
+                            fontPreset = fontPreset,
+                            onFontPresetChange = onFontPresetChange,
+                            nowPlayingStyle = nowPlayingStyle,
+                            onNowPlayingStyleChange = onNowPlayingStyleChange,
                             lightThemePreset = lightThemePreset,
                             onLightThemePresetChange = onLightThemePresetChange,
                             darkThemePreset = darkThemePreset,
@@ -299,10 +327,28 @@ fun JoyApp(
                     }
                 }
 
-                if (!fullScreen && !mediaActions.selecting) {
+                AnimatedVisibility(
+                    visible = !fullScreen && !mediaActions.selecting,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = slideInVertically(
+                        animationSpec = tween(durationMillis = 440, easing = DockGlideEasing),
+                        initialOffsetY = { (it * 0.90f).toInt() },
+                    ) + scaleIn(
+                        initialScale = 0.92f,
+                        transformOrigin = TransformOrigin(0.5f, 1f),
+                        animationSpec = tween(durationMillis = 440, easing = DockGlideEasing),
+                    ) + fadeIn(tween(durationMillis = 360, easing = DockGlideEasing)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(durationMillis = 360, easing = DockGlideEasing),
+                        targetOffsetY = { -(it * 0.36f).toInt() },
+                    ) + scaleOut(
+                        targetScale = 0.92f,
+                        transformOrigin = TransformOrigin(0.5f, 1f),
+                        animationSpec = tween(durationMillis = 360, easing = DockGlideEasing),
+                    ) + fadeOut(tween(durationMillis = 280, easing = DockGlideEasing)),
+                ) {
                     Column(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
                             .onSizeChanged { bottomOverlayHeightPx = it.height }
                             .navigationBarsPadding()
                             .padding(
@@ -341,6 +387,31 @@ fun JoyApp(
                     onThemeModeChange(targetMode)
                 },
             )
+        }
+    }
+}
+
+private fun Modifier.joyNothingDotMatrix(
+    enabled: Boolean,
+    dotColor: Color,
+    step: Dp = 18.dp,
+    dotRadius: Dp = 0.9.dp,
+    alpha: Float = 0.055f,
+): Modifier = if (!enabled) {
+    this
+} else {
+    this.drawBehind {
+        val stepPx = step.toPx().coerceAtLeast(1f)
+        val radiusPx = dotRadius.toPx()
+        val tint = dotColor.copy(alpha = alpha)
+        var y = stepPx * 0.5f
+        while (y < size.height) {
+            var x = stepPx * 0.5f
+            while (x < size.width) {
+                drawCircle(color = tint, radius = radiusPx, center = Offset(x, y))
+                x += stepPx
+            }
+            y += stepPx
         }
     }
 }

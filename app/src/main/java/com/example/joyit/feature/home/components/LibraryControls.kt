@@ -161,7 +161,7 @@ private fun SortRow(
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val rowBg = when {
         !selected -> Color.Transparent
-        colors.isNeumorph -> colors.neuInset
+        colors.isNeumorph -> accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
         else -> accent.copy(alpha = 0.13f)
     }
 

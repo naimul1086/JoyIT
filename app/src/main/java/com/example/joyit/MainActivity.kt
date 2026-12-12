@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val saved by mainViewModel.themeMode.collectAsStateWithLifecycle()
             val uiStyle by mainViewModel.uiStyle.collectAsStateWithLifecycle()
+            val fontPreset by mainViewModel.fontPreset.collectAsStateWithLifecycle()
+            val nowPlayingStyle by mainViewModel.nowPlayingStyle.collectAsStateWithLifecycle()
             val lightPreset by mainViewModel.lightThemePreset.collectAsStateWithLifecycle()
             val darkPreset by mainViewModel.darkThemePreset.collectAsStateWithLifecycle()
             val lightAccent by mainViewModel.lightAccentPreset.collectAsStateWithLifecycle()
@@ -92,6 +94,7 @@ class MainActivity : ComponentActivity() {
                 darkPreset = darkPreset,
                 lightAccentPreset = lightAccent,
                 darkAccentPreset = darkAccent,
+                fontPreset = fontPreset,
             ) {
                 SideEffect {
                     composeSplashReady = true
@@ -103,7 +106,6 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(!OnboardingPrefs.isCompleted(this@MainActivity))
                 }
 
-                // Render SplashScreen on Frame 1 immediately, then mount JoyApp on the next frame behind it
                 LaunchedEffect(Unit) {
                     if (!appMounted) {
                         withFrameNanos { }
@@ -144,6 +146,10 @@ class MainActivity : ComponentActivity() {
                             onThemeModeChange = mainViewModel::setThemeMode,
                             uiStyle = uiStyle,
                             onUiStyleChange = mainViewModel::setUiStyle,
+                            fontPreset = fontPreset,
+                            onFontPresetChange = mainViewModel::setFontPreset,
+                            nowPlayingStyle = nowPlayingStyle,
+                            onNowPlayingStyleChange = mainViewModel::setNowPlayingStyle,
                             lightThemePreset = lightPreset,
                             onLightThemePresetChange = mainViewModel::setLightThemePreset,
                             darkThemePreset = darkPreset,

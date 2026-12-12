@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -79,7 +81,6 @@ import com.example.joyit.core.designsystem.components.glassClickable
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
-import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.feature.player.components.playerGlassFill
 import com.example.joyit.service.playback.EqBand
 import com.example.joyit.service.playback.EqualizerState
@@ -116,7 +117,8 @@ fun EqualizerPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val switchThumbOn = if (JoyAccent.start.luminance() > 0.65f) Color(0xFF111111) else Color.White
 
     val eqViewModel: EqualizerViewModel = hiltViewModel()
@@ -164,8 +166,8 @@ fun EqualizerPanel(
                 .padding(10.dp)
                 .heightIn(max = maxHeight * 0.90f)
                 .pointerInput(Unit) { detectTapGestures(onTap = { }) },
-            shape = JoyTheme.shapes.panel,
-            fill = playerGlassFill(),
+            shape = if (isNothing) RoundedCornerShape(18.dp) else JoyTheme.shapes.panel,
+            fill = if (isNothing) colors.nothingSurface else playerGlassFill(),
             elevation = 14.dp,
             floating = true,
         ) {
@@ -185,8 +187,15 @@ fun EqualizerPanel(
                         iconSize = 19.dp,
                     )
                     Text(
-                        text = "Equalizer",
-                        style = JoyTheme.typography.titleMedium,
+                        text = if (isNothing) "EQUALIZER // DSP" else "Equalizer",
+                        style = if (isNothing) {
+                            JoyTheme.typography.titleMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 1.0.sp,
+                            )
+                        } else {
+                            JoyTheme.typography.titleMedium
+                        },
                         color = colors.textPrimary,
                         modifier = Modifier.weight(1f),
                     )
@@ -208,8 +217,12 @@ fun EqualizerPanel(
                                 checkedTrackColor = JoyAccent.start,
                                 checkedBorderColor = Color.Transparent,
                                 uncheckedThumbColor = colors.textSecondary,
-                                uncheckedTrackColor = if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.12f),
-                                uncheckedBorderColor = Color.Transparent,
+                                uncheckedTrackColor = when {
+                                    isNothing -> colors.nothingCanvas
+                                    isNeumorph -> lerp(colors.neuSurface, colors.dividerPrimary, if (colors.isLight) 0.55f else 0.45f)
+                                    else -> colors.textPrimary.copy(alpha = 0.12f)
+                                },
+                                uncheckedBorderColor = if (isNothing) colors.nothingBorder else Color.Transparent,
                             ),
                         )
                     }
@@ -271,29 +284,34 @@ fun EqualizerPanel(
                                 .padding(horizontal = 14.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            val pillMod = if (isNeumorph) {
-                                val raisedPill = lerp(
-                                    colors.neuSurface,
-                                    Color.White,
-                                    if (colors.isLight) 0.58f else 0.12f,
-                                )
-                                Modifier
-                                    .neumorphicShadow(
-                                        shape = JoyTheme.shapes.pill,
-                                        surfaceColor = raisedPill,
-                                        offset = 2.5.dp,
-                                        blur = 5.5.dp,
-                                        cornerRadius = 50.dp,
-                                        floating = true,
-                                    )
+                            val pillMod = when {
+                                isNothing -> Modifier
                                     .clip(JoyTheme.shapes.pill)
-                                    .border(
-                                        0.6.dp,
-                                        Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
-                                        JoyTheme.shapes.pill,
+                                    .background(colors.nothingCanvas)
+                                    .border(1.dp, colors.nothingBorder, JoyTheme.shapes.pill)
+                                isNeumorph -> {
+                                    val raisedPill = lerp(
+                                        colors.neuSurface,
+                                        Color.White,
+                                        if (colors.isLight) 0.58f else 0.12f,
                                     )
-                            } else {
-                                Modifier
+                                    Modifier
+                                        .neumorphicShadow(
+                                            shape = JoyTheme.shapes.pill,
+                                            surfaceColor = raisedPill,
+                                            offset = 2.5.dp,
+                                            blur = 5.5.dp,
+                                            cornerRadius = 50.dp,
+                                            floating = true,
+                                        )
+                                        .clip(JoyTheme.shapes.pill)
+                                        .border(
+                                            0.6.dp,
+                                            Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f),
+                                            JoyTheme.shapes.pill,
+                                        )
+                                }
+                                else -> Modifier
                                     .clip(JoyTheme.shapes.pill)
                                     .background(colors.iconGlassFill)
                                     .border(0.75.dp, colors.iconGlassBorder, JoyTheme.shapes.pill)
@@ -375,6 +393,7 @@ private fun SpectrumEqualizerGraph(
     if (bands.isEmpty()) return
     val colors = JoyTheme.colors
     val isLight = colors.isLight
+    val isNothing = colors.isNothing
     val accentStart = JoyAccent.start
     val accentEnd = JoyAccent.end
 
@@ -558,7 +577,7 @@ private fun SpectrumEqualizerGraph(
                         ),
                     )
 
-                    val curveGlow = if (enabled) accentEnd.copy(alpha = 0.42f) else Color.Transparent
+                    val curveGlow = if (enabled && !isNothing) accentEnd.copy(alpha = 0.42f) else Color.Transparent
                     if (curveGlow.alpha > 0f) {
                         drawPath(
                             path = splinePath,
@@ -639,28 +658,40 @@ private fun PresetChip(
     onClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     val pillShape = JoyTheme.shapes.pill
 
     val chipMod = when {
         selected -> Modifier
             .height(32.dp)
-            .accentGlowShadow(
-                glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.38f),
-                offsetY = 2.dp,
-                blur = 7.dp,
-                cornerRadius = 16.dp,
+            .then(
+                if (isNothing) {
+                    Modifier
+                } else {
+                    Modifier.accentGlowShadow(
+                        glowColor = colors.accentGlow.copy(alpha = if (isNeumorph) 0.28f else 0.38f),
+                        offsetY = 2.dp,
+                        blur = 7.dp,
+                        cornerRadius = 16.dp,
+                    )
+                },
             )
             .clip(pillShape)
             .background(JoyAccent.brush)
             .then(
-                if (!isNeumorph) {
+                if (!isNeumorph && !isNothing) {
                     Modifier.border(0.8.dp, Color.White.copy(alpha = 0.45f), pillShape)
                 } else {
                     Modifier
                 },
             )
+        isNothing -> Modifier
+            .height(32.dp)
+            .clip(pillShape)
+            .background(colors.nothingCanvas)
+            .border(1.dp, colors.nothingBorder, pillShape)
         isNeumorph -> {
             val raisedPill = lerp(
                 colors.neuSurface,

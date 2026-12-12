@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,11 +60,9 @@ import androidx.lifecycle.ViewModel
 import com.example.joyit.core.designsystem.components.GlassSeekBar
 import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
-import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.feature.player.components.playerGlassFill
 import com.example.joyit.service.playback.VoiceBoostManager
 import com.example.joyit.service.playback.VoiceBoostPreset
@@ -108,14 +107,15 @@ fun VoiceBoostPanel(
 ) {
     val colors = JoyTheme.colors
     val isLight = colors.isLight
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.scrim.copy(alpha = 0.34f))
+            .background(colors.scrim.copy(alpha = if (isNothing) 0.46f else 0.34f))
             .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
     ) {
         val landscape = maxWidth > maxHeight
@@ -136,11 +136,35 @@ fun VoiceBoostPanel(
                 .heightIn(max = minOf(maxHeight * 0.56f, 386.dp))
         }
 
+        val cardSurfaceModifier = when {
+            isNothing -> Modifier
+                .fillMaxWidth()
+                .clip(JoyTheme.shapes.button)
+                .background(colors.nothingCanvas)
+                .border(1.dp, colors.nothingBorder, JoyTheme.shapes.button)
+            isNeumorph -> Modifier
+                .fillMaxWidth()
+                .neumorphicShadow(
+                    shape = JoyTheme.shapes.button,
+                    surfaceColor = colors.neuSurfaceElevated,
+                    offset = 2.dp,
+                    spread = 3.5.dp,
+                )
+                .clip(JoyTheme.shapes.button)
+                .background(colors.neuSurfaceElevated)
+                .border(0.6.dp, colors.dividerSecondary.copy(alpha = 0.45f), JoyTheme.shapes.button)
+            else -> Modifier
+                .fillMaxWidth()
+                .clip(JoyTheme.shapes.button)
+                .background(colors.textPrimary.copy(alpha = if (isLight) 0.05f else 0.07f))
+                .border(0.7.dp, colors.dividerSecondary, JoyTheme.shapes.button)
+        }
+
         GlassSurface(
             modifier = panelModifier.pointerInput(Unit) { detectTapGestures(onTap = { }) },
             shape = JoyTheme.shapes.panel,
             fill = playerGlassFill(),
-            elevation = 12.dp,
+            elevation = if (isNothing) 0.dp else 12.dp,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Pinned minimal header
@@ -164,10 +188,17 @@ fun VoiceBoostPanel(
                             modifier = Modifier
                                 .clip(JoyTheme.shapes.pill)
                                 .background(
-                                    if (isNeumorph) {
-                                        lerp(colors.neuSurface, accent, if (isLight) 0.14f else 0.22f)
+                                    when {
+                                        isNothing -> accent.copy(alpha = 0.14f)
+                                        isNeumorph -> lerp(colors.neuSurface, accent, if (isLight) 0.14f else 0.22f)
+                                        else -> accent.copy(alpha = 0.16f)
+                                    },
+                                )
+                                .then(
+                                    if (isNothing) {
+                                        Modifier.border(1.dp, accent.copy(alpha = 0.72f), JoyTheme.shapes.pill)
                                     } else {
-                                        accent.copy(alpha = 0.16f)
+                                        Modifier
                                     },
                                 )
                                 .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -177,6 +208,7 @@ fun VoiceBoostPanel(
                                 style = JoyTheme.typography.labelMedium.copy(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
                                 ),
                                 color = accent,
                                 maxLines = 1,
@@ -228,9 +260,13 @@ fun VoiceBoostPanel(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(0.7.dp)
+                        .height(if (isNothing) 1.dp else 0.7.dp)
                         .background(
-                            if (isNeumorph) colors.dividerSecondary.copy(alpha = 0.45f) else colors.dividerSecondary,
+                            when {
+                                isNothing -> colors.nothingBorder
+                                isNeumorph -> colors.dividerSecondary.copy(alpha = 0.45f)
+                                else -> colors.dividerSecondary
+                            },
                         ),
                 )
 
@@ -253,7 +289,15 @@ fun VoiceBoostPanel(
                             .filter { it != VoiceBoostPreset.CUSTOM }
                             .forEach { preset ->
                                 val selected = state.preset == preset
-                                val idle = if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.08f)
+                                val idle = when {
+                                    isNothing -> colors.nothingCanvas
+                                    isNeumorph -> lerp(
+                                        colors.neuSurface,
+                                        colors.textPrimary,
+                                        if (isLight) 0.045f else 0.075f,
+                                    )
+                                    else -> colors.textPrimary.copy(alpha = 0.08f)
+                                }
                                 Box(
                                     modifier = Modifier
                                         .height(30.dp)
@@ -274,10 +318,23 @@ fun VoiceBoostPanel(
                                             else Brush.linearGradient(listOf(idle, idle)),
                                         )
                                         .then(
-                                            if (isNeumorph && !selected) {
-                                                Modifier.neumorphicInset(cornerRadius = 15.dp, depth = 2.5.dp)
-                                            } else {
-                                                Modifier
+                                            when {
+                                                isNothing && selected -> Modifier.border(
+                                                    1.dp,
+                                                    accent,
+                                                    JoyTheme.shapes.pill,
+                                                )
+                                                isNothing -> Modifier.border(
+                                                    1.dp,
+                                                    colors.nothingBorder,
+                                                    JoyTheme.shapes.pill,
+                                                )
+                                                isNeumorph && !selected -> Modifier.border(
+                                                    0.7.dp,
+                                                    colors.dividerSecondary.copy(alpha = 0.65f),
+                                                    JoyTheme.shapes.pill,
+                                                )
+                                                else -> Modifier
                                             },
                                         )
                                         .glassClickable { onSelectPreset(preset) }
@@ -321,24 +378,7 @@ fun VoiceBoostPanel(
 
                     // Sound Boost card
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(JoyTheme.shapes.button)
-                            .background(
-                                if (isNeumorph) {
-                                    colors.neuInset
-                                } else {
-                                    colors.textPrimary.copy(alpha = if (isLight) 0.05f else 0.07f)
-                                },
-                            )
-                            .then(
-                                if (isNeumorph) {
-                                    Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                                } else {
-                                    Modifier.border(0.7.dp, colors.dividerSecondary, JoyTheme.shapes.button)
-                                },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = cardSurfaceModifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         var boostDrag by remember { mutableStateOf<Float?>(null) }
                         val boostFraction = boostDrag ?: (state.soundBoostPercent / 200f).coerceIn(0f, 1f)
@@ -363,7 +403,10 @@ fun VoiceBoostPanel(
                             )
                             Text(
                                 text = if (shownPercent == 0) "Off" else "+$shownPercent%",
-                                style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                style = JoyTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
+                                ),
                                 color = if (shownPercent > 0) accent else colors.textSecondary,
                             )
                         }
@@ -391,10 +434,10 @@ fun VoiceBoostPanel(
                         ) {
                             BoostStepPresets.forEach { presetPct ->
                                 val selected = state.soundBoostPercent == presetPct
-                                val idle = if (isNeumorph) {
-                                    colors.neuSurfaceElevated
-                                } else {
-                                    colors.textPrimary.copy(alpha = 0.07f)
+                                val idle = when {
+                                    isNothing -> colors.nothingSurface
+                                    isNeumorph -> colors.neuSurfaceElevated
+                                    else -> colors.textPrimary.copy(alpha = 0.07f)
                                 }
                                 Box(
                                     modifier = Modifier
@@ -416,6 +459,26 @@ fun VoiceBoostPanel(
                                             if (selected) JoyAccent.brush
                                             else Brush.linearGradient(listOf(idle, idle)),
                                         )
+                                        .then(
+                                            when {
+                                                isNothing && selected -> Modifier.border(
+                                                    1.dp,
+                                                    accent,
+                                                    JoyTheme.shapes.pill,
+                                                )
+                                                isNothing -> Modifier.border(
+                                                    1.dp,
+                                                    colors.nothingBorder,
+                                                    JoyTheme.shapes.pill,
+                                                )
+                                                isNeumorph && !selected -> Modifier.border(
+                                                    0.6.dp,
+                                                    colors.dividerSecondary.copy(alpha = 0.55f),
+                                                    JoyTheme.shapes.pill,
+                                                )
+                                                else -> Modifier
+                                            },
+                                        )
                                         .glassClickable { onBoostChange(presetPct) },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -424,6 +487,7 @@ fun VoiceBoostPanel(
                                         style = JoyTheme.typography.labelMedium.copy(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.SemiBold,
+                                            fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
                                         ),
                                         color = if (selected) selectedInk else colors.textSecondary,
                                         maxLines = 1,
@@ -435,24 +499,7 @@ fun VoiceBoostPanel(
 
                     // Audio Sculpting sliders
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(JoyTheme.shapes.button)
-                            .background(
-                                if (isNeumorph) {
-                                    colors.neuInset
-                                } else {
-                                    colors.textPrimary.copy(alpha = if (isLight) 0.05f else 0.07f)
-                                },
-                            )
-                            .then(
-                                if (isNeumorph) {
-                                    Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                                } else {
-                                    Modifier.border(0.7.dp, colors.dividerSecondary, JoyTheme.shapes.button)
-                                },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = cardSurfaceModifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         CompactEffectRow(
@@ -493,15 +540,27 @@ private fun CompactModePill(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+
     val bg by animateColorAsState(
         targetValue = when {
+            isNothing && checked -> lerp(
+                colors.nothingCanvas,
+                accent,
+                if (colors.isLight) 0.12f else 0.18f,
+            )
+            isNothing -> colors.nothingCanvas
             isNeumorph && checked -> lerp(
                 colors.neuSurfaceElevated,
                 accent,
                 if (colors.isLight) 0.16f else 0.24f,
             )
-            isNeumorph -> colors.neuInset
+            isNeumorph -> lerp(
+                colors.neuSurfaceElevated,
+                colors.textPrimary,
+                if (colors.isLight) 0.04f else 0.07f,
+            )
             checked -> accent.copy(alpha = 0.16f)
             else -> colors.textPrimary.copy(alpha = if (colors.isLight) 0.05f else 0.07f)
         },
@@ -509,7 +568,13 @@ private fun CompactModePill(
         label = "mode_pill_bg",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (checked) accent.copy(alpha = 0.55f) else colors.dividerSecondary,
+        targetValue = when {
+            isNothing && checked -> accent
+            isNothing -> colors.nothingBorder
+            checked -> accent.copy(alpha = 0.65f)
+            isNeumorph -> colors.dividerSecondary.copy(alpha = 0.65f)
+            else -> colors.dividerSecondary
+        },
         animationSpec = tween(160),
         label = "mode_pill_border",
     )
@@ -521,6 +586,7 @@ private fun CompactModePill(
                 if (isNeumorph && checked) {
                     Modifier.neumorphicShadow(
                         shape = JoyTheme.shapes.button,
+                        surfaceColor = colors.neuSurfaceElevated,
                         offset = 2.dp,
                         spread = 3.5.dp,
                     )
@@ -530,13 +596,7 @@ private fun CompactModePill(
             )
             .clip(JoyTheme.shapes.button)
             .background(bg)
-            .then(
-                when {
-                    isNeumorph && !checked -> Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                    !isNeumorph -> Modifier.border(0.8.dp, borderColor, JoyTheme.shapes.button)
-                    else -> Modifier
-                },
-            )
+            .border(if (isNothing) 1.dp else 0.8.dp, borderColor, JoyTheme.shapes.button)
             .glassClickable(onClick = onToggle)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -577,6 +637,7 @@ private fun CompactEffectRow(
     onValueChange: (Float) -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     var drag by remember { mutableStateOf<Float?>(null) }
     val fraction = (drag ?: value).coerceIn(0f, 1f)
     val shownPct = (fraction * 100f).roundToInt()
@@ -608,6 +669,7 @@ private fun CompactEffectRow(
                 style = JoyTheme.typography.labelMedium.copy(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
+                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.labelMedium.fontFamily,
                 ),
                 color = if (active) accent else colors.textTertiary,
             )

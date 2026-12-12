@@ -8,7 +8,8 @@ enum class JoyUiStyle(
     val subtitle: String,
 ) {
     GLASS("Liquid Glass", "Frosted translucent layers"),
-    NEUMORPH("Solid Neumorph", "Tactile carved matte UI"),
+    NEUMORPH("Solid Neumorph", "Tactile elevated matte UI"),
+    NOTHING("Nothing UI", "Minimalist monochrome dot-matrix"),
 }
 
 @Immutable
@@ -62,11 +63,23 @@ data class JoyColors(
     val neuInset: Color = Color(0xFFDCE0E8),
     val neuShadowLight: Color = Color.White,
     val neuShadowDark: Color = Color(0xFFC1C7D4),
+    val nothingCanvas: Color = Color(0xFFF3F3F5),
+    val nothingSurface: Color = Color(0xFFFFFFFF),
+    val nothingSurfaceElevated: Color = Color(0xFFEAEAEF),
+    val nothingBorder: Color = Color(0xFFD9D9DF),
+    val nothingDot: Color = Color(0xFFC6C6CE),
 ) {
+    val isGlass: Boolean
+        get() = uiStyle == JoyUiStyle.GLASS
+
     val isNeumorph: Boolean
         get() = uiStyle == JoyUiStyle.NEUMORPH
+
+    val isNothing: Boolean
+        get() = uiStyle == JoyUiStyle.NOTHING
+
     val neuSurfaceElevated: Color
-    get() = neuSurface
+        get() = neuSurface
 }
 
 val LightJoyColors = JoyColors(

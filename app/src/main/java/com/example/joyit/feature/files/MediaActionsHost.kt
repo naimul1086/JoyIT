@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,12 +87,10 @@ import com.example.joyit.core.designsystem.components.GlassNavShape
 import com.example.joyit.core.designsystem.components.GlassSegmentedControl
 import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
-import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.domain.model.DetailRow
 import com.example.joyit.domain.model.MediaFolderOption
 import com.example.joyit.domain.model.MediaTarget
@@ -111,7 +110,8 @@ fun MediaActionsHost(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val menuTarget = controller.menuTarget
     val albumMenuTarget = controller.albumMenuTarget
     val dialog = controller.dialog
@@ -281,11 +281,12 @@ fun MediaActionsHost(
                 GlassSurface(
                     shape = JoyTheme.shapes.pill,
                     fill = when {
+                        isNothing -> colors.nothingSurface
                         isNeumorph -> colors.neuSurfaceElevated
                         colors.isLight -> Color.White.copy(alpha = 0.84f)
                         else -> colors.backgroundTertiary.copy(alpha = 0.94f)
                     },
-                    elevation = 10.dp,
+                    elevation = if (isNothing) 0.dp else 10.dp,
                 ) {
                     Text(
                         text = lastToast.orEmpty(),
@@ -302,7 +303,8 @@ fun MediaActionsHost(
 @Composable
 private fun selectionBarFill(): Color {
     val colors = JoyTheme.colors
-    if (JoyTheme.uiStyle == JoyUiStyle.NEUMORPH) return colors.neuSurfaceElevated
+    if (colors.isNothing) return colors.nothingSurface
+    if (colors.isNeumorph) return colors.neuSurfaceElevated
     return if (colors.isLight) {
         Color(0xFFF6F2FC).copy(alpha = 0.96f)
     } else {
@@ -316,6 +318,7 @@ private fun SelectionTopBar(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -331,7 +334,7 @@ private fun SelectionTopBar(
                 .pointerInput(Unit) { detectTapGestures { } },
             shape = GlassNavShape,
             fill = selectionBarFill(),
-            elevation = 10.dp,
+            elevation = if (isNothing) 0.dp else 10.dp,
         ) {
             Row(
                 modifier = Modifier
@@ -354,7 +357,10 @@ private fun SelectionTopBar(
                 }
                 Text(
                     text = "$count selected",
-                    style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = JoyTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.titleMedium.fontFamily,
+                    ),
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -374,10 +380,21 @@ private fun SelectAllChip(
     onClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
     val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     val tint = if (allSelected) colors.textPrimary else onAccent
-    val idle = if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.10f)
+    val idle = when {
+        isNothing -> colors.nothingCanvas
+        isNeumorph -> lerp(
+            colors.neuSurface,
+            colors.textPrimary,
+            if (colors.isLight) 0.05f else 0.08f,
+        )
+        else -> colors.textPrimary.copy(alpha = 0.10f)
+    }
+
     Row(
         modifier = Modifier
             .height(36.dp)
@@ -395,10 +412,23 @@ private fun SelectAllChip(
             .clip(JoyTheme.shapes.pill)
             .background(if (allSelected) Brush.linearGradient(listOf(idle, idle)) else JoyAccent.brush)
             .then(
-                if (isNeumorph && allSelected) {
-                    Modifier.neumorphicInset(cornerRadius = 18.dp, depth = 2.5.dp)
-                } else {
-                    Modifier
+                when {
+                    isNothing && allSelected -> Modifier.border(
+                        1.dp,
+                        colors.nothingBorder,
+                        JoyTheme.shapes.pill,
+                    )
+                    isNothing -> Modifier.border(
+                        1.dp,
+                        accent,
+                        JoyTheme.shapes.pill,
+                    )
+                    isNeumorph && allSelected -> Modifier.border(
+                        0.7.dp,
+                        colors.dividerSecondary.copy(alpha = 0.65f),
+                        JoyTheme.shapes.pill,
+                    )
+                    else -> Modifier
                 },
             )
             .glassClickable(onClick = onClick)
@@ -423,7 +453,9 @@ private fun SelectAllChip(
 
 @Composable
 private fun SelectionBottomBar(controller: MediaActionsController) {
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val colors = JoyTheme.colors
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val insidePlaylist = controller.activePlaylistId != null
     Box(
         modifier = Modifier
@@ -442,7 +474,7 @@ private fun SelectionBottomBar(controller: MediaActionsController) {
                 .fillMaxWidth()
                 .height(62.dp)
                 .then(
-                    if (isNeumorph) {
+                    if (isNeumorph || isNothing) {
                         Modifier
                     } else {
                         Modifier.border(
@@ -455,7 +487,7 @@ private fun SelectionBottomBar(controller: MediaActionsController) {
                 .pointerInput(Unit) { detectTapGestures { } },
             shape = GlassNavShape,
             fill = selectionBarFill(),
-            elevation = 12.dp,
+            elevation = if (isNothing) 0.dp else 12.dp,
         ) {
             Row(
                 modifier = Modifier
@@ -520,7 +552,8 @@ private fun ActionSheet(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val favorite by remember(target.type, target.id) { controller.favoriteFlow(target) }
         .collectAsStateWithLifecycle(initialValue = false)
     val alreadyConverted by produceState(initialValue = false, target) {
@@ -544,11 +577,12 @@ private fun ActionSheet(
                 .pointerInput(Unit) { detectTapGestures(onTap = { }) },
             shape = JoyTheme.shapes.panel,
             fill = when {
+                isNothing -> colors.nothingSurface
                 isNeumorph -> colors.neuSurfaceElevated
                 colors.isLight -> Color.White.copy(alpha = 0.80f)
                 else -> colors.backgroundTertiary.copy(alpha = 0.94f)
             },
-            elevation = 16.dp,
+            elevation = if (isNothing) 0.dp else 16.dp,
         ) {
             Column(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
                 Text(
@@ -615,8 +649,33 @@ private fun ConvertToAudioDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     var options by remember(dialog) { mutableStateOf(AudioExportOptions()) }
+
+    val previewMod = when {
+        isNothing -> Modifier
+            .fillMaxWidth()
+            .clip(JoyTheme.shapes.button)
+            .background(colors.nothingCanvas)
+            .border(1.dp, colors.nothingBorder, JoyTheme.shapes.button)
+        isNeumorph -> Modifier
+            .fillMaxWidth()
+            .neumorphicShadow(
+                shape = JoyTheme.shapes.button,
+                surfaceColor = colors.neuSurfaceElevated,
+                offset = 1.8.dp,
+                spread = 3.dp,
+            )
+            .clip(JoyTheme.shapes.button)
+            .background(colors.neuSurfaceElevated)
+            .border(0.6.dp, colors.dividerSecondary.copy(alpha = 0.45f), JoyTheme.shapes.button)
+        else -> Modifier
+            .fillMaxWidth()
+            .clip(JoyTheme.shapes.button)
+            .background(colors.textPrimary.copy(alpha = if (colors.isLight) 0.05f else 0.08f))
+            .border(0.75.dp, colors.iconGlassBorder.copy(alpha = 0.45f), JoyTheme.shapes.button)
+    }
 
     GlassDialog(
         visible = visible,
@@ -633,28 +692,7 @@ private fun ConvertToAudioDialog(
                 onOptionsChange = { options = it },
             )
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(JoyTheme.shapes.button)
-                    .background(
-                        if (isNeumorph) {
-                            colors.neuInset
-                        } else {
-                            colors.textPrimary.copy(alpha = if (colors.isLight) 0.05f else 0.08f)
-                        },
-                    )
-                    .then(
-                        if (isNeumorph) {
-                            Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                        } else {
-                            Modifier.border(
-                                width = 0.75.dp,
-                                color = colors.iconGlassBorder.copy(alpha = 0.45f),
-                                shape = JoyTheme.shapes.button,
-                            )
-                        },
-                    )
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = previewMod.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
@@ -664,7 +702,10 @@ private fun ConvertToAudioDialog(
                 )
                 Text(
                     text = "${dialog.previewBase}.${options.format.extension}",
-                    style = JoyTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    style = JoyTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.bodyMedium.fontFamily,
+                    ),
                     color = colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -681,7 +722,8 @@ private fun SaveAudioModeDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
     val currentVibe by controller.currentVibeState.collectAsStateWithLifecycle()
     var options by remember(dialog) { mutableStateOf(AudioExportOptions()) }
@@ -719,28 +761,36 @@ private fun SaveAudioModeDialog(
                 modes.forEach { modeState ->
                     val preset = modeState.preset
                     val fileName = "${dialog.previewBase}_${preset.fileTag}.${options.format.extension}"
-                    Row(
-                        modifier = Modifier
+                    val rowMod = when {
+                        isNothing -> Modifier
                             .fillMaxWidth()
                             .clip(JoyTheme.shapes.button)
-                            .background(
-                                if (isNeumorph) {
-                                    colors.neuInset
-                                } else {
-                                    colors.textPrimary.copy(alpha = if (colors.isLight) 0.05f else 0.08f)
-                                },
+                            .background(colors.nothingCanvas)
+                            .border(1.dp, colors.nothingBorder, JoyTheme.shapes.button)
+                        isNeumorph -> Modifier
+                            .fillMaxWidth()
+                            .neumorphicShadow(
+                                shape = JoyTheme.shapes.button,
+                                surfaceColor = colors.neuSurfaceElevated,
+                                offset = 2.dp,
+                                spread = 3.5.dp,
                             )
-                            .then(
-                                if (isNeumorph) {
-                                    Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 2.5.dp)
-                                } else {
-                                    Modifier.border(
-                                        width = 0.75.dp,
-                                        color = colors.iconGlassBorder.copy(alpha = 0.45f),
-                                        shape = JoyTheme.shapes.button,
-                                    )
-                                },
+                            .clip(JoyTheme.shapes.button)
+                            .background(colors.neuSurfaceElevated)
+                            .border(0.6.dp, colors.dividerSecondary.copy(alpha = 0.45f), JoyTheme.shapes.button)
+                        else -> Modifier
+                            .fillMaxWidth()
+                            .clip(JoyTheme.shapes.button)
+                            .background(colors.textPrimary.copy(alpha = if (colors.isLight) 0.05f else 0.08f))
+                            .border(
+                                width = 0.75.dp,
+                                color = colors.iconGlassBorder.copy(alpha = 0.45f),
+                                shape = JoyTheme.shapes.button,
                             )
+                    }
+
+                    Row(
+                        modifier = rowMod
                             .glassClickable { controller.confirmSaveAudioMode(dialog.target, modeState, options) }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -751,10 +801,21 @@ private fun SaveAudioModeDialog(
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isNeumorph) {
-                                        lerp(colors.neuSurfaceElevated, accent, if (colors.isLight) 0.14f else 0.22f)
+                                    when {
+                                        isNothing -> accent.copy(alpha = 0.14f)
+                                        isNeumorph -> lerp(
+                                            colors.neuSurfaceElevated,
+                                            accent,
+                                            if (colors.isLight) 0.14f else 0.22f,
+                                        )
+                                        else -> accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
+                                    },
+                                )
+                                .then(
+                                    if (isNothing) {
+                                        Modifier.border(1.dp, accent.copy(alpha = 0.65f), CircleShape)
                                     } else {
-                                        accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
+                                        Modifier
                                     },
                                 ),
                             contentAlignment = Alignment.Center,
@@ -776,7 +837,9 @@ private fun SaveAudioModeDialog(
                             )
                             Text(
                                 text = fileName,
-                                style = JoyTheme.typography.bodySmall,
+                                style = JoyTheme.typography.bodySmall.copy(
+                                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.bodySmall.fontFamily,
+                                ),
                                 color = colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -795,7 +858,8 @@ private fun AlbumActionSheet(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
 
     Box(
         modifier = Modifier
@@ -813,11 +877,12 @@ private fun AlbumActionSheet(
                 .pointerInput(Unit) { detectTapGestures(onTap = { }) },
             shape = JoyTheme.shapes.panel,
             fill = when {
+                isNothing -> colors.nothingSurface
                 isNeumorph -> colors.neuSurfaceElevated
                 colors.isLight -> Color.White.copy(alpha = 0.84f)
                 else -> colors.backgroundTertiary.copy(alpha = 0.94f)
             },
-            elevation = 16.dp,
+            elevation = if (isNothing) 0.dp else 16.dp,
         ) {
             Column(modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)) {
                 Text(
@@ -867,7 +932,9 @@ private fun SheetRow(
     onClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -896,12 +963,18 @@ private fun SheetRow(
                     },
                 )
                 .clip(CircleShape)
-                .background(if (isNeumorph) colors.neuSurface else colors.iconGlassFill)
+                .background(
+                    when {
+                        isNothing -> colors.nothingCanvas
+                        isNeumorph -> colors.neuSurface
+                        else -> colors.iconGlassFill
+                    },
+                )
                 .then(
-                    if (isNeumorph) {
-                        Modifier
-                    } else {
-                        Modifier.border(0.75.dp, colors.iconGlassBorder, CircleShape)
+                    when {
+                        isNothing -> Modifier.border(1.dp, colors.nothingBorder, CircleShape)
+                        isNeumorph -> Modifier
+                        else -> Modifier.border(0.75.dp, colors.iconGlassBorder, CircleShape)
                     },
                 ),
             contentAlignment = Alignment.Center,
@@ -922,13 +995,37 @@ private fun SheetRow(
 }
 
 @Composable
+private fun dialogFieldContainer(): Modifier {
+    val colors = JoyTheme.colors
+    return when {
+        colors.isNothing -> Modifier
+            .clip(JoyTheme.shapes.button)
+            .background(colors.nothingCanvas)
+            .border(1.dp, colors.nothingBorder, JoyTheme.shapes.button)
+        colors.isNeumorph -> Modifier
+            .clip(JoyTheme.shapes.button)
+            .background(
+                lerp(
+                    colors.neuSurface,
+                    colors.textPrimary,
+                    if (colors.isLight) 0.04f else 0.065f,
+                ),
+            )
+            .border(0.75.dp, colors.dividerSecondary.copy(alpha = 0.65f), JoyTheme.shapes.button)
+        else -> Modifier
+            .clip(JoyTheme.shapes.button)
+            .background(colors.textPrimary.copy(alpha = if (colors.isLight) 0.05f else 0.07f))
+            .border(0.75.dp, colors.iconGlassBorder.copy(alpha = 0.45f), JoyTheme.shapes.button)
+    }
+}
+
+@Composable
 private fun CreateAlbumDialog(
     visible: Boolean,
     dialog: ActionDialog.CreateAlbum,
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
     var text by remember(dialog) { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val locationHint = if (dialog.type == MediaType.VIDEO) "Movies/<album name>" else "Music/<album name>"
@@ -945,15 +1042,7 @@ private fun CreateAlbumDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(JoyTheme.shapes.button)
-                .background(if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.07f))
-                .then(
-                    if (isNeumorph) {
-                        Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                    } else {
-                        Modifier
-                    },
-                )
+                .then(dialogFieldContainer())
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             if (text.isEmpty()) {
@@ -983,7 +1072,6 @@ private fun RenameAlbumDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
     var text by remember(dialog) { mutableStateOf(dialog.target.title) }
     val focusRequester = remember { FocusRequester() }
 
@@ -999,15 +1087,7 @@ private fun RenameAlbumDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(JoyTheme.shapes.button)
-                .background(if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.07f))
-                .then(
-                    if (isNeumorph) {
-                        Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                    } else {
-                        Modifier
-                    },
-                )
+                .then(dialogFieldContainer())
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             if (text.isEmpty()) {
@@ -1037,7 +1117,8 @@ private fun CopyOrMoveDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
+    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val scope = rememberCoroutineScope()
     val mediaType = dialog.targets.first().type
     var isMove by remember(dialog) { mutableStateOf(dialog.initialMove) }
@@ -1101,15 +1182,7 @@ private fun CopyOrMoveDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(JoyTheme.shapes.button)
-                                .background(if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.08f))
-                                .then(
-                                    if (isNeumorph) {
-                                        Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                                    } else {
-                                        Modifier
-                                    },
-                                )
+                                .then(dialogFieldContainer())
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                         ) {
                             if (newFolderName.isEmpty()) {
@@ -1169,13 +1242,20 @@ private fun CopyOrMoveDialog(
                             .clip(JoyTheme.shapes.small)
                             .background(
                                 if (chosen) {
-                                    if (isNeumorph) {
-                                        lerp(colors.neuSurface, JoyAccent.start, 0.14f)
-                                    } else {
-                                        JoyAccent.start.copy(alpha = 0.14f)
+                                    when {
+                                        isNothing -> JoyAccent.start.copy(alpha = 0.14f)
+                                        isNeumorph -> lerp(colors.neuSurface, JoyAccent.start, 0.14f)
+                                        else -> JoyAccent.start.copy(alpha = 0.14f)
                                     }
                                 } else {
                                     Color.Transparent
+                                },
+                            )
+                            .then(
+                                if (chosen && isNothing) {
+                                    Modifier.border(1.dp, JoyAccent.end.copy(alpha = 0.65f), JoyTheme.shapes.small)
+                                } else {
+                                    Modifier
                                 },
                             )
                             .clickable(
@@ -1203,7 +1283,9 @@ private fun CopyOrMoveDialog(
                             )
                             Text(
                                 text = folder.relativePath.trimEnd('/'),
-                                style = JoyTheme.typography.bodySmall,
+                                style = JoyTheme.typography.bodySmall.copy(
+                                    fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.bodySmall.fontFamily,
+                                ),
                                 color = colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1231,7 +1313,6 @@ private fun AddToPlaylistDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
     val type = dialog.targets.first().type
     val playlists by remember(type) { controller.playlistsFlow(type) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -1261,15 +1342,7 @@ private fun AddToPlaylistDialog(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(JoyTheme.shapes.button)
-                            .background(if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.07f))
-                            .then(
-                                if (isNeumorph) {
-                                    Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                                } else {
-                                    Modifier
-                                },
-                            )
+                            .then(dialogFieldContainer())
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         if (newName.isEmpty()) {
@@ -1289,7 +1362,7 @@ private fun AddToPlaylistDialog(
                     Text(
                         text = "Create",
                         style = JoyTheme.typography.titleMedium,
-                        color = colors.textPrimary,
+                        color = JoyAccent.end,
                         modifier = Modifier
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -1376,7 +1449,6 @@ private fun RenameDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = JoyTheme.uiStyle == JoyUiStyle.NEUMORPH
     var text by remember(dialog) { mutableStateOf(dialog.initial) }
     val focusRequester = remember { FocusRequester() }
 
@@ -1392,15 +1464,7 @@ private fun RenameDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(JoyTheme.shapes.button)
-                .background(if (isNeumorph) colors.neuInset else colors.textPrimary.copy(alpha = 0.07f))
-                .then(
-                    if (isNeumorph) {
-                        Modifier.neumorphicInset(cornerRadius = 16.dp, depth = 3.dp)
-                    } else {
-                        Modifier
-                    },
-                )
+                .then(dialogFieldContainer())
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             BasicTextField(
@@ -1423,6 +1487,7 @@ private fun RenameDialog(
 @Composable
 private fun DetailsBody(rows: List<DetailRow>) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     Column(
         modifier = Modifier
             .heightIn(max = 320.dp)
@@ -1445,7 +1510,9 @@ private fun DetailsBody(rows: List<DetailRow>) {
                 )
                 Text(
                     text = row.value,
-                    style = JoyTheme.typography.bodyMedium,
+                    style = JoyTheme.typography.bodyMedium.copy(
+                        fontFamily = if (isNothing) FontFamily.Monospace else JoyTheme.typography.bodyMedium.fontFamily,
+                    ),
                     color = colors.textPrimary,
                 )
             }

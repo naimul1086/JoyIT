@@ -8,8 +8,10 @@ import androidx.media3.common.Player
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaTarget
 import com.example.joyit.domain.model.MediaType
+import com.example.joyit.domain.model.NowPlayingArtworkStyle
 import com.example.joyit.domain.model.toTarget
 import com.example.joyit.domain.repository.MediaRepository
+import com.example.joyit.domain.repository.PreferencesRepository
 import com.example.joyit.domain.repository.UserDataRepository
 import com.example.joyit.service.convert.AudioConverter
 import com.example.joyit.service.convert.AudioExportOptions
@@ -37,6 +39,9 @@ import javax.inject.Inject
 data class QueueEntry(
     val title: String,
     val subtitle: String,
+    val mediaId: String = "",
+    val uri: String = "",
+    val isVideo: Boolean = false,
 )
 
 data class NowPlayingUiState(
@@ -64,6 +69,7 @@ class NowPlayingViewModel @Inject constructor(
     private val connection: PlaybackConnection,
     private val userData: UserDataRepository,
     private val repository: MediaRepository,
+    private val preferences: PreferencesRepository,
     private val sleepTimerManager: SleepTimerManager,
     private val vibeManager: AudioVibeManager,
     private val converter: AudioConverter,
@@ -75,6 +81,8 @@ class NowPlayingViewModel @Inject constructor(
     val player: StateFlow<Player?> = connection.controller
     val sleepTimer: StateFlow<SleepTimerState> = sleepTimerManager.state
     val vibeState: StateFlow<AudioVibeState> = vibeManager.state
+    val artworkStyle: StateFlow<NowPlayingArtworkStyle> = preferences.nowPlayingStyle
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NowPlayingArtworkStyle.CLASSIC)
 
     private val currentRef = MutableStateFlow<MediaRef?>(null)
     private val renamedTitles = HashMap<String, String>()
@@ -129,6 +137,10 @@ class NowPlayingViewModel @Inject constructor(
         }
     }
 
+    fun setArtworkStyle(style: NowPlayingArtworkStyle) {
+        viewModelScope.launch { preferences.setNowPlayingStyle(style) }
+    }
+
     fun syncTitle(mediaId: String, newTitle: String) {
         val clean = newTitle.trim()
         if (mediaId.isBlank() || clean.isBlank()) return
@@ -149,12 +161,19 @@ class NowPlayingViewModel @Inject constructor(
         if (queueDirty) {
             cachedQueue = (0 until player.mediaItemCount).map { index ->
                 val queueItem = player.getMediaItemAt(index)
+                val qMediaId = queueItem.mediaId
                 val meta = queueItem.mediaMetadata
-                val resolvedTitle = renamedTitles[queueItem.mediaId]?.takeIf { it.isNotBlank() }
+                val resolvedTitle = renamedTitles[qMediaId]?.takeIf { it.isNotBlank() }
                     ?: meta.title?.toString().orEmpty()
+                val qUri = MediaIds.contentUriOrNull(qMediaId)?.toString()
+                    ?: queueItem.localConfiguration?.uri?.toString().orEmpty()
+                val qVideo = MediaIds.videoIdOrNull(qMediaId) != null || MediaIds.isExternalVideo(qMediaId)
                 QueueEntry(
                     title = resolvedTitle,
                     subtitle = (meta.artist ?: meta.albumTitle)?.toString().orEmpty(),
+                    mediaId = qMediaId,
+                    uri = qUri,
+                    isVideo = qVideo,
                 )
             }
             queueDirty = false
