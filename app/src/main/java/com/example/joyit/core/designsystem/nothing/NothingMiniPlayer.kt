@@ -115,6 +115,7 @@ fun NothingMiniPlayer(
                                     }
                                 }
                             }
+
                             NothingMiniSwipeAxis.VERTICAL -> {
                                 change.consume()
                                 val shouldOpen = offsetY.value <= -openThresholdPx
@@ -123,6 +124,7 @@ fun NothingMiniPlayer(
                                 }
                                 if (shouldOpen) currentOnClick()
                             }
+
                             null -> Unit
                         }
                         break
@@ -142,11 +144,13 @@ fun NothingMiniPlayer(
                             val clamped = if (!currentIsPlaying) dx.coerceAtLeast(0f) else 0f
                             scope.launch { offsetX.snapTo(clamped) }
                         }
+
                         NothingMiniSwipeAxis.VERTICAL -> {
                             change.consume()
                             val clamped = dy.coerceIn(-maxLiftPx, 0f)
                             scope.launch { offsetY.snapTo(clamped) }
                         }
+
                         null -> Unit
                     }
                 }
@@ -267,6 +271,7 @@ private fun MiniNothingControlButton(
     iconSize: Dp = 18.dp,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     NothingIconBadge(
         modifier = Modifier
             .size(size)
@@ -277,7 +282,7 @@ private fun MiniNothingControlButton(
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = if (enabled) colors.iconPrimary else colors.iconDisabled,
+            tint = if (enabled) accent else colors.iconDisabled,
             modifier = Modifier.size(iconSize),
         )
     }

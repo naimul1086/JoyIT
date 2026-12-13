@@ -126,6 +126,7 @@ fun LiquidGlassMiniPlayer(
                                     }
                                 }
                             }
+
                             GlassMiniSwipeAxis.VERTICAL -> {
                                 change.consume()
                                 val shouldOpen = offsetY.value <= -openThresholdPx
@@ -134,6 +135,7 @@ fun LiquidGlassMiniPlayer(
                                 }
                                 if (shouldOpen) currentOnClick()
                             }
+
                             null -> Unit
                         }
                         break
@@ -153,11 +155,13 @@ fun LiquidGlassMiniPlayer(
                             val clamped = if (!currentIsPlaying) dx.coerceAtLeast(0f) else 0f
                             scope.launch { offsetX.snapTo(clamped) }
                         }
+
                         GlassMiniSwipeAxis.VERTICAL -> {
                             change.consume()
                             val clamped = dy.coerceIn(-maxLiftPx, 0f)
                             scope.launch { offsetY.snapTo(clamped) }
                         }
+
                         null -> Unit
                     }
                 }
@@ -289,6 +293,7 @@ private fun GlassMiniIconButton(
     iconSize: Dp = 20.dp,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     LiquidGlassIconBadge(
         modifier = Modifier
             .size(size)
@@ -299,7 +304,7 @@ private fun GlassMiniIconButton(
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = if (enabled) colors.iconPrimary else colors.iconDisabled,
+            tint = if (enabled) accent else colors.iconDisabled,
             modifier = Modifier.size(iconSize),
         )
     }

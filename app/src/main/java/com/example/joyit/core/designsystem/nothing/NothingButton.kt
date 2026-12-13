@@ -31,6 +31,7 @@ fun NothingButton(
     fill: Color = JoyTheme.colors.nothingSurface,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val resolvedFill = if (fill == colors.controlGlass) colors.nothingSurface else fill
     NothingSurface(
         modifier = modifier
@@ -51,7 +52,7 @@ fun NothingButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (enabled) colors.iconPrimary else colors.iconDisabled,
+                    tint = if (enabled) accent else colors.iconDisabled,
                     modifier = Modifier.size(20.dp),
                 )
             }

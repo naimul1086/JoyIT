@@ -29,6 +29,7 @@ fun LiquidGlassButton(
     fill: Color = JoyTheme.colors.controlGlass,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     LiquidGlassSurface(
         modifier = modifier
             .heightIn(min = JoyDimensions.MinTouchTarget)
@@ -49,7 +50,7 @@ fun LiquidGlassButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (enabled) colors.iconPrimary else colors.iconDisabled,
+                    tint = if (enabled) accent else colors.iconDisabled,
                     modifier = Modifier.size(20.dp),
                 )
             }

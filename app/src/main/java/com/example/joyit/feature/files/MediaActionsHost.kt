@@ -166,6 +166,7 @@ fun MediaActionsHost(
                 controller = controller,
             )
         }
+
         AnimatedVisibility(
             visible = selecting,
             enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it },
@@ -193,13 +194,11 @@ fun MediaActionsHost(
         val visible = dialog != null
         when (val d = shownDialog) {
             is ActionDialog.Rename -> RenameDialog(visible = visible, dialog = d, controller = controller)
-
             is ActionDialog.ConvertToAudio -> ConvertToAudioDialog(
                 visible = visible,
                 dialog = d,
                 controller = controller,
             )
-
             is ActionDialog.Delete -> GlassDialog(
                 visible = visible,
                 title = "Delete Files?",
@@ -209,7 +208,6 @@ fun MediaActionsHost(
                 dismissText = "Cancel",
                 onDismiss = controller::dismissDialog,
             )
-
             is ActionDialog.Details -> GlassDialog(
                 visible = visible,
                 title = "File details",
@@ -219,37 +217,31 @@ fun MediaActionsHost(
             ) {
                 DetailsBody(d.rows)
             }
-
             is ActionDialog.AddToPlaylist -> AddToPlaylistDialog(
                 visible = visible,
                 dialog = d,
                 controller = controller,
             )
-
             is ActionDialog.CopyOrMove -> CopyOrMoveDialog(
                 visible = visible,
                 dialog = d,
                 controller = controller,
             )
-
             is ActionDialog.CreateAlbum -> CreateAlbumDialog(
                 visible = visible,
                 dialog = d,
                 controller = controller,
             )
-
             is ActionDialog.RenameAlbum -> RenameAlbumDialog(
                 visible = visible,
                 dialog = d,
                 controller = controller,
             )
-
             is ActionDialog.SaveAudioMode -> SaveAudioModeDialog(
                 visible = visible,
                 dialog = d,
                 controller = controller,
             )
-
             is ActionDialog.Confirm -> GlassDialog(
                 visible = visible,
                 title = d.title,
@@ -262,7 +254,6 @@ fun MediaActionsHost(
                 dismissText = "Cancel",
                 onDismiss = controller::dismissDialog,
             )
-
             null -> Unit
         }
 
@@ -319,6 +310,7 @@ private fun SelectionTopBar(
 ) {
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -351,7 +343,7 @@ private fun SelectionTopBar(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Cancel selection",
-                        tint = colors.iconPrimary,
+                        tint = accent,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -394,7 +386,6 @@ private fun SelectAllChip(
         )
         else -> colors.textPrimary.copy(alpha = 0.10f)
     }
-
     Row(
         modifier = Modifier
             .height(36.dp)
@@ -517,6 +508,7 @@ private fun BarAction(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -528,7 +520,7 @@ private fun BarAction(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = colors.iconPrimary,
+            tint = accent,
             modifier = Modifier.size(20.dp),
         )
         Text(
@@ -652,7 +644,6 @@ private fun ConvertToAudioDialog(
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
     var options by remember(dialog) { mutableStateOf(AudioExportOptions()) }
-
     val previewMod = when {
         isNothing -> Modifier
             .fillMaxWidth()
@@ -714,7 +705,6 @@ private fun ConvertToAudioDialog(
         }
     }
 }
-
 @Composable
 private fun SaveAudioModeDialog(
     visible: Boolean,
@@ -788,7 +778,6 @@ private fun SaveAudioModeDialog(
                                 shape = JoyTheme.shapes.button,
                             )
                     }
-
                     Row(
                         modifier = rowMod
                             .glassClickable { controller.confirmSaveAudioMode(dialog.target, modeState, options) }
@@ -860,7 +849,6 @@ private fun AlbumActionSheet(
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -934,7 +922,7 @@ private fun SheetRow(
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -982,7 +970,7 @@ private fun SheetRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = colors.iconPrimary,
+                tint = accent,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -1026,10 +1014,10 @@ private fun CreateAlbumDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var text by remember(dialog) { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val locationHint = if (dialog.type == MediaType.VIDEO) "Movies/<album name>" else "Music/<album name>"
-
     GlassDialog(
         visible = visible,
         title = "Create album",
@@ -1053,7 +1041,7 @@ private fun CreateAlbumDialog(
                 onValueChange = { text = it.take(48) },
                 singleLine = true,
                 textStyle = JoyTheme.typography.bodyLarge.copy(color = colors.textPrimary),
-                cursorBrush = SolidColor(colors.iconPrimary),
+                cursorBrush = SolidColor(accent),
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
@@ -1072,9 +1060,9 @@ private fun RenameAlbumDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var text by remember(dialog) { mutableStateOf(dialog.target.title) }
     val focusRequester = remember { FocusRequester() }
-
     GlassDialog(
         visible = visible,
         title = "Rename album",
@@ -1098,7 +1086,7 @@ private fun RenameAlbumDialog(
                 onValueChange = { text = it.take(48) },
                 singleLine = true,
                 textStyle = JoyTheme.typography.bodyLarge.copy(color = colors.textPrimary),
-                cursorBrush = SolidColor(colors.iconPrimary),
+                cursorBrush = SolidColor(accent),
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
@@ -1119,6 +1107,7 @@ private fun CopyOrMoveDialog(
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val scope = rememberCoroutineScope()
     val mediaType = dialog.targets.first().type
     var isMove by remember(dialog) { mutableStateOf(dialog.initialMove) }
@@ -1165,7 +1154,6 @@ private fun CopyOrMoveDialog(
                 selectedIndex = if (isMove) 0 else 1,
                 onSelect = { isMove = it == 0 },
             )
-
             Column(
                 modifier = Modifier
                     .heightIn(max = 260.dp)
@@ -1193,7 +1181,7 @@ private fun CopyOrMoveDialog(
                                 onValueChange = { newFolderName = it.take(48) },
                                 singleLine = true,
                                 textStyle = JoyTheme.typography.bodyLarge.copy(color = colors.textPrimary),
-                                cursorBrush = SolidColor(colors.iconPrimary),
+                                cursorBrush = SolidColor(accent),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .focusRequester(focusRequester),
@@ -1233,7 +1221,6 @@ private fun CopyOrMoveDialog(
                         onClick = { creating = true },
                     )
                 }
-
                 folders.forEach { folder ->
                     val chosen = folder.relativePath == selectedPath
                     Row(
@@ -1270,7 +1257,7 @@ private fun CopyOrMoveDialog(
                         Icon(
                             imageVector = Icons.Rounded.Folder,
                             contentDescription = null,
-                            tint = if (chosen) JoyAccent.end else colors.iconPrimary,
+                            tint = accent,
                             modifier = Modifier.size(20.dp),
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -1313,10 +1300,10 @@ private fun AddToPlaylistDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val type = dialog.targets.first().type
     val playlists by remember(type) { controller.playlistsFlow(type) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-
     var creating by remember(dialog) { mutableStateOf(false) }
     var newName by remember(dialog) { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -1353,7 +1340,7 @@ private fun AddToPlaylistDialog(
                             onValueChange = { newName = it.take(60) },
                             singleLine = true,
                             textStyle = JoyTheme.typography.bodyLarge.copy(color = colors.textPrimary),
-                            cursorBrush = SolidColor(colors.iconPrimary),
+                            cursorBrush = SolidColor(accent),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(focusRequester),
@@ -1386,7 +1373,6 @@ private fun AddToPlaylistDialog(
                     onClick = { creating = true },
                 )
             }
-
             if (playlists.isEmpty() && !creating) {
                 Text(
                     text = "No playlists yet.",
@@ -1413,6 +1399,7 @@ private fun PickerRow(
     onClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1429,7 +1416,7 @@ private fun PickerRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = colors.iconPrimary,
+            tint = accent,
             modifier = Modifier.size(20.dp),
         )
         Text(
@@ -1449,9 +1436,9 @@ private fun RenameDialog(
     controller: MediaActionsController,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var text by remember(dialog) { mutableStateOf(dialog.initial) }
     val focusRequester = remember { FocusRequester() }
-
     GlassDialog(
         visible = visible,
         title = "Rename",
@@ -1472,7 +1459,7 @@ private fun RenameDialog(
                 onValueChange = { text = it },
                 singleLine = true,
                 textStyle = JoyTheme.typography.bodyLarge.copy(color = colors.textPrimary),
-                cursorBrush = SolidColor(colors.iconPrimary),
+                cursorBrush = SolidColor(accent),
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester),

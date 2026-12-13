@@ -1,20 +1,14 @@
 package com.example.joyit.core.designsystem.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
-import com.example.joyit.core.designsystem.theme.JoyDimensions
+import com.example.joyit.core.designsystem.glass.LiquidGlassButton
+import com.example.joyit.core.designsystem.neumorph.NeumorphButton
+import com.example.joyit.core.designsystem.nothing.NothingButton
 import com.example.joyit.core.designsystem.theme.JoyTheme
+import com.example.joyit.core.designsystem.theme.JoyUiStyle
 
 @Composable
 fun GlassButton(
@@ -25,46 +19,9 @@ fun GlassButton(
     enabled: Boolean = true,
     fill: Color = JoyTheme.colors.controlGlass,
 ) {
-    val colors = JoyTheme.colors
-    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
-    val resolvedFill = when {
-        colors.isNothing && fill == colors.controlGlass -> colors.nothingSurface
-        colors.isNeumorph && fill == colors.controlGlass -> colors.neuSurface
-        else -> fill
-    }
-    GlassSurface(
-        modifier = modifier
-            .heightIn(min = JoyDimensions.MinTouchTarget)
-            .glassClickable(enabled = enabled, onClick = onClick),
-        shape = JoyTheme.shapes.button,
-        fill = resolvedFill,
-        elevation = when {
-            colors.isNothing -> 0.dp
-            colors.isNeumorph -> 5.dp
-            else -> 6.dp
-        },
-        floating = false,
-    ) {
-        Row(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (enabled) accent else colors.iconDisabled,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Text(
-                text = text,
-                style = JoyTheme.typography.titleMedium,
-                color = if (enabled) colors.textPrimary else colors.textDisabled,
-            )
-        }
+    when (JoyTheme.uiStyle) {
+        JoyUiStyle.GLASS -> LiquidGlassButton(text, onClick, modifier, icon, enabled, fill)
+        JoyUiStyle.NEUMORPH -> NeumorphButton(text, onClick, modifier, icon, enabled, fill)
+        JoyUiStyle.NOTHING -> NothingButton(text, onClick, modifier, icon, enabled, fill)
     }
 }

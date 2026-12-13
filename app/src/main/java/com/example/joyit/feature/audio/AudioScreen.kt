@@ -53,6 +53,7 @@ import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.permission.MediaAccessCard
+import com.example.joyit.core.util.smartSearchFilter
 import com.example.joyit.domain.model.AudioAlbum
 import com.example.joyit.domain.model.AudioItem
 import com.example.joyit.domain.model.MediaFolderOption
@@ -108,12 +109,12 @@ fun AudioScreen(
         val needle = queryText.trim()
         val existingNames = state.albums.mapTo(HashSet()) { it.name.lowercase() }
         val deviceItems = state.albums.map { AudioAlbumDisplayItem.Device(it) }
-        val customItems = customAudioFolders
-            .filter {
-                it.name.lowercase() !in existingNames &&
-                        (needle.isEmpty() || it.name.contains(needle, ignoreCase = true))
-            }
-            .map { AudioAlbumDisplayItem.Custom(it) }
+        val customCandidates = customAudioFolders.filter { it.name.lowercase() !in existingNames }
+        val customItems = (if (needle.isEmpty()) {
+            customCandidates
+        } else {
+            smartSearchFilter(customCandidates, needle, { it.name })
+        }).map { AudioAlbumDisplayItem.Custom(it) }
         deviceItems + customItems
     }
 
@@ -128,7 +129,6 @@ fun AudioScreen(
     }
 
     BackHandler(enabled = tab == 3 && selectedId != null) { playlistsVm.close() }
-
     DisposableEffect(tab, selectedId) {
         mediaActions.activePlaylistId = if (tab == 3) selectedId else null
         onDispose { mediaActions.activePlaylistId = null }
@@ -136,7 +136,6 @@ fun AudioScreen(
 
     val gridState = rememberLazyGridState()
     LaunchedEffect(tab) { gridState.scrollToItem(0) }
-
     val gridBackdropLayer = rememberGraphicsLayer()
     var gridBackdropOriginInRoot by remember { mutableStateOf(Offset.Zero) }
 
@@ -378,7 +377,6 @@ fun AudioScreen(
                                         )
                                     })
                                 }
-
                                 AlbumCard(
                                     album = album,
                                     onClick = onClick,

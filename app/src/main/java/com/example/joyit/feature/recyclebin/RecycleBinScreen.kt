@@ -50,7 +50,6 @@ fun RecycleBinScreen(
     val actions = LocalMediaActions.current
     val colors = JoyTheme.colors
     val h = JoyDimensions.ScreenHorizontal
-
     // Reload when the screen opens and after every restore or delete.
     LaunchedEffect(actions.changeTick) { viewModel.refresh() }
 
@@ -70,7 +69,6 @@ fun RecycleBinScreen(
                 )
             },
         )
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -93,9 +91,7 @@ fun RecycleBinScreen(
                         )
                     }
                 }
-
                 state.isLoading -> Unit
-
                 state.items.isEmpty() -> item(key = "empty") {
                     GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = h)) {
                         Text("Recycle bin is empty", style = JoyTheme.typography.titleLarge, color = colors.textPrimary)
@@ -107,7 +103,6 @@ fun RecycleBinScreen(
                         )
                     }
                 }
-
                 else -> {
                     item(key = "actions") {
                         Column(
@@ -185,6 +180,7 @@ private fun TrashedRow(
     onToggle: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -196,13 +192,13 @@ private fun TrashedRow(
         Icon(
             imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
             contentDescription = if (selected) "Selected" else "Not selected",
-            tint = if (selected) colors.iconPrimary else colors.iconSecondary,
+            tint = if (selected) accent else accent.copy(alpha = 0.55f),
             modifier = Modifier.size(24.dp),
         )
         Icon(
             imageVector = if (item.type == MediaType.VIDEO) Icons.Rounded.Movie else Icons.Rounded.MusicNote,
             contentDescription = null,
-            tint = colors.iconSecondary,
+            tint = accent,
             modifier = Modifier.size(22.dp),
         )
         Column(modifier = Modifier.weight(1f)) {

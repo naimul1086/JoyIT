@@ -189,7 +189,7 @@ private fun OverflowRow(
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val badgeFill = when {
         isNothing && highlighted -> accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
         isNothing -> colors.nothingCanvas
@@ -202,7 +202,6 @@ private fun OverflowRow(
         highlighted -> accent.copy(alpha = if (colors.isLight) 0.16f else 0.24f)
         else -> colors.iconGlassFill
     }
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -226,7 +225,7 @@ private fun OverflowRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (highlighted) accent else colors.iconPrimary,
+                tint = accent,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -251,7 +250,7 @@ private fun OverflowRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = null,
-                tint = colors.iconSecondary,
+                tint = accent,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -279,7 +278,7 @@ fun AudioModePanel(
     val isLight = colors.isLight
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-    val accent = if (isLight) JoyAccent.start else JoyAccent.end
+    val accent = if (isLight) colors.accentStart else colors.accentEnd
     val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     val switchThumbOn = if (JoyAccent.start.luminance() > 0.65f) Color(0xFF111111) else Color.White
 
@@ -299,7 +298,6 @@ fun AudioModePanel(
                 .widthIn(max = 400.dp)
                 .fillMaxWidth()
         }
-
         GlassSurface(
             modifier = position
                 .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -332,7 +330,7 @@ fun AudioModePanel(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Close audio mode",
-                            tint = colors.iconPrimary,
+                            tint = accent,
                             modifier = Modifier.size(22.dp),
                         )
                     }
@@ -375,7 +373,7 @@ fun AudioModePanel(
                             Icon(
                                 imageVector = Icons.Rounded.RestartAlt,
                                 contentDescription = "Reset mode to normal",
-                                tint = colors.iconSecondary,
+                                tint = accent,
                                 modifier = Modifier.size(22.dp),
                             )
                         }
@@ -463,14 +461,12 @@ fun AudioModePanel(
                         quickChip = if (abs(state.speed - 1.0f) > 0.01f) "1.0x" else null,
                         onQuickChip = { onSpeedChange(1.0f) },
                     )
-
                     VibeSliderRow(
                         label = "Hall reverb",
                         valueText = "${(state.reverb * 100f).roundToInt()}%",
                         fraction = state.reverb.coerceIn(0f, 1f),
                         onValueFraction = onReverbChange,
                     )
-
                     VibeSliderRow(
                         label = "Lo-fi warmth",
                         valueText = "${(state.warmth * 100f).roundToInt()}%",
@@ -485,7 +481,6 @@ fun AudioModePanel(
                         } else {
                             "<song>_${state.preset.fileTag}.${exportOptions.format.extension}"
                         }
-
                         Spacer(modifier = Modifier.height(2.dp))
                         ExportFormatPicker(
                             options = exportOptions,
@@ -555,9 +550,9 @@ private fun VibePresetCard(
     val isLight = colors.isLight
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
+    val accent = if (isLight) colors.accentStart else colors.accentEnd
     val shape = JoyTheme.shapes.button
     val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
-
     val cardMod = when {
         selected -> modifier
             .then(
@@ -651,7 +646,7 @@ private fun VibePresetCard(
             Icon(
                 imageVector = audioPresetIcon(preset),
                 contentDescription = null,
-                tint = if (selected) selectedInk else colors.iconPrimary,
+                tint = if (selected) selectedInk else accent,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -697,10 +692,9 @@ private fun VibeSliderRow(
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shownFraction = dragging ?: fraction
-
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),

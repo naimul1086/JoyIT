@@ -2,6 +2,8 @@ package com.example.joyit.feature.nowplaying
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,22 +29,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,15 +65,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -94,26 +97,39 @@ import kotlin.math.abs
 @Composable
 fun CoverFlowStageLayout(
     state: NowPlayingUiState,
-    shownPosition: Long,
-    duration: Long,
-    shownFraction: Float,
-    isSeeking: Boolean,
     accent: Color,
+    secondaryInk: Color,
     isFavorite: Boolean,
+    shownFraction: Float,
+    bufferedFraction: Float,
+    shownPosition: Long,
+    remaining: Long,
+    duration: Long,
+    showRemainingTime: Boolean,
     lyricsOpen: Boolean,
-    lyricsContent: @Composable (Modifier) -> Unit,
+    hasLyrics: Boolean,
+    eqActive: Boolean,
+    modeActive: Boolean,
+    sleepActive: Boolean,
+    sleepLabel: String,
+    voiceBoostBadge: String?,
+    onToggleRemainingTime: () -> Unit,
     onSeekPreview: (Float) -> Unit,
-    onSeekCommit: () -> Unit,
-    onSelectTrack: (Int) -> Unit,
-    onPrevious: () -> Unit,
+    onSeekCommit: (Float) -> Unit,
     onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onToggleLyrics: () -> Unit,
-    onOpenQueue: () -> Unit,
-    onOpenVolume: () -> Unit,
-    onToggleRepeat: () -> Unit,
-    onToggleShuffle: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onSelectTrack: (Int) -> Unit,
+    onQueueClick: () -> Unit,
+    onLyricsToggle: () -> Unit,
+    onVoiceBoostClick: () -> Unit,
+    onEqClick: () -> Unit,
+    onModeClick: () -> Unit,
+    onSleepClick: () -> Unit,
+    onMoreClick: () -> Unit,
+    onWatchVideo: () -> Unit,
+    lyricsContent: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
@@ -170,8 +186,7 @@ fun CoverFlowStageLayout(
     }
 
     Column(
-        modifier = modifier
-            .fillMaxWidth(),
+        modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -266,49 +281,96 @@ fun CoverFlowStageLayout(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     CoverFlowMiniChipIcon(
-                        icon = if (state.shuffle) Icons.Rounded.Shuffle else Icons.Rounded.Shuffle,
-                        contentDescription = "Shuffle",
-                        active = state.shuffle,
+                        icon = Icons.Rounded.RecordVoiceOver,
+                        contentDescription = "Voice & Boost",
+                        active = voiceBoostBadge != null,
                         accent = accent,
-                        onClick = onToggleShuffle,
+                        onClick = onVoiceBoostClick,
                     )
                     CoverFlowMiniChipIcon(
-                        icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
-                            Icons.Rounded.RepeatOne
-                        } else {
-                            Icons.Rounded.Repeat
-                        },
-                        contentDescription = "Repeat",
-                        active = state.repeatMode != Player.REPEAT_MODE_OFF,
+                        icon = Icons.Rounded.AutoAwesome,
+                        contentDescription = "Audio mode",
+                        active = modeActive,
                         accent = accent,
-                        onClick = onToggleRepeat,
+                        onClick = onModeClick,
+                    )
+                    CoverFlowMiniChipIcon(
+                        icon = Icons.Rounded.GraphicEq,
+                        contentDescription = "Equalizer",
+                        active = eqActive,
+                        accent = accent,
+                        onClick = onEqClick,
+                    )
+                    CoverFlowMiniChipIcon(
+                        icon = Icons.Rounded.Timer,
+                        contentDescription = sleepLabel,
+                        active = sleepActive,
+                        accent = accent,
+                        onClick = onSleepClick,
+                    )
+                    if (state.isVideo) {
+                        CoverFlowMiniChipIcon(
+                            icon = Icons.Rounded.Videocam,
+                            contentDescription = "Watch video",
+                            active = true,
+                            accent = accent,
+                            onClick = onWatchVideo,
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = formatDuration(shownPosition),
+                        style = JoyTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = secondaryInk,
+                    )
+                    Text(
+                        text = "/",
+                        style = JoyTheme.typography.labelMedium,
+                        color = secondaryInk.copy(alpha = 0.6f),
+                    )
+                    Text(
+                        text = if (showRemainingTime) "-${formatDuration(remaining)}" else formatDuration(duration),
+                        style = JoyTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = secondaryInk,
+                        modifier = Modifier
+                            .clip(JoyTheme.shapes.small)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onToggleRemainingTime,
+                            )
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                    )
+                    CoverFlowMiniChipIcon(
+                        icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
+                        active = isFavorite,
+                        accent = accent,
+                        onClick = onToggleFavorite,
                     )
                 }
-                Text(
-                    text = "${formatDuration(shownPosition)} / ${formatDuration(duration)}",
-                    style = JoyTheme.typography.labelMedium.copy(
-                        fontFeatureSettings = "tnum",
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = colors.textSecondary,
-                )
-                CoverFlowMiniChipIcon(
-                    icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
-                    active = isFavorite,
-                    accent = accent,
-                    onClick = onToggleFavorite,
-                )
             }
 
             GlassSeekBar(
                 progress = shownFraction,
-                buffered = 0f,
+                buffered = bufferedFraction,
                 onSeekPreview = onSeekPreview,
-                onSeekCommit = { _ -> onSeekCommit() },
+                onSeekCommit = onSeekCommit,
                 enabled = duration > 0L,
                 activeColor = accent,
                 trackColor = if (colors.isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
@@ -323,20 +385,21 @@ fun CoverFlowStageLayout(
             state = state,
             accent = accent,
             lyricsOpen = lyricsOpen,
+            hasLyrics = hasLyrics,
             isNeumorph = isNeumorph,
             isNothing = isNothing,
             onPrevious = onPrevious,
             onPlayPause = onPlayPause,
             onNext = onNext,
-            onToggleLyrics = onToggleLyrics,
-            onOpenQueue = onOpenQueue,
-            onOpenVolume = onOpenVolume,
+            onToggleLyrics = onLyricsToggle,
+            onOpenQueue = onQueueClick,
+            onMoreClick = onMoreClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
@@ -448,6 +511,7 @@ private fun CoverFlowBottomDock(
     state: NowPlayingUiState,
     accent: Color,
     lyricsOpen: Boolean,
+    hasLyrics: Boolean,
     isNeumorph: Boolean,
     isNothing: Boolean,
     onPrevious: () -> Unit,
@@ -455,7 +519,7 @@ private fun CoverFlowBottomDock(
     onNext: () -> Unit,
     onToggleLyrics: () -> Unit,
     onOpenQueue: () -> Unit,
-    onOpenVolume: () -> Unit,
+    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
@@ -574,7 +638,7 @@ private fun CoverFlowBottomDock(
         MiniDockButton(
             icon = Icons.Rounded.Lyrics,
             contentDescription = "Lyrics",
-            tint = if (lyricsOpen) accent else accent.copy(alpha = 0.78f),
+            tint = if (lyricsOpen || hasLyrics) accent else accent.copy(alpha = 0.78f),
             highlighted = lyricsOpen,
             isNothing = isNothing,
             onClick = onToggleLyrics,
@@ -586,10 +650,10 @@ private fun CoverFlowBottomDock(
             onClick = onOpenQueue,
         )
         MiniDockButton(
-            icon = Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = "Volume",
+            icon = Icons.Rounded.MoreHoriz,
+            contentDescription = "More options",
             tint = accent,
-            onClick = onOpenVolume,
+            onClick = onMoreClick,
         )
     }
 }
@@ -605,7 +669,7 @@ private fun CoverFlowMiniChipIcon(
     val colors = JoyTheme.colors
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(30.dp)
             .clip(CircleShape)
             .background(
                 if (active) accent.copy(alpha = if (colors.isLight) 0.16f else 0.24f) else Color.Transparent,
@@ -617,7 +681,7 @@ private fun CoverFlowMiniChipIcon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (active) accent else accent.copy(alpha = 0.68f),
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(17.dp),
         )
     }
 }
@@ -665,26 +729,41 @@ private fun MiniDockButton(
 @Composable
 fun PosterQueueStageLayout(
     state: NowPlayingUiState,
-    shownPosition: Long,
-    duration: Long,
-    shownFraction: Float,
     accent: Color,
+    secondaryInk: Color,
+    heroIconTint: Color,
     isFavorite: Boolean,
+    shownFraction: Float,
+    bufferedFraction: Float,
+    shownPosition: Long,
+    remaining: Long,
+    duration: Long,
+    showRemainingTime: Boolean,
     lyricsOpen: Boolean,
-    lyricsContent: @Composable (Modifier) -> Unit,
+    hasLyrics: Boolean,
+    eqActive: Boolean,
+    modeActive: Boolean,
+    sleepActive: Boolean,
+    sleepLabel: String,
+    voiceBoostBadge: String?,
+    onToggleRemainingTime: () -> Unit,
     onSeekPreview: (Float) -> Unit,
-    onSeekCommit: () -> Unit,
-    onSelectTrack: (Int) -> Unit,
+    onSeekCommit: (Float) -> Unit,
+    onToggleShuffle: () -> Unit,
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onToggleShuffle: () -> Unit,
-    onToggleRepeat: () -> Unit,
-    onToggleLyrics: () -> Unit,
-    onOpenQueue: () -> Unit,
+    onCycleRepeat: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onOpenAudioMode: () -> Unit,
-    onOpenSpeed: () -> Unit,
+    onSelectTrack: (Int) -> Unit,
+    onTrackMenuClick: () -> Unit,
+    onLyricsToggle: () -> Unit,
+    onVoiceBoostClick: () -> Unit,
+    onEqClick: () -> Unit,
+    onModeClick: () -> Unit,
+    onSleepClick: () -> Unit,
+    onWatchVideo: () -> Unit,
+    lyricsContent: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
@@ -701,25 +780,31 @@ fun PosterQueueStageLayout(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PosterTopPlayerCard(
             state = state,
             shownPosition = shownPosition,
+            remaining = remaining,
             duration = duration,
+            showRemainingTime = showRemainingTime,
             shownFraction = shownFraction,
+            bufferedFraction = bufferedFraction,
             accent = accent,
+            secondaryInk = secondaryInk,
+            heroIconTint = heroIconTint,
             isNeumorph = isNeumorph,
             isNothing = isNothing,
+            onToggleRemainingTime = onToggleRemainingTime,
             onSeekPreview = onSeekPreview,
             onSeekCommit = onSeekCommit,
             onToggleShuffle = onToggleShuffle,
             onPrevious = onPrevious,
             onPlayPause = onPlayPause,
             onNext = onNext,
-            onToggleRepeat = onToggleRepeat,
+            onCycleRepeat = onCycleRepeat,
         )
 
         if (lyricsOpen) {
@@ -749,7 +834,7 @@ fun PosterQueueStageLayout(
                             Text(
                                 text = "Queue is empty",
                                 style = JoyTheme.typography.bodyMedium,
-                                color = colors.textSecondary,
+                                color = secondaryInk,
                             )
                         }
                     } else {
@@ -770,6 +855,7 @@ fun PosterQueueStageLayout(
                                     accent = accent,
                                     isNothing = isNothing,
                                     onClick = { onSelectTrack(index) },
+                                    onMenuClick = onTrackMenuClick,
                                 )
                             }
                         }
@@ -842,7 +928,7 @@ fun PosterQueueStageLayout(
                 Text(
                     text = state.subtitle.ifBlank { "Now Playing" },
                     style = JoyTheme.typography.labelMedium,
-                    color = colors.textSecondary,
+                    color = secondaryInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -860,35 +946,10 @@ fun PosterQueueStageLayout(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 4.dp),
+                .padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PosterToolIcon(
-                icon = Icons.Rounded.Lyrics,
-                contentDescription = "Lyrics",
-                tint = accent,
-                active = lyricsOpen,
-                onClick = onToggleLyrics,
-            )
-            PosterToolIcon(
-                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                contentDescription = "Queue",
-                tint = accent,
-                onClick = onOpenQueue,
-            )
-            PosterToolIcon(
-                icon = Icons.Rounded.GraphicEq,
-                contentDescription = "Audio mode",
-                tint = accent,
-                onClick = onOpenAudioMode,
-            )
-            PosterToolIcon(
-                icon = Icons.Rounded.Speed,
-                contentDescription = "Playback speed",
-                tint = accent,
-                onClick = onOpenSpeed,
-            )
             PosterToolIcon(
                 icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 contentDescription = if (isFavorite) "Remove favorite" else "Favorite",
@@ -896,6 +957,50 @@ fun PosterQueueStageLayout(
                 active = isFavorite,
                 onClick = onToggleFavorite,
             )
+            PosterToolIcon(
+                icon = Icons.Rounded.Lyrics,
+                contentDescription = "Lyrics",
+                tint = accent,
+                active = lyricsOpen || hasLyrics,
+                onClick = onLyricsToggle,
+            )
+            PosterToolIcon(
+                icon = Icons.Rounded.RecordVoiceOver,
+                contentDescription = "Voice & Boost",
+                tint = accent,
+                active = voiceBoostBadge != null,
+                onClick = onVoiceBoostClick,
+            )
+            PosterToolIcon(
+                icon = Icons.Rounded.AutoAwesome,
+                contentDescription = "Audio mode",
+                tint = accent,
+                active = modeActive,
+                onClick = onModeClick,
+            )
+            PosterToolIcon(
+                icon = Icons.Rounded.GraphicEq,
+                contentDescription = "Equalizer",
+                tint = accent,
+                active = eqActive,
+                onClick = onEqClick,
+            )
+            PosterToolIcon(
+                icon = Icons.Rounded.Timer,
+                contentDescription = sleepLabel,
+                tint = accent,
+                active = sleepActive,
+                onClick = onSleepClick,
+            )
+            if (state.isVideo) {
+                PosterToolIcon(
+                    icon = Icons.Rounded.Videocam,
+                    contentDescription = "Watch video",
+                    tint = accent,
+                    active = true,
+                    onClick = onWatchVideo,
+                )
+            }
         }
     }
 }
@@ -904,18 +1009,24 @@ fun PosterQueueStageLayout(
 private fun PosterTopPlayerCard(
     state: NowPlayingUiState,
     shownPosition: Long,
+    remaining: Long,
     duration: Long,
+    showRemainingTime: Boolean,
     shownFraction: Float,
+    bufferedFraction: Float,
     accent: Color,
+    secondaryInk: Color,
+    heroIconTint: Color,
     isNeumorph: Boolean,
     isNothing: Boolean,
+    onToggleRemainingTime: () -> Unit,
     onSeekPreview: (Float) -> Unit,
-    onSeekCommit: () -> Unit,
+    onSeekCommit: (Float) -> Unit,
     onToggleShuffle: () -> Unit,
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onToggleRepeat: () -> Unit,
+    onCycleRepeat: () -> Unit,
 ) {
     val colors = JoyTheme.colors
     val cardShape = RoundedCornerShape(if (isNothing) 14.dp else 18.dp)
@@ -985,16 +1096,16 @@ private fun PosterTopPlayerCard(
         Text(
             text = state.subtitle.ifBlank { "Unknown artist" }.uppercase(),
             style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-            color = colors.textSecondary,
+            color = secondaryInk,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
 
         GlassSeekBar(
             progress = shownFraction,
-            buffered = 0f,
+            buffered = bufferedFraction,
             onSeekPreview = onSeekPreview,
-            onSeekCommit = { _ -> onSeekCommit() },
+            onSeekCommit = onSeekCommit,
             enabled = duration > 0L,
             activeColor = accent,
             trackColor = if (colors.isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
@@ -1005,16 +1116,26 @@ private fun PosterTopPlayerCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = formatDuration(shownPosition),
                 style = JoyTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = colors.textSecondary,
+                color = secondaryInk,
             )
             Text(
-                text = formatDuration(duration),
+                text = if (showRemainingTime) "-${formatDuration(remaining)}" else formatDuration(duration),
                 style = JoyTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = colors.textSecondary,
+                color = secondaryInk,
+                modifier = Modifier
+                    .clip(JoyTheme.shapes.small)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onToggleRemainingTime,
+                    )
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
             )
         }
 
@@ -1054,7 +1175,7 @@ private fun PosterTopPlayerCard(
                         },
                     )
                     .clip(CircleShape)
-                    .background(accent.copy(alpha = if (colors.isLight) 0.12f else 0.18f))
+                    .background(accent.copy(alpha = if (colors.isLight) 0.14f else 0.20f))
                     .border(1.8.dp, accent, CircleShape)
                     .glassClickable(onClick = onPlayPause),
                 contentAlignment = Alignment.Center,
@@ -1062,7 +1183,7 @@ private fun PosterTopPlayerCard(
                 Icon(
                     imageVector = if (state.wantsPlayback) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (state.wantsPlayback) "Pause" else "Play",
-                    tint = accent,
+                    tint = if (isNothing) heroIconTint else accent,
                     modifier = Modifier.size(28.dp),
                 )
             }
@@ -1082,7 +1203,7 @@ private fun PosterTopPlayerCard(
                 contentDescription = "Repeat",
                 tint = accent,
                 active = state.repeatMode != Player.REPEAT_MODE_OFF,
-                onClick = onToggleRepeat,
+                onClick = onCycleRepeat,
             )
         }
     }
@@ -1096,6 +1217,7 @@ private fun PosterQueueRow(
     accent: Color,
     isNothing: Boolean,
     onClick: () -> Unit,
+    onMenuClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
     val rowShape = RoundedCornerShape(10.dp)
@@ -1151,12 +1273,20 @@ private fun PosterQueueRow(
         if (isCurrent) {
             EqualizerBars(playing = isPlaying, color = accent, barsSize = 14.dp)
         } else {
-            Icon(
-                imageVector = Icons.Rounded.MoreVert,
-                contentDescription = null,
-                tint = colors.iconSecondary,
-                modifier = Modifier.size(15.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .glassClickable(onClick = onMenuClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "Track options",
+                    tint = accent.copy(alpha = 0.82f),
+                    modifier = Modifier.size(15.dp),
+                )
+            }
         }
     }
 }

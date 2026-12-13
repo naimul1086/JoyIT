@@ -120,6 +120,7 @@ fun NeumorphMiniPlayer(
                                     }
                                 }
                             }
+
                             NeuMiniSwipeAxis.VERTICAL -> {
                                 change.consume()
                                 val shouldOpen = offsetY.value <= -openThresholdPx
@@ -128,6 +129,7 @@ fun NeumorphMiniPlayer(
                                 }
                                 if (shouldOpen) currentOnClick()
                             }
+
                             null -> Unit
                         }
                         break
@@ -147,11 +149,13 @@ fun NeumorphMiniPlayer(
                             val clamped = if (!currentIsPlaying) dx.coerceAtLeast(0f) else 0f
                             scope.launch { offsetX.snapTo(clamped) }
                         }
+
                         NeuMiniSwipeAxis.VERTICAL -> {
                             change.consume()
                             val clamped = dy.coerceIn(-maxLiftPx, 0f)
                             scope.launch { offsetY.snapTo(clamped) }
                         }
+
                         null -> Unit
                     }
                 }
@@ -246,6 +250,7 @@ fun NeumorphMiniPlayer(
                     )
                 }
             }
+
             if (onPrevious != null) {
                 MiniNeuControlButton(
                     icon = Icons.Rounded.SkipPrevious,
@@ -300,6 +305,7 @@ private fun MiniNeuControlButton(
     iconSize: Dp = 20.dp,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Box(
         modifier = Modifier
             .size(size)
@@ -317,7 +323,7 @@ private fun MiniNeuControlButton(
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = if (enabled) colors.iconPrimary else colors.iconDisabled,
+            tint = if (enabled) accent else colors.iconDisabled,
             modifier = Modifier.size(iconSize),
         )
     }

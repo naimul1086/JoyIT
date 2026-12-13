@@ -77,6 +77,7 @@ import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.util.formatSize
+import com.example.joyit.core.util.smartSearchFilter
 import com.example.joyit.data.subtitle.DeviceSubtitleFile
 import com.example.joyit.domain.model.SubtitleBackground
 import com.example.joyit.domain.model.SubtitlePosition
@@ -98,7 +99,7 @@ fun PlayerPanel(
 ) {
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
-
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -122,7 +123,6 @@ fun PlayerPanel(
                 .fillMaxWidth()
                 .heightIn(max = minOf(maxHeight * 0.60f, 416.dp))
         }
-
         GlassSurface(
             modifier = panelModifier.pointerInput(Unit) { detectTapGestures(onTap = { }) },
             shape = JoyTheme.shapes.panel,
@@ -155,7 +155,7 @@ fun PlayerPanel(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "Back",
-                                tint = colors.iconPrimary,
+                                tint = accent,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -180,19 +180,17 @@ fun PlayerPanel(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Close",
-                            tint = colors.iconSecondary,
+                            tint = accent,
                             modifier = Modifier.size(17.dp),
                         )
                     }
                 }
-
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(if (isNothing) 1.dp else 0.7.dp)
                         .background(if (isNothing) colors.nothingBorder else colors.dividerSecondary),
                 )
-
                 Column(
                     modifier = if (scrollBody) {
                         Modifier
@@ -224,7 +222,6 @@ private fun OptionRow(
     val isNothing = colors.isNothing
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val rowShape = JoyTheme.shapes.small
-
     val bgModifier = when {
         !selected -> Modifier
             .clip(rowShape)
@@ -367,13 +364,13 @@ fun SubtitlePanel(
 
     if (browsingDevice) {
         val filtered = remember(deviceSubtitles, query) {
-            val q = query.trim().lowercase()
-            if (q.isEmpty()) deviceSubtitles
-            else deviceSubtitles.filter {
-                it.displayName.lowercase().contains(q) || it.folderName.lowercase().contains(q)
-            }
+            smartSearchFilter(
+                items = deviceSubtitles,
+                query = query,
+                primary = { it.displayName },
+                secondary = { listOf(it.folderName, it.extension) },
+            )
         }
-
         val searchBoxMod = when {
             isNothing -> Modifier
                 .fillMaxWidth()
@@ -408,7 +405,6 @@ fun SubtitlePanel(
                 .border(0.85.dp, colors.glassBorder, JoyTheme.shapes.pill)
                 .padding(horizontal = 12.dp)
         }
-
         val browseBtnMod = when {
             isNothing -> Modifier
                 .fillMaxWidth()
@@ -450,7 +446,6 @@ fun SubtitlePanel(
                 .background(colors.glassOverlay)
                 .border(0.8.dp, colors.glassBorder, JoyTheme.shapes.pill)
         }
-
         PlayerPanel(
             title = "Phone Subtitles (${filtered.size})",
             onDismiss = onDismiss,
@@ -468,7 +463,7 @@ fun SubtitlePanel(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Rescan subtitles",
-                        tint = colors.iconSecondary,
+                        tint = accent,
                         modifier = Modifier.size(17.dp),
                     )
                 }
@@ -482,7 +477,7 @@ fun SubtitlePanel(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = colors.iconSecondary,
+                    tint = accent,
                     modifier = Modifier.size(16.dp),
                 )
                 Box(modifier = Modifier.weight(1f)) {
@@ -509,7 +504,7 @@ fun SubtitlePanel(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Clear",
-                        tint = colors.iconSecondary,
+                        tint = accent,
                         modifier = Modifier
                             .size(16.dp)
                             .clickable(
@@ -520,7 +515,6 @@ fun SubtitlePanel(
                     )
                 }
             }
-
             if (scanningSubtitles) {
                 Box(
                     modifier = Modifier
@@ -584,7 +578,6 @@ fun SubtitlePanel(
                             sub.isBestMatch -> accent.copy(alpha = 0.16f)
                             else -> colors.iconGlassFill
                         }
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -621,7 +614,7 @@ fun SubtitlePanel(
                                 Icon(
                                     imageVector = Icons.Rounded.Subtitles,
                                     contentDescription = null,
-                                    tint = if (sub.isBestMatch) accent else colors.iconPrimary,
+                                    tint = accent,
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
@@ -686,7 +679,6 @@ fun SubtitlePanel(
                     }
                 }
             }
-
             Row(
                 modifier = browseBtnMod
                     .glassClickable(onClick = onBrowseSystemPicker)
@@ -697,7 +689,7 @@ fun SubtitlePanel(
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
                     contentDescription = null,
-                    tint = colors.iconSecondary,
+                    tint = accent,
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -710,7 +702,6 @@ fun SubtitlePanel(
         }
         return
     }
-
     PlayerPanel(title = "Subtitles", onDismiss = onDismiss) {
         Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
             GlassSegmentedControl(
@@ -719,7 +710,6 @@ fun SubtitlePanel(
                 onSelect = { tab = it },
             )
         }
-
         if (tab == 0) {
             OptionRow("Off", null, tracks.none { it.selected }, onClick = { onSelectTrack(null) })
             tracks.forEach { track ->
@@ -731,7 +721,6 @@ fun SubtitlePanel(
                     onClick = { onSelectTrack(track) },
                 )
             }
-
             val addSubMod = when {
                 isNothing -> Modifier
                     .fillMaxWidth()
@@ -773,7 +762,6 @@ fun SubtitlePanel(
                     .background(accent.copy(alpha = 0.13f))
                     .border(0.85.dp, accent.copy(alpha = 0.42f), JoyTheme.shapes.button)
             }
-
             Row(
                 modifier = addSubMod
                     .glassClickable {
@@ -902,7 +890,6 @@ private fun SubtitleColorRow(
     val isNothing = colors.isNothing
     val pillShape = JoyTheme.shapes.pill
     val selectedInk = if (colors.accentEnd.luminance() > 0.62f) Color(0xFF141418) else Color.White
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -970,7 +957,6 @@ private fun SubtitleColorRow(
                     .background(colors.glassOverlay)
                     .border(0.8.dp, colors.glassBorder, pillShape)
             }
-
             Row(
                 modifier = pillMod
                     .glassClickable { onSelect(option) }
@@ -1026,7 +1012,6 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
     val isNothing = colors.isNothing
     val pillShape = JoyTheme.shapes.pill
     val selectedInk = if (colors.accentEnd.luminance() > 0.62f) Color(0xFF141418) else Color.White
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1202,6 +1187,7 @@ fun VideoMenu(
 private fun MenuRow(icon: ImageVector, label: String, trailing: String?, onClick: () -> Unit) {
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1221,7 +1207,7 @@ private fun MenuRow(icon: ImageVector, label: String, trailing: String?, onClick
             elevation = if (isNothing) 0.dp else 3.dp,
             floating = false,
         ) {
-            Icon(icon, contentDescription = null, tint = colors.iconPrimary, modifier = Modifier.size(17.dp))
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
         }
         Text(label, style = JoyTheme.typography.bodyLarge, color = colors.textPrimary, modifier = Modifier.weight(1f))
         if (trailing != null) {

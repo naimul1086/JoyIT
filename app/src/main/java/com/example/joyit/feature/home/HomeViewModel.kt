@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.joyit.core.permission.MediaAccessState
 import com.example.joyit.core.permission.MediaAccessTracker
+import com.example.joyit.core.util.formatResolutionBadge
+import com.example.joyit.core.util.smartSearchFilter
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaType
 import com.example.joyit.domain.model.VideoItem
@@ -64,7 +66,6 @@ class HomeViewModel @Inject constructor(
     // One shared MediaStore query for both the sections and the search.
     private val videos = repository.observeVideos()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
-
     private val query = MutableStateFlow("")
 
     private val library = combine(
@@ -117,11 +118,18 @@ class HomeViewModel @Inject constructor(
             results = if (needle.isEmpty()) {
                 emptyList()
             } else {
-                videoList.filter {
-                    it.title.contains(needle, ignoreCase = true) ||
-                            it.displayName.contains(needle, ignoreCase = true) ||
-                            it.bucketName.contains(needle, ignoreCase = true)
-                }
+                smartSearchFilter(
+                    items = videoList,
+                    query = needle,
+                    primary = { it.title },
+                    secondary = {
+                        listOfNotNull(
+                            it.displayName,
+                            it.bucketName,
+                            formatResolutionBadge(it.width, it.height),
+                        )
+                    },
+                )
             },
         )
     }
@@ -167,6 +175,6 @@ class HomeViewModel @Inject constructor(
             }
         }
     }
-    fun onPermissionResult() = accessTracker.refresh()
 
+    fun onPermissionResult() = accessTracker.refresh()
 }

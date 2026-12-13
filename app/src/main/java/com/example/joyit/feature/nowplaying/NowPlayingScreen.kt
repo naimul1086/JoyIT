@@ -182,12 +182,14 @@ fun NowPlayingScreen(
     val actionsViewModel: MediaActionsViewModel = hiltViewModel()
     val mediaActions = LocalMediaActions.current
     val scope = rememberCoroutineScope()
+
     val colors = JoyTheme.colors
     val isLight = colors.isLight
     val isNothing = colors.isNothing
     val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val heroIconTint = if (accent.luminance() > 0.65f) Color(0xFF111111) else Color.White
+
     val context = LocalContext.current
     val density = LocalDensity.current
     val volumeController = remember(context) { VolumeController(context) }
@@ -197,7 +199,6 @@ fun NowPlayingScreen(
     }
 
     var deviceLyricsOpen by remember { mutableStateOf(false) }
-
     val lrcPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             lyricsViewModel.importFromUri(context, uri) {
@@ -303,7 +304,6 @@ fun NowPlayingScreen(
     val shownFraction = scrubValue ?: snapshot.progress
     val shownPosition = if (scrubValue != null) (scrubValue * duration).toLong() else snapshot.positionMs
     val remaining = (duration - shownPosition).coerceAtLeast(0L)
-
     val sleepLabel = when (val s = sleepState) {
         SleepTimerState.Off -> "Sleep"
         SleepTimerState.EndOfItem -> "End"
@@ -330,6 +330,47 @@ fun NowPlayingScreen(
             }
             .clip(RoundedCornerShape(topStart = (dragProgress * 28f).dp, topEnd = (dragProgress * 28f).dp))
             .background(backdrop)
+            .drawBehind {
+                if (tintAmount > 0.01f) {
+                    val topWashAlpha = when {
+                        isNothing -> if (isLight) 0.07f else 0.10f
+                        isNeumorph -> if (isLight) 0.11f else 0.14f
+                        isLight -> 0.13f
+                        else -> 0.18f
+                    } * tintAmount
+                    val midWashAlpha = when {
+                        isNothing -> if (isLight) 0.055f else 0.08f
+                        isNeumorph -> if (isLight) 0.085f else 0.11f
+                        isLight -> 0.10f
+                        else -> 0.135f
+                    } * tintAmount
+                    val bottomWashAlpha = when {
+                        isNothing -> if (isLight) 0.045f else 0.065f
+                        isNeumorph -> if (isLight) 0.07f else 0.095f
+                        isLight -> 0.085f
+                        else -> 0.115f
+                    } * tintAmount
+
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0.00f to tintColor.copy(alpha = topWashAlpha),
+                            0.48f to tintColor.copy(alpha = midWashAlpha),
+                            1.00f to tintColor.copy(alpha = bottomWashAlpha),
+                        ),
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                tintColor.copy(alpha = midWashAlpha * 1.15f),
+                                tintColor.copy(alpha = bottomWashAlpha * 0.45f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(size.width * 0.5f, size.height * 0.36f),
+                            radius = maxOf(size.width, size.height) * 0.85f,
+                        ),
+                    )
+                }
+            }
             .joyNothingDotMatrix(
                 enabled = isNothing,
                 dotColor = colors.textPrimary,
@@ -379,7 +420,6 @@ fun NowPlayingScreen(
                         .clip(CircleShape)
                         .background(colors.textPrimary.copy(alpha = if (isLight) 0.20f else 0.26f)),
                 )
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -392,8 +432,9 @@ fun NowPlayingScreen(
                         onClick = onBack,
                         size = 42.dp,
                         iconSize = 24.dp,
-                        tint = if (isNeumorph || isNothing) accent else colors.iconPrimary,
+                        tint = accent,
                     )
+
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -434,6 +475,7 @@ fun NowPlayingScreen(
                             }
                         }
                     }
+
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -449,11 +491,7 @@ fun NowPlayingScreen(
                             size = 42.dp,
                             iconSize = 20.dp,
                             active = artworkStyle != NowPlayingArtworkStyle.CLASSIC,
-                            tint = if (artworkStyle != NowPlayingArtworkStyle.CLASSIC || isNeumorph) {
-                                accent
-                            } else {
-                                colors.iconPrimary
-                            },
+                            tint = accent,
                         )
                         NowPlayingStageIconButton(
                             icon = Icons.Rounded.MoreHoriz,
@@ -461,7 +499,7 @@ fun NowPlayingScreen(
                             onClick = { moreMenuOpen = true },
                             size = 42.dp,
                             iconSize = 22.dp,
-                            tint = if (isNeumorph || isNothing) accent else colors.iconPrimary,
+                            tint = accent,
                         )
                     }
                 }
@@ -587,12 +625,10 @@ fun NowPlayingScreen(
                         },
                         lyricsContent = lyricsCard,
                     )
-
                     NowPlayingArtworkStyle.CLASSIC -> BoxWithConstraints(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         val artSize = minOf(maxWidth - 72.dp, maxHeight * 0.36f, 308.dp)
-
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -601,7 +637,6 @@ fun NowPlayingScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Spacer(modifier = Modifier.height(6.dp))
-
                             AnimatedContent(
                                 targetState = lyricsOpen,
                                 transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(200)) },
@@ -629,9 +664,7 @@ fun NowPlayingScreen(
                                     )
                                 }
                             }
-
                             Spacer(modifier = Modifier.height(14.dp))
-
                             NowPlayingQuickToolsRow(
                                 voiceBoostBadge = voiceBoostState.badgeLabel,
                                 lyricsOpen = lyricsOpen,
@@ -640,9 +673,7 @@ fun NowPlayingScreen(
                                 onVoiceBoostClick = { voiceBoostOpen = true },
                                 onLyricsToggle = { lyricsOpen = !lyricsOpen },
                             )
-
                             Spacer(modifier = Modifier.height(14.dp))
-
                             Column(
                                 modifier = Modifier
                                     .widthIn(max = 460.dp)
@@ -681,16 +712,10 @@ fun NowPlayingScreen(
                                         size = 44.dp,
                                         iconSize = 22.dp,
                                         active = isFavorite,
-                                        tint = when {
-                                            isFavorite -> accent
-                                            isNeumorph -> inactiveAccent
-                                            else -> colors.iconPrimary
-                                        },
+                                        tint = if (isFavorite) accent else inactiveAccent,
                                     )
                                 }
-
                                 Spacer(modifier = Modifier.height(18.dp))
-
                                 GlassSeekBar(
                                     progress = shownFraction,
                                     buffered = snapshot.bufferedFraction,
@@ -730,9 +755,7 @@ fun NowPlayingScreen(
                                             .padding(horizontal = 6.dp, vertical = 2.dp),
                                     )
                                 }
-
                                 Spacer(modifier = Modifier.height(12.dp))
-
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -745,11 +768,7 @@ fun NowPlayingScreen(
                                         size = 44.dp,
                                         iconSize = 21.dp,
                                         active = state.shuffle,
-                                        tint = when {
-                                            state.shuffle -> accent
-                                            isNeumorph -> inactiveAccent
-                                            else -> colors.iconPrimary.copy(alpha = 0.45f)
-                                        },
+                                        tint = if (state.shuffle) accent else inactiveAccent,
                                     )
                                     NowPlayingStageIconButton(
                                         icon = Icons.Rounded.SkipPrevious,
@@ -757,7 +776,7 @@ fun NowPlayingScreen(
                                         onClick = { viewModel.previous() },
                                         size = 54.dp,
                                         iconSize = 30.dp,
-                                        tint = if (isNeumorph) accent else colors.iconPrimary,
+                                        tint = accent,
                                     )
                                     Box(
                                         modifier = Modifier
@@ -800,7 +819,7 @@ fun NowPlayingScreen(
                                         enabled = state.canSkipNext,
                                         size = 54.dp,
                                         iconSize = 30.dp,
-                                        tint = if (isNeumorph) accent else colors.iconPrimary,
+                                        tint = accent,
                                     )
                                     val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
                                     NowPlayingStageIconButton(
@@ -818,16 +837,10 @@ fun NowPlayingScreen(
                                         size = 44.dp,
                                         iconSize = 21.dp,
                                         active = repeatOn,
-                                        tint = when {
-                                            repeatOn -> accent
-                                            isNeumorph -> inactiveAccent
-                                            else -> colors.iconPrimary.copy(alpha = 0.45f)
-                                        },
+                                        tint = if (repeatOn) accent else inactiveAccent,
                                     )
                                 }
-
                                 Spacer(modifier = Modifier.height(12.dp))
-
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -840,7 +853,7 @@ fun NowPlayingScreen(
                                             Icons.AutoMirrored.Rounded.VolumeDown
                                         },
                                         contentDescription = null,
-                                        tint = if (volume <= 0.01f) secondaryInk else accent,
+                                        tint = if (volume <= 0.01f) inactiveAccent else accent,
                                         modifier = Modifier.size(20.dp),
                                     )
                                     GlassSeekBar(
@@ -872,9 +885,7 @@ fun NowPlayingScreen(
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
-
                                 Spacer(modifier = Modifier.height(20.dp))
-
                                 NowPlayingGlassDock(
                                     isVideo = state.isVideo,
                                     modeActive = vibeState.isActive,
@@ -889,7 +900,6 @@ fun NowPlayingScreen(
                                         MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
                                     },
                                 )
-
                                 Spacer(modifier = Modifier.height(24.dp))
                             }
                         }
@@ -1072,7 +1082,6 @@ private fun NowPlayingStageIconButton(
         }
         return
     }
-
     if (!colors.isNeumorph) {
         val fill = if (active) {
             JoyAccent.glow.copy(alpha = if (colors.isLight) 0.18f else 0.26f)
@@ -1092,7 +1101,6 @@ private fun NowPlayingStageIconButton(
         )
         return
     }
-
     val surfaceFill = if (active) {
         lerp(colors.neuSurface, tint, if (colors.isLight) 0.12f else 0.18f)
     } else {
@@ -1142,7 +1150,6 @@ private fun NowPlayingQuickToolsRow(
 ) {
     val voiceActive = voiceBoostBadge != null
     val lyricsActive = lyricsOpen || hasLyrics
-
     Row(
         modifier = Modifier
             .widthIn(max = 460.dp)
@@ -1159,7 +1166,6 @@ private fun NowPlayingQuickToolsRow(
             onClick = onVoiceBoostClick,
             modifier = Modifier.weight(1f),
         )
-
         val lyricsLabel = when {
             lyricsOpen -> "Show Cover"
             hasLyrics -> "Lyrics · Ready"
@@ -1192,17 +1198,11 @@ private fun NowPlayingToolPill(
     val isNothing = colors.isNothing
     val isNeumorph = colors.isNeumorph && !isNothing
     val pillShape = JoyTheme.shapes.pill
-
-    val iconTint = when {
-        highlighted -> accent
-        isNeumorph -> accent
-        else -> colors.iconPrimary
-    }
+    val iconTint = if (highlighted) accent else accent.copy(alpha = if (isLight) 0.82f else 0.88f)
     val textTint = when {
         highlighted -> accent
         else -> colors.textPrimary
     }
-
     val fillColor = when {
         isNothing -> if (active || highlighted) accent.copy(alpha = 0.14f) else colors.nothingSurface
         isNeumorph && active -> lerp(colors.neuSurface, accent, if (isLight) 0.10f else 0.16f)
@@ -1230,7 +1230,6 @@ private fun NowPlayingToolPill(
             listOf(colors.glassBorder.copy(alpha = 0.55f), colors.glassBorder.copy(alpha = 0.30f)),
         )
     }
-
     Row(
         modifier = modifier
             .height(42.dp)
@@ -1296,7 +1295,6 @@ private fun NowPlayingGlassDock(
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val dockShape = JoyTheme.shapes.pill
     val compact = isVideo
-
     val glassBase = if (isLight) lerp(Color.White, accent, 0.14f) else lerp(Color(0xFF141122), accent, 0.22f)
     val glassFill = when {
         isNothing -> Brush.verticalGradient(listOf(colors.nothingSurface, colors.nothingSurface))
@@ -1334,7 +1332,6 @@ private fun NowPlayingGlassDock(
             ),
         )
     }
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1393,25 +1390,18 @@ private fun DockActionItem(
     val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val itemShape = JoyTheme.shapes.pill
-
     val activeFill = Brush.linearGradient(
         listOf(
             colors.accentStart.copy(alpha = if (isLight) 0.16f else 0.24f),
             colors.accentEnd.copy(alpha = if (isLight) 0.12f else 0.20f),
         ),
     )
-    val iconTint = when {
-        active -> accent
-        isNeumorph -> accent.copy(alpha = if (isLight) 0.78f else 0.84f)
-        isNothing -> colors.iconPrimary
-        else -> lerp(colors.textPrimary, accent, if (isLight) 0.24f else 0.22f)
-    }
+    val iconTint = if (active) accent else accent.copy(alpha = if (isLight) 0.78f else 0.84f)
     val textTint = when {
         active -> accent
         isNeumorph || isNothing -> colors.textSecondary
         else -> lerp(colors.textPrimary, accent, if (isLight) 0.24f else 0.22f)
     }
-
     Column(
         modifier = modifier
             .height(52.dp)
@@ -1504,7 +1494,6 @@ private fun NowPlayingArtwork(
             .size(768)
             .build()
     }
-
     val discScale by animateFloatAsState(
         targetValue = if (visualizerMode) 0.68f else 1f,
         animationSpec = tween(360),
@@ -1520,7 +1509,6 @@ private fun NowPlayingArtwork(
         animationSpec = tween(180),
         label = "artCircularProgress",
     )
-
     var discAngle by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(visualizerMode, isPlaying) {
         if (visualizerMode && isPlaying) {
@@ -1530,7 +1518,6 @@ private fun NowPlayingArtwork(
             }
         }
     }
-
     val wavePhase by rememberInfiniteTransition(label = "radialWave").animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
@@ -1540,12 +1527,10 @@ private fun NowPlayingArtwork(
         ),
         label = "wavePhase",
     )
-
     val hasLiveSpectrum = spectrum.any { it > 0.03f }
     val glowPrimary = JoyAccent.start
     val glowSecondary = JoyAccent.end
     val loaderAlpha = (1f - ringAlpha).coerceIn(0f, 1f)
-
     val outerMargin = 8.dp
     val ringStroke = 7.dp
     val trackColor = when {
@@ -1570,17 +1555,14 @@ private fun NowPlayingArtwork(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val artRadius = ((minOf(size.width, size.height) / 2f) - outerMargin.toPx()) * discScale
-
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
-
                     val glowPaint = Paint().apply {
                         isAntiAlias = true
                         color = glowTint.copy(alpha = if (isLight) 0.24f else 0.42f).toArgb()
                         maskFilter = BlurMaskFilter(22.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
                     }
                     native.drawCircle(center.x, center.y, artRadius + 4.dp.toPx(), glowPaint)
-
                     if (isNeumorph && !visualizerMode) {
                         val shadowOffset = 6.dp.toPx()
                         val shadowBlur = 16.dp.toPx()
@@ -1599,7 +1581,6 @@ private fun NowPlayingArtwork(
                 }
             }
         }
-
         if (ringAlpha > 0.01f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
@@ -1607,14 +1588,12 @@ private fun NowPlayingArtwork(
                 val innerR = minOf(size.width, size.height) * 0.355f
                 val maxBarLen = (maxR - innerR).coerceAtLeast(8f)
                 val barCount = 64
-
                 drawCircle(
                     color = accent.copy(alpha = 0.24f * ringAlpha),
                     radius = innerR - 2.dp.toPx(),
                     center = center,
                     style = Stroke(width = 1.4.dp.toPx()),
                 )
-
                 for (i in 0 until barCount) {
                     val angleRad = (i.toFloat() / barCount) * (2f * PI.toFloat()) - (PI.toFloat() / 2f)
                     val level = if (!isPlaying) {
@@ -1632,14 +1611,12 @@ private fun NowPlayingArtwork(
                         val b2 = 0.5f + 0.5f * cos(wavePhase * 2f - i * 0.52f)
                         (0.14f + 0.68f * (0.6f * b1 + 0.4f * b2)).coerceIn(0.10f, 1f)
                     }
-
                     val barLen = maxBarLen * level
                     val cosA = cos(angleRad)
                     val sinA = sin(angleRad)
                     val start = Offset(center.x + innerR * cosA, center.y + innerR * sinA)
                     val end = Offset(center.x + (innerR + barLen) * cosA, center.y + (innerR + barLen) * sinA)
                     val barColor = lerp(glowPrimary, glowSecondary, level).copy(alpha = (0.45f + 0.55f * level) * ringAlpha)
-
                     drawLine(
                         color = barColor,
                         start = start,
@@ -1650,7 +1627,6 @@ private fun NowPlayingArtwork(
                 }
             }
         }
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1692,7 +1668,6 @@ private fun NowPlayingArtwork(
                 )
             }
         }
-
         if (loaderAlpha > 0.01f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
@@ -1701,14 +1676,12 @@ private fun NowPlayingArtwork(
                 val ringRadius = artRadius + strokePx / 2f - 0.5.dp.toPx()
                 val arcTopLeft = Offset(center.x - ringRadius, center.y - ringRadius)
                 val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
-
                 drawCircle(
                     color = trackColor.copy(alpha = trackColor.alpha * loaderAlpha),
                     radius = ringRadius,
                     center = center,
                     style = Stroke(width = strokePx),
                 )
-
                 val sweep = 360f * animatedProgress
                 if (sweep > 0.5f) {
                     if (!isNothing) {
@@ -1737,7 +1710,6 @@ private fun NowPlayingArtwork(
                         style = Stroke(width = strokePx, cap = StrokeCap.Round),
                     )
                 }
-
                 val thumbAngleRad = ((-90f + sweep) * PI / 180.0).toFloat()
                 val thumbCenter = Offset(
                     x = center.x + ringRadius * cos(thumbAngleRad),
@@ -1776,7 +1748,6 @@ private fun Modifier.stageNeuRaised(
     val blurPx = blur.toPx()
     val radiusPx = if (isCircle) minOf(size.width, size.height) / 2f else cornerRadius.toPx()
     val darkColor = Color.Black.copy(alpha = if (isLight) 0.14f else 0.48f).toArgb()
-
     drawIntoCanvas { canvas ->
         val native = canvas.nativeCanvas
         val darkPaint = Paint().apply {
@@ -1784,7 +1755,6 @@ private fun Modifier.stageNeuRaised(
             color = darkColor
             maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
         }
-
         if (isCircle) {
             val cx = size.width / 2f
             val cy = size.height / 2f

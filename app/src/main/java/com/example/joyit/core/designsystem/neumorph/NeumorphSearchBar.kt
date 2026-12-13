@@ -43,6 +43,7 @@ fun NeumorphSearchBar(
     onCloseClick: (() -> Unit)? = null,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val keyboard = LocalSoftwareKeyboardController.current
     val pillShape = JoyTheme.shapes.pill
 
@@ -70,7 +71,7 @@ fun NeumorphSearchBar(
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
-                tint = colors.iconSecondary,
+                tint = accent,
                 modifier = Modifier.size(22.dp),
             )
             BasicTextField(
@@ -78,7 +79,7 @@ fun NeumorphSearchBar(
                 onValueChange = onQueryChange,
                 singleLine = true,
                 textStyle = JoyTheme.typography.bodyLarge.copy(color = colors.textPrimary),
-                cursorBrush = SolidColor(if (colors.isLight) colors.accentStart else colors.accentEnd),
+                cursorBrush = SolidColor(accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 modifier = Modifier
@@ -114,7 +115,7 @@ fun NeumorphSearchBar(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = if (onCloseClick != null) "Close search" else "Clear search",
-                        tint = colors.iconSecondary,
+                        tint = accent,
                         modifier = Modifier.size(18.dp),
                     )
                 }

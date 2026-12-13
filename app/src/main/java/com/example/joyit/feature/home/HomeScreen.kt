@@ -75,15 +75,18 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val search by viewModel.searchState.collectAsStateWithLifecycle()
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val context = LocalContext.current
     val h = JoyDimensions.ScreenHorizontal
     val actions = LocalMediaActions.current
+
     val queueHolder = hiltViewModel<VideoQueueViewModel>().queue
     val openFrom: (List<Long>, Long) -> Unit = { ids, id ->
         queueHolder.set(ids)
         onOpenVideo(id)
     }
     val allIds = remember(state.sections) { state.sections.flatMap { s -> s.videos.map { v -> v.id } } }
+
     val searching = searchQuery.isNotBlank()
 
     // "Select all" in the selection bar picks the videos that are on screen.
@@ -103,6 +106,7 @@ fun HomeScreen(
     val showPartial = state.access.videoPartial && !state.access.videoGranted
     val headerIndex = (if (showPartial) 1 else 0) +
             (if (state.continueWatching.isNotEmpty()) 1 else 0)
+
     // If the user changes sort or layout while scrolled down, bring the controls back to the top of the screen.
     LaunchedEffect(state.sort, state.ascending, state.isGrid) {
         if (gridState.firstVisibleItemIndex > headerIndex) {
@@ -150,7 +154,7 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.VideoLibrary,
                                         contentDescription = null,
-                                        tint = colors.iconPrimary,
+                                        tint = accent,
                                         modifier = Modifier.size(21.dp),
                                     )
                                 }

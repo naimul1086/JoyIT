@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.joyit.core.designsystem.components.GlassIconButton
 import com.example.joyit.core.designsystem.components.GlassProgressIndicator
 import com.example.joyit.core.designsystem.components.MediaThumbnail
@@ -46,6 +47,7 @@ import com.example.joyit.core.designsystem.components.selectableClickable
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.util.formatDuration
+import com.example.joyit.core.util.formatResolutionBadge
 import com.example.joyit.core.util.formatSize
 import com.example.joyit.domain.model.VideoItem
 import com.example.joyit.domain.model.toTarget
@@ -67,6 +69,7 @@ fun ContinueHeader(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -97,7 +100,7 @@ fun ContinueHeader(
                 onClick = onClear,
                 size = 38.dp,
                 iconSize = 19.dp,
-                tint = colors.iconSecondary,
+                tint = accent,
             )
         } else {
             Box(
@@ -112,7 +115,7 @@ fun ContinueHeader(
                 Icon(
                     imageVector = Icons.Rounded.DeleteSweep,
                     contentDescription = "Clear Continue Watching",
-                    tint = colors.iconSecondary,
+                    tint = accent,
                     modifier = Modifier.size(19.dp),
                 )
             }
@@ -198,6 +201,45 @@ private fun OverlayIconButton(
 }
 
 @Composable
+private fun ResolutionBadge(
+    resolution: String,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+    val isUltraHd = resolution == "4K" || resolution == "2K"
+    val shape = RoundedCornerShape(if (compact) 6.dp else 8.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Color.Black.copy(alpha = 0.62f))
+            .border(
+                width = 0.65.dp,
+                color = if (isUltraHd) accent.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.24f),
+                shape = shape,
+            )
+            .padding(
+                horizontal = if (compact) 5.dp else 6.dp,
+                vertical = if (compact) 1.5.dp else 2.dp,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = resolution,
+            style = JoyTheme.typography.labelMedium.copy(
+                fontSize = if (compact) 9.5.sp else 10.5.sp,
+                lineHeight = if (compact) 11.sp else 12.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            color = if (isUltraHd) accent else Color.White,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
 fun VideoCarouselCard(
     video: VideoItem,
     onClick: () -> Unit,
@@ -208,7 +250,9 @@ fun VideoCarouselCard(
     val colors = JoyTheme.colors
     val thumbShape = RoundedCornerShape(14.dp)
     val hasProgress = progress != null
-
+    val resolution = remember(video.width, video.height) {
+        formatResolutionBadge(video.width, video.height)
+    }
     Column(
         modifier = modifier
             .width(176.dp)
@@ -237,6 +281,14 @@ fun VideoCarouselCard(
                 modifier = Modifier.fillMaxSize(),
                 shape = thumbShape,
             )
+            if (resolution != null) {
+                ResolutionBadge(
+                    resolution = resolution,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp),
+                )
+            }
             if (hasProgress) {
                 Box(
                     modifier = Modifier
@@ -333,6 +385,9 @@ fun VideoGridCard(
     val selecting = actions.selecting
     val selected = actions.isSelected(target)
     val thumbShape = RoundedCornerShape(14.dp)
+    val resolution = remember(video.width, video.height) {
+        formatResolutionBadge(video.width, video.height)
+    }
 
     Column(
         modifier = modifier
@@ -373,6 +428,14 @@ fun VideoGridCard(
                 modifier = Modifier.fillMaxSize(),
                 shape = thumbShape,
             )
+            if (resolution != null) {
+                ResolutionBadge(
+                    resolution = resolution,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp),
+                )
+            }
             if (selected) {
                 Box(
                     modifier = Modifier
@@ -423,12 +486,16 @@ fun VideoRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val actions = LocalMediaActions.current
     val target = remember(video) { video.toTarget() }
     val selecting = actions.selecting
     val selected = actions.isSelected(target)
     val thumbShape = RoundedCornerShape(12.dp)
     val rowShape = RoundedCornerShape(14.dp)
+    val resolution = remember(video.width, video.height) {
+        formatResolutionBadge(video.width, video.height)
+    }
 
     Row(
         modifier = modifier
@@ -442,9 +509,7 @@ fun VideoRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MediaThumbnail(
-            model = video.uri,
-            durationMs = video.durationMs,
+        Box(
             modifier = Modifier
                 .width(124.dp)
                 .aspectRatio(16f / 10f)
@@ -459,8 +524,23 @@ fun VideoRow(
                             .border(0.65.dp, colors.glassBorder.copy(alpha = 0.72f), thumbShape)
                     },
                 ),
-            shape = thumbShape,
-        )
+        ) {
+            MediaThumbnail(
+                model = video.uri,
+                durationMs = video.durationMs,
+                modifier = Modifier.fillMaxSize(),
+                shape = thumbShape,
+            )
+            if (resolution != null) {
+                ResolutionBadge(
+                    resolution = resolution,
+                    compact = true,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(5.dp),
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -475,7 +555,6 @@ fun VideoRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-
             Text(
                 text = "${video.bucketName} · ${formatSize(video.sizeBytes)}",
                 style = JoyTheme.typography.bodySmall,
@@ -498,7 +577,7 @@ fun VideoRow(
                 onClick = { actions.openMenu(target) },
                 size = 38.dp,
                 iconSize = 20.dp,
-                tint = colors.iconSecondary,
+                tint = accent,
             )
         } else {
             Box(
@@ -510,7 +589,7 @@ fun VideoRow(
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
                     contentDescription = "More options",
-                    tint = colors.iconSecondary,
+                    tint = accent,
                     modifier = Modifier.size(22.dp),
                 )
             }

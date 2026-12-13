@@ -68,7 +68,7 @@ fun NeumorphIconButton(
     iconSize: Dp = 22.dp,
     enabled: Boolean = true,
     fill: Color = JoyTheme.colors.neuSurface,
-    tint: Color = JoyTheme.colors.iconPrimary,
+    tint: Color = if (JoyTheme.colors.isLight) JoyTheme.colors.accentStart else JoyTheme.colors.accentEnd,
     floating: Boolean = true,
 ) {
     NeumorphIconBadge(

@@ -54,7 +54,6 @@ import com.example.joyit.core.designsystem.components.EqualizerBars
 import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.components.MediaThumbnail
 import com.example.joyit.core.designsystem.components.glassClickable
-import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.util.formatSize
 import com.example.joyit.feature.player.QueueEntry
@@ -84,8 +83,7 @@ fun VideoQueuePanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
-    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
-
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -109,7 +107,6 @@ fun VideoQueuePanel(
                 .fillMaxWidth()
                 .heightIn(max = minOf(maxHeight * 0.56f, 400.dp))
         }
-
         GlassSurface(
             modifier = panelModifier.pointerInput(Unit) { detectTapGestures(onTap = { }) },
             shape = JoyTheme.shapes.panel,
@@ -146,9 +143,7 @@ fun VideoQueuePanel(
                             color = colors.textSecondary,
                         )
                     }
-
                     Spacer(modifier = Modifier.weight(1f))
-
                     Row(
                         modifier = Modifier
                             .clip(JoyTheme.shapes.pill)
@@ -174,7 +169,6 @@ fun VideoQueuePanel(
                             maxLines = 1,
                         )
                     }
-
                     Box(
                         modifier = Modifier
                             .size(38.dp)
@@ -185,19 +179,17 @@ fun VideoQueuePanel(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Close queue",
-                            tint = colors.iconSecondary,
+                            tint = accent,
                             modifier = Modifier.size(18.dp),
                         )
                     }
                 }
-
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(0.7.dp)
                         .background(colors.dividerSecondary),
                 )
-
                 val listState = rememberLazyListState(
                     initialFirstVisibleItemIndex = (currentIndex - 1).coerceAtLeast(0),
                 )
@@ -244,7 +236,6 @@ private fun VideoQueueRow(
         entry.quality.takeIf { it.isNotBlank() },
         entry.sizeBytes.takeIf { it > 0 }?.let { formatSize(it) },
     ).joinToString(" · ")
-
     val rowBg = if (isCurrent) accent.copy(alpha = 0.14f) else Color.Transparent
     val rowBorder = if (isCurrent) accent.copy(alpha = 0.42f) else Color.Transparent
 
@@ -319,7 +310,7 @@ private fun VideoQueueRow(
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Remove from queue",
-                    tint = colors.iconSecondary.copy(alpha = 0.75f),
+                    tint = accent.copy(alpha = 0.80f),
                     modifier = Modifier.size(16.dp),
                 )
             }

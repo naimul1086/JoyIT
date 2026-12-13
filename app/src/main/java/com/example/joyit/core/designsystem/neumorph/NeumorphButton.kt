@@ -30,6 +30,7 @@ fun NeumorphButton(
     fill: Color = JoyTheme.colors.neuSurface,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val resolvedFill = if (fill == colors.controlGlass) colors.neuSurface else fill
     NeumorphSurface(
         modifier = modifier
@@ -51,7 +52,7 @@ fun NeumorphButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (enabled) colors.iconPrimary else colors.iconDisabled,
+                    tint = if (enabled) accent else colors.iconDisabled,
                     modifier = Modifier.size(20.dp),
                 )
             }

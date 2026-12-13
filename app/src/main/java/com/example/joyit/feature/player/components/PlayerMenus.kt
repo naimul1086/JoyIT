@@ -112,7 +112,6 @@ fun VideoOptionsMenu(
     onVoiceBoost: () -> Unit = {},
 ) {
     val isNothing = JoyTheme.colors.isNothing
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -121,7 +120,6 @@ fun VideoOptionsMenu(
         contentAlignment = Alignment.TopEnd,
     ) {
         val panelMaxHeight = minOf(maxHeight - 60.dp, 380.dp).coerceAtLeast(120.dp)
-
         GlassSurface(
             modifier = Modifier
                 .padding(top = 48.dp, end = 12.dp)
@@ -144,26 +142,20 @@ fun VideoOptionsMenu(
                 if (onPictureInPicture != null) {
                     OptionsMenuRow(Icons.Rounded.PictureInPictureAlt, "Picture-in-picture", null, onPictureInPicture)
                 }
-
                 MenuGroupDivider()
-
                 // Audio & Subtitles
                 OptionsMenuRow(Icons.Rounded.MusicNote, "Audio track", null, onAudioTracks)
                 OptionsMenuRow(Icons.Rounded.RecordVoiceOver, "Voice & Boost", voiceBoostLabel, onVoiceBoost)
                 OptionsMenuRow(Icons.Rounded.GraphicEq, "Equalizer", null, onEqualizer)
                 OptionsMenuRow(Icons.Rounded.Subtitles, "Subtitle style", null, onSubtitleStyle)
-
                 MenuGroupDivider()
-
                 // Audio Mode & Timer
                 OptionsMenuRow(Icons.Rounded.Headphones, "Play as audio", null, onPlayAsAudio)
                 if (showConvertToAudio) {
                     OptionsMenuRow(Icons.Rounded.AudioFile, "Convert to audio", null, onConvertToAudio)
                 }
                 OptionsMenuRow(Icons.Rounded.Timer, "Sleep timer", sleepLabel, onSleepTimer)
-
                 MenuGroupDivider()
-
                 // File Actions
                 OptionsMenuRow(Icons.AutoMirrored.Rounded.DriveFileMove, "Copy / Move", null, onCopyOrMove)
                 OptionsMenuRow(Icons.Rounded.Info, "Video info", null, onInfo)
@@ -195,6 +187,7 @@ private fun OptionsMenuRow(
 ) {
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -217,7 +210,7 @@ private fun OptionsMenuRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = colors.iconPrimary,
+                tint = accent,
                 modifier = Modifier.size(17.dp),
             )
         }
@@ -254,10 +247,9 @@ fun SleepTimerPanel(
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-    val accent = JoyAccent.end
-    val selectedInk = if (accent.luminance() > 0.62f) Color(0xFF141418) else Color.White
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+    val selectedInk = if (colors.accentEnd.luminance() > 0.62f) Color(0xFF141418) else Color.White
     var custom by remember { mutableIntStateOf(20) }
-
     val isActive = state !is SleepTimerState.Off
     val statusTitle = when (state) {
         SleepTimerState.Off -> "Timer is off"
@@ -269,7 +261,6 @@ fun SleepTimerPanel(
         SleepTimerState.EndOfItem -> "Playback will pause once the $itemName finishes"
         is SleepTimerState.Counting -> "Counting down • Tap Turn off to cancel"
     }
-
     val cardShape = RoundedCornerShape(16.dp)
     val statusCardMod = when {
         isNothing -> {
@@ -328,7 +319,6 @@ fun SleepTimerPanel(
             )
             .padding(horizontal = 12.dp, vertical = 10.dp)
     }
-
     val customCardMod = when {
         isNothing -> Modifier
             .fillMaxWidth()
@@ -413,7 +403,7 @@ fun SleepTimerPanel(
                         Icon(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = null,
-                            tint = colors.iconSecondary,
+                            tint = accent,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -611,7 +601,6 @@ private fun SleepPresetChip(
     val pillShape = JoyTheme.shapes.pill
     val accent = JoyAccent.end
     val selectedInk = if (accent.luminance() > 0.62f) Color(0xFF141418) else Color.White
-
     val chipMod = when {
         selected && isNothing -> modifier
             .height(40.dp)
@@ -669,7 +658,6 @@ private fun SleepPresetChip(
             .background(colors.glassOverlay)
             .border(0.8.dp, colors.glassBorder, pillShape)
     }
-
     Box(
         modifier = chipMod
             .glassClickable(onClick = onClick)
@@ -692,6 +680,7 @@ private fun SleepPresetChip(
 @Composable
 private fun StepButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     GlassIconBadge(
         modifier = Modifier
             .size(34.dp)
@@ -703,7 +692,7 @@ private fun StepButton(icon: ImageVector, description: String, onClick: () -> Un
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = colors.iconPrimary,
+            tint = accent,
             modifier = Modifier.size(17.dp),
         )
     }
@@ -728,13 +717,11 @@ fun StartOverNotice(
         offset = Offset(0f, 1.5f),
         blurRadius = 8f,
     )
-
     // Keep the last value so the notice can slide out cleanly without flashing empty text.
     var last by remember { mutableStateOf(positionMs) }
     LaunchedEffect(positionMs) {
         if (positionMs != null) last = positionMs
     }
-
     AnimatedVisibility(
         visible = positionMs != null,
         modifier = modifier,

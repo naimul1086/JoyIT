@@ -120,7 +120,6 @@ private fun FolderVisualThumbnail(
                     },
                 ),
         )
-
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -166,7 +165,6 @@ private fun FolderVisualThumbnail(
                     )
                 }
             }
-
             if (showBadge) {
                 Box(
                     modifier = Modifier
@@ -179,7 +177,6 @@ private fun FolderVisualThumbnail(
                             ),
                         ),
                 )
-
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -205,7 +202,6 @@ private fun FolderVisualThumbnail(
                     )
                 }
             }
-
             if (onMenuClick != null) {
                 OverlayMoreButton(
                     onClick = onMenuClick,
@@ -242,7 +238,6 @@ fun FolderGridCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 10.5f),
         )
-
         Text(
             text = folder.name,
             style = JoyTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
@@ -250,7 +245,6 @@ fun FolderGridCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-
         Text(
             text = folder.subtitle(),
             style = JoyTheme.typography.bodySmall,
@@ -269,6 +263,7 @@ fun FolderListRow(
     onMenuClick: (() -> Unit)? = null,
 ) {
     val colors = JoyTheme.colors
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val thumbShape = RoundedCornerShape(12.dp)
 
     Row(
@@ -287,7 +282,6 @@ fun FolderListRow(
                 .width(120.dp)
                 .aspectRatio(16f / 10.5f),
         )
-
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -302,7 +296,6 @@ fun FolderListRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-
             Text(
                 text = folder.subtitle(),
                 style = JoyTheme.typography.bodySmall,
@@ -311,7 +304,6 @@ fun FolderListRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-
         if (onMenuClick != null) {
             if (colors.isNeumorph) {
                 GlassIconButton(
@@ -320,7 +312,7 @@ fun FolderListRow(
                     onClick = onMenuClick,
                     size = 38.dp,
                     iconSize = 20.dp,
-                    tint = colors.iconSecondary,
+                    tint = accent,
                 )
             } else {
                 Box(
@@ -332,7 +324,7 @@ fun FolderListRow(
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = "Album options",
-                        tint = colors.iconSecondary,
+                        tint = accent,
                         modifier = Modifier.size(22.dp),
                     )
                 }

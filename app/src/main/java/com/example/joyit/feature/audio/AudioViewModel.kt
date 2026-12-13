@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.joyit.core.permission.MediaAccessState
 import com.example.joyit.core.permission.MediaAccessTracker
+import com.example.joyit.core.util.smartSearchFilter
 import com.example.joyit.domain.model.AudioAlbum
 import com.example.joyit.domain.model.AudioItem
 import com.example.joyit.domain.model.MediaType
@@ -74,22 +75,42 @@ class AudioViewModel @Inject constructor(
         query,
     ) { (access, all, favoriteRefs), nowPlaying, audioPrefs, q ->
         val needle = q.trim()
-        fun matches(song: AudioItem): Boolean =
-            needle.isEmpty() ||
-                    song.title.contains(needle, ignoreCase = true) ||
-                    song.artist.contains(needle, ignoreCase = true) ||
-                    song.folderName.contains(needle, ignoreCase = true) ||
-                    song.album.contains(needle, ignoreCase = true)
-
         val byId = all.associateBy { it.id }
-        val sortedSongs = all.filter(::matches).sortedAudio(audioPrefs.sort, audioPrefs.ascending)
-        val sortedAlbums = all.toAlbums()
-            .filter {
-                needle.isEmpty() ||
-                        it.name.contains(needle, ignoreCase = true) ||
-                        it.artist.contains(needle, ignoreCase = true)
-            }
-            .sortedAlbums(audioPrefs.sort, audioPrefs.ascending)
+
+        val sortedSongs = if (needle.isEmpty()) {
+            all.sortedAudio(audioPrefs.sort, audioPrefs.ascending)
+        } else {
+            smartSearchFilter(
+                items = all.sortedAudio(audioPrefs.sort, audioPrefs.ascending),
+                query = needle,
+                primary = { it.title },
+                secondary = { listOf(it.artist, it.album, it.folderName) },
+            )
+        }
+
+        val albumsBase = all.toAlbums().sortedAlbums(audioPrefs.sort, audioPrefs.ascending)
+        val sortedAlbums = if (needle.isEmpty()) {
+            albumsBase
+        } else {
+            smartSearchFilter(
+                items = albumsBase,
+                query = needle,
+                primary = { it.name },
+                secondary = { listOf(it.artist) },
+            )
+        }
+
+        val favBase = favoriteRefs.mapNotNull { byId[it.id] }
+        val filteredFavs = if (needle.isEmpty()) {
+            favBase
+        } else {
+            smartSearchFilter(
+                items = favBase,
+                query = needle,
+                primary = { it.title },
+                secondary = { listOf(it.artist, it.album, it.folderName) },
+            )
+        }
 
         AudioUiState(
             isLoading = false,
@@ -97,7 +118,7 @@ class AudioViewModel @Inject constructor(
             totalSongs = all.size,
             songs = sortedSongs,
             albums = sortedAlbums,
-            favorites = favoriteRefs.mapNotNull { byId[it.id] }.filter(::matches),
+            favorites = filteredFavs,
             sort = audioPrefs.sort,
             ascending = audioPrefs.ascending,
             currentMediaId = nowPlaying?.mediaId,

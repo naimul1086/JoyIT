@@ -55,7 +55,7 @@ fun NothingIconButton(
     iconSize: Dp = 22.dp,
     enabled: Boolean = true,
     fill: Color = JoyTheme.colors.nothingSurface,
-    tint: Color = JoyTheme.colors.iconPrimary,
+    tint: Color = if (JoyTheme.colors.isLight) JoyTheme.colors.accentStart else JoyTheme.colors.accentEnd,
     floating: Boolean = false,
 ) {
     NothingIconBadge(

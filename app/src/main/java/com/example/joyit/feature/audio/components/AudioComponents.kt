@@ -105,6 +105,7 @@ fun SongRow(
                 ),
             shape = artShape,
         )
+
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
@@ -121,9 +122,11 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+
         if (isCurrent && !selecting) {
             EqualizerBars(playing = isPlaying)
         }
+
         if (selecting) {
             Box(
                 modifier = Modifier.size(40.dp),
@@ -138,7 +141,7 @@ fun SongRow(
                 onClick = { actions.openMenu(target) },
                 size = 40.dp,
                 iconSize = 20.dp,
-                tint = colors.iconSecondary,
+                tint = accent,
             )
         }
     }
@@ -225,7 +228,6 @@ fun AlbumCard(
                         },
                     ),
             )
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -248,7 +250,6 @@ fun AlbumCard(
                     modifier = Modifier.fillMaxSize(),
                     shape = artShape,
                 )
-
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -260,7 +261,6 @@ fun AlbumCard(
                             ),
                         ),
                 )
-
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -285,7 +285,6 @@ fun AlbumCard(
                         maxLines = 1,
                     )
                 }
-
                 if (onMenuClick != null) {
                     AlbumMoreBadge(
                         onClick = onMenuClick,
@@ -296,7 +295,6 @@ fun AlbumCard(
                 }
             }
         }
-
         Text(
             text = album.name,
             style = JoyTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
@@ -304,7 +302,6 @@ fun AlbumCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-
         Text(
             text = "${album.artist} · ${
                 if (album.songCount == 1) "1 song"

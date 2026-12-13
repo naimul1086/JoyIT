@@ -77,7 +77,6 @@ class VoiceBoostViewModel @Inject constructor(
     private val manager: VoiceBoostManager,
 ) : ViewModel() {
     val state: StateFlow<VoiceBoostState> = manager.state
-
     fun selectPreset(preset: VoiceBoostPreset) = manager.selectPreset(preset)
     fun setVoiceClarity(enabled: Boolean) = manager.setVoiceClarity(enabled)
     fun setNightMode(enabled: Boolean) = manager.setNightMode(enabled)
@@ -109,7 +108,7 @@ fun VoiceBoostPanel(
     val isLight = colors.isLight
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-    val accent = if (isLight) JoyAccent.start else JoyAccent.end
+    val accent = if (isLight) colors.accentStart else colors.accentEnd
     val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
 
     BoxWithConstraints(
@@ -135,7 +134,6 @@ fun VoiceBoostPanel(
                 .fillMaxWidth()
                 .heightIn(max = minOf(maxHeight * 0.56f, 386.dp))
         }
-
         val cardSurfaceModifier = when {
             isNothing -> Modifier
                 .fillMaxWidth()
@@ -236,7 +234,7 @@ fun VoiceBoostPanel(
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = "Reset sound settings",
-                                tint = colors.iconSecondary,
+                                tint = accent,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -251,12 +249,11 @@ fun VoiceBoostPanel(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Close",
-                            tint = colors.iconSecondary,
+                            tint = accent,
                             modifier = Modifier.size(18.dp),
                         )
                     }
                 }
-
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -269,7 +266,6 @@ fun VoiceBoostPanel(
                             },
                         ),
                 )
-
                 // Compact scrollable controls
                 Column(
                     modifier = Modifier
@@ -383,7 +379,6 @@ fun VoiceBoostPanel(
                         var boostDrag by remember { mutableStateOf<Float?>(null) }
                         val boostFraction = boostDrag ?: (state.soundBoostPercent / 200f).coerceIn(0f, 1f)
                         val shownPercent = ((boostFraction * 200f) / 5f).roundToInt() * 5
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -391,7 +386,7 @@ fun VoiceBoostPanel(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
                                 contentDescription = null,
-                                tint = if (shownPercent > 0) accent else colors.iconSecondary,
+                                tint = if (shownPercent > 0) accent else accent.copy(alpha = 0.65f),
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -410,7 +405,6 @@ fun VoiceBoostPanel(
                                 color = if (shownPercent > 0) accent else colors.textSecondary,
                             )
                         }
-
                         GlassSeekBar(
                             progress = boostFraction,
                             buffered = 0f,
@@ -425,9 +419,7 @@ fun VoiceBoostPanel(
                             activeColor = if (shownPercent > 0) accent else colors.textSecondary,
                             modifier = Modifier.fillMaxWidth(),
                         )
-
                         Spacer(modifier = Modifier.height(2.dp))
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -542,7 +534,6 @@ private fun CompactModePill(
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-
     val bg by animateColorAsState(
         targetValue = when {
             isNothing && checked -> lerp(
@@ -578,7 +569,6 @@ private fun CompactModePill(
         animationSpec = tween(160),
         label = "mode_pill_border",
     )
-
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -605,7 +595,7 @@ private fun CompactModePill(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (checked) accent else colors.iconSecondary,
+            tint = if (checked) accent else accent.copy(alpha = 0.65f),
             modifier = Modifier.size(16.dp),
         )
         Text(
@@ -642,7 +632,6 @@ private fun CompactEffectRow(
     val fraction = (drag ?: value).coerceIn(0f, 1f)
     val shownPct = (fraction * 100f).roundToInt()
     val active = fraction > 0.01f
-
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -651,7 +640,7 @@ private fun CompactEffectRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (active) accent else colors.iconSecondary,
+                tint = if (active) accent else accent.copy(alpha = 0.65f),
                 modifier = Modifier.size(15.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))

@@ -71,6 +71,7 @@ import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.util.formatDuration
 import com.example.joyit.core.util.formatSize
+import com.example.joyit.core.util.smartSearchFilter
 import com.example.joyit.data.lyrics.DeviceLyricsFile
 import com.example.joyit.data.lyrics.LyricsDocument
 import com.example.joyit.data.lyrics.OfflineLyricsRepository
@@ -363,11 +364,10 @@ fun NowPlayingLyricsCard(
                                 .glassClickable(onClick = onClearCustom),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Reset lyrics", tint = colors.iconSecondary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Reset lyrics", tint = accent, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
-
                 if (!document.isSynced) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
@@ -415,9 +415,7 @@ fun NowPlayingLyricsCard(
                         }
                     }
                 }
-
                 Spacer(modifier = Modifier.height(6.dp))
-
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxWidth().weight(1f),
@@ -432,7 +430,6 @@ fun NowPlayingLyricsCard(
                             else -> colors.textPrimary.copy(alpha = 0.88f)
                         }
                         val lineColor by animateColorAsState(targetColor, label = "lyricLineColor")
-
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -467,7 +464,6 @@ fun NowPlayingLyricsCard(
                         }
                     }
                 }
-
                 if (document.isSynced) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
@@ -488,7 +484,6 @@ fun NowPlayingLyricsCard(
         }
     }
 }
-
 @Composable
 fun DeviceLyricsPickerDialog(
     visible: Boolean,
@@ -505,12 +500,12 @@ fun DeviceLyricsPickerDialog(
     val onAccent = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
     var search by remember(visible) { mutableStateOf("") }
     val filtered = remember(files, search) {
-        val q = search.trim()
-        if (q.isEmpty()) files
-        else files.filter {
-            it.displayName.contains(q, ignoreCase = true) ||
-                    it.folderName.contains(q, ignoreCase = true)
-        }
+        smartSearchFilter(
+            items = files,
+            query = search,
+            primary = { it.displayName },
+            secondary = { listOf(it.folderName, it.extension) },
+        )
     }
 
     GlassDialog(
@@ -543,7 +538,7 @@ fun DeviceLyricsPickerDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = colors.iconSecondary, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.Search, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (search.isEmpty()) {
                         Text(
@@ -773,7 +768,6 @@ private fun LyricsSyncStudio(
                     )
                 }
             }
-
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
@@ -792,7 +786,7 @@ private fun LyricsSyncStudio(
                     contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Rounded.Undo, contentDescription = null, tint = colors.iconPrimary, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Rounded.Undo, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
                         Text("Undo", style = JoyTheme.typography.labelMedium, color = colors.textPrimary)
                     }
                 }
@@ -812,7 +806,7 @@ private fun LyricsSyncStudio(
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = colors.iconPrimary, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
                             Text("Skip", style = JoyTheme.typography.labelMedium, color = colors.textPrimary)
                         }
                     }
@@ -866,8 +860,8 @@ fun EditLyricsDialog(
 ) {
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var text by remember(visible, initialText) { mutableStateOf(initialText) }
-
     GlassDialog(
         visible = visible,
         title = "Offline Lyrics",
@@ -907,7 +901,7 @@ fun EditLyricsDialog(
                 value = text,
                 onValueChange = { text = it },
                 textStyle = JoyTheme.typography.bodyMedium.copy(color = colors.textPrimary),
-                cursorBrush = SolidColor(JoyAccent.end),
+                cursorBrush = SolidColor(accent),
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -948,7 +942,7 @@ private fun SmallGlassActionChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Icon(icon, contentDescription = null, tint = if (primary) onAccent else colors.iconPrimary, modifier = Modifier.size(14.dp))
+        Icon(icon, contentDescription = null, tint = if (primary) onAccent else accent, modifier = Modifier.size(14.dp))
         Text(
             text = label,
             style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),

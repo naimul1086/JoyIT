@@ -55,7 +55,6 @@ fun LiquidGlassIconBadge(
         )
         return
     }
-
     val resolvedFill = if (fill == colors.iconGlassFill) {
         lerp(Color.White, colors.backgroundSecondary, if (colors.isLight) 0.22f else 0.85f)
             .copy(alpha = if (colors.isLight) 0.88f else 0.76f)
@@ -84,7 +83,6 @@ fun LiquidGlassIconBadge(
     } else {
         Modifier
     }
-
     Box(
         modifier = modifier
             .then(shadowModifier)
@@ -107,7 +105,7 @@ fun LiquidGlassIconButton(
     iconSize: Dp = 22.dp,
     enabled: Boolean = true,
     fill: Color = JoyTheme.colors.iconGlassFill,
-    tint: Color = JoyTheme.colors.iconPrimary,
+    tint: Color = if (JoyTheme.colors.isLight) JoyTheme.colors.accentStart else JoyTheme.colors.accentEnd,
     floating: Boolean = true,
 ) {
     LiquidGlassIconBadge(

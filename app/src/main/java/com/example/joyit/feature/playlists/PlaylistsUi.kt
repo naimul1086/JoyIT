@@ -184,8 +184,8 @@ private fun PlaylistRow(
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val artShape = RoundedCornerShape(if (isNeumorph || isNothing) 12.dp else 2.dp)
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -221,7 +221,7 @@ private fun PlaylistRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
                 contentDescription = null,
-                tint = colors.iconSecondary,
+                tint = accent,
                 modifier = Modifier.size(26.dp),
             )
         }
