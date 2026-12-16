@@ -1,6 +1,7 @@
 package com.example.joyit.feature.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.ViewList
@@ -30,8 +32,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.example.joyit.core.designsystem.components.GlassIconButton
@@ -39,6 +44,7 @@ import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.domain.model.VideoSort
+import java.util.Locale
 
 @Composable
 fun LibraryHeader(
@@ -51,6 +57,10 @@ fun LibraryHeader(
     modifier: Modifier = Modifier,
     title: String = "All Videos ($count)",
 ) {
+    val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -58,12 +68,39 @@ fun LibraryHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = title,
-            style = JoyTheme.typography.titleLarge,
-            color = JoyTheme.colors.textPrimary,
-            modifier = Modifier.weight(1f),
-        )
+        if (isNothing) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
+                Text(
+                    text = "// ${title.uppercase(Locale.ROOT)}",
+                    style = JoyTheme.typography.titleLarge.copy(
+                        fontSize = 16.sp,
+                        letterSpacing = 0.6.sp,
+                    ),
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            Text(
+                text = title,
+                style = JoyTheme.typography.titleLarge,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         SortMenuButton(
             sort = sort,
             ascending = ascending,
@@ -88,11 +125,13 @@ fun SortMenuButton(
     contentDescription: String = "Sort videos",
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
     val density = LocalDensity.current
     var expanded by remember { mutableStateOf(false) }
     val shadowPad = 16.dp
 
     val popupFill = when {
+        isNothing -> colors.nothingSurface
         colors.isNeumorph -> colors.neuSurface
         colors.isLight -> Color.White.copy(alpha = 0.84f)
         else -> colors.backgroundSecondary.copy(alpha = 0.82f)
@@ -126,8 +165,12 @@ fun SortMenuButton(
                     ) {
                         Column(modifier = Modifier.padding(vertical = 6.dp)) {
                             Text(
-                                text = "Sort by",
-                                style = JoyTheme.typography.bodySmall,
+                                text = if (isNothing) "SORT BY" else "Sort by",
+                                style = if (isNothing) {
+                                    JoyTheme.typography.labelMedium.copy(letterSpacing = 0.7.sp)
+                                } else {
+                                    JoyTheme.typography.bodySmall
+                                },
                                 color = colors.textTertiary,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                             )
@@ -158,10 +201,13 @@ private fun SortRow(
     onClick: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val rowBg = when {
         !selected -> Color.Transparent
-        colors.isNeumorph -> accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
+        isNothing -> accent.copy(alpha = 0.14f)
+        isNeumorph -> accent.copy(alpha = if (colors.isLight) 0.14f else 0.22f)
         else -> accent.copy(alpha = 0.13f)
     }
 
@@ -171,6 +217,13 @@ private fun SortRow(
             .padding(horizontal = 6.dp, vertical = 1.dp)
             .clip(JoyTheme.shapes.small)
             .background(rowBg)
+            .then(
+                if (isNothing && selected) {
+                    Modifier.border(0.9.dp, accent.copy(alpha = 0.55f), JoyTheme.shapes.small)
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -182,7 +235,11 @@ private fun SortRow(
     ) {
         Text(
             text = option.label,
-            style = if (selected) JoyTheme.typography.titleMedium else JoyTheme.typography.bodyLarge,
+            style = if (selected) {
+                JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+            } else {
+                JoyTheme.typography.bodyLarge
+            },
             color = if (selected) colors.textPrimary else colors.textSecondary,
             modifier = Modifier.weight(1f),
         )

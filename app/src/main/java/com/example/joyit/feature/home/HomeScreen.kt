@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.joyit.core.designsystem.components.GlassButton
 import com.example.joyit.core.designsystem.components.GlassCard
+import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.permission.MediaPermissions
@@ -56,6 +59,8 @@ import com.example.joyit.domain.model.toTarget
 import com.example.joyit.feature.files.LocalMediaActions
 import com.example.joyit.feature.files.ProvideSelectAll
 import com.example.joyit.feature.home.components.ContinueHeader
+import com.example.joyit.feature.home.components.HomeFilterStrip
+import com.example.joyit.feature.home.components.HomeOverviewStrip
 import com.example.joyit.feature.home.components.HomeSkeleton
 import com.example.joyit.feature.home.components.LibraryHeader
 import com.example.joyit.feature.home.components.MonthHeader
@@ -64,32 +69,40 @@ import com.example.joyit.feature.home.components.VideoCarouselCard
 import com.example.joyit.feature.home.components.VideoGridCard
 import com.example.joyit.feature.home.components.VideoRow
 import com.example.joyit.service.playback.VideoQueueViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
     contentPadding: PaddingValues,
     searchQuery: String,
     onOpenVideo: (Long) -> Unit,
+    onOpenAlbums: (() -> Unit)? = null,
+    onOpenAudio: (() -> Unit)? = null,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val search by viewModel.searchState.collectAsStateWithLifecycle()
     val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val context = LocalContext.current
     val h = JoyDimensions.ScreenHorizontal
     val actions = LocalMediaActions.current
+    val scope = rememberCoroutineScope()
 
     val queueHolder = hiltViewModel<VideoQueueViewModel>().queue
     val openFrom: (List<Long>, Long) -> Unit = { ids, id ->
         queueHolder.set(ids)
         onOpenVideo(id)
     }
-    val allIds = remember(state.sections) { state.sections.flatMap { s -> s.videos.map { v -> v.id } } }
+    val shownIds = remember(state.sections) {
+        state.sections.flatMap { s -> s.videos.map { v -> v.id } }
+    }
 
     val searching = searchQuery.isNotBlank()
 
-    // "Select all" in the selection bar picks the videos that are on screen.
+    // "Select all" in the selection bar picks the videos that are currently visible on screen.
     ProvideSelectAll {
         val shown = if (searching) search.results else state.sections.flatMap { it.videos }
         shown.map { it.toTarget() }
@@ -102,13 +115,15 @@ fun HomeScreen(
     // Entering or leaving search always starts from the top.
     LaunchedEffect(searching) { gridState.scrollToItem(0) }
 
-    // Items above the "All Videos" header: optional partial-access notice, optional Continue Watching.
+    // Items above the "All Videos" header: optional partial-access notice, overview strip, optional Continue Watching.
     val showPartial = state.access.videoPartial && !state.access.videoGranted
+    val hasMedia = state.videoCount > 0 || state.audioCount > 0
     val headerIndex = (if (showPartial) 1 else 0) +
+            (if (hasMedia) 1 else 0) +
             (if (state.continueWatching.isNotEmpty()) 1 else 0)
 
-    // If the user changes sort or layout while scrolled down, bring the controls back to the top of the screen.
-    LaunchedEffect(state.sort, state.ascending, state.isGrid) {
+    // If the user changes sort, layout, or filter while scrolled down, bring the controls back to the top.
+    LaunchedEffect(state.sort, state.ascending, state.isGrid, state.activeFilter) {
         if (gridState.firstVisibleItemIndex > headerIndex) {
             gridState.scrollToItem(headerIndex)
         }
@@ -117,6 +132,32 @@ fun HomeScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { viewModel.onPermissionResult() }
+
+    val badgeCircleModifier = when {
+        isNothing -> Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(colors.nothingSurface)
+            .border(1.dp, colors.nothingBorder, CircleShape)
+
+        isNeumorph -> Modifier
+            .size(42.dp)
+            .neumorphicShadow(
+                shape = CircleShape,
+                surfaceColor = colors.neuSurface,
+                elevation = 5.dp,
+                offset = 3.dp,
+                isCircle = true,
+            )
+            .clip(CircleShape)
+            .background(colors.neuSurface)
+
+        else -> Modifier
+            .size(42.dp)
+            .clip(CircleShape)
+            .background(colors.iconGlassFill)
+            .border(0.75.dp, colors.iconGlassBorder, CircleShape)
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -144,11 +185,7 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.iconGlassFill)
-                                        .border(0.75.dp, colors.iconGlassBorder, CircleShape),
+                                    modifier = badgeCircleModifier,
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
@@ -194,8 +231,9 @@ fun HomeScreen(
             searching -> {
                 // Show results only once they belong to the current text (avoids a flash of "no results").
                 if (search.query == searchQuery.trim()) {
+                    val resultCount = search.results.size
                     fullSpan("search_title") {
-                        SectionTitle("${search.results.size} results")
+                        SectionTitle(if (resultCount == 1) "1 result" else "$resultCount results")
                     }
                     if (search.results.isEmpty()) {
                         fullSpan("search_empty") {
@@ -218,7 +256,7 @@ fun HomeScreen(
                 }
             }
 
-            state.videoCount == 0 && state.audioCount == 0 -> {
+            !hasMedia -> {
                 fullSpan("empty") {
                     GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = h)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -268,10 +306,32 @@ fun HomeScreen(
                     }
                 }
 
+                fullSpan("overview") {
+                    HomeOverviewStrip(
+                        videoCount = state.videoCount,
+                        folderCount = state.folderCount,
+                        audioCount = state.audioCount,
+                        onVideosClick = {
+                            if (state.activeFilter != HomeFilter.All) {
+                                viewModel.onFilterSelected(HomeFilter.All)
+                            }
+                            scope.launch { gridState.animateScrollToItem(headerIndex) }
+                        },
+                        onFoldersClick = onOpenAlbums,
+                        onAudioClick = onOpenAudio,
+                    )
+                }
+
                 if (state.continueWatching.isNotEmpty()) {
+                    val continueIds = state.continueWatching.map { it.video.id }
+
                     fullSpan("continue") {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(
+                            modifier = Modifier.padding(top = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
                             ContinueHeader(
+                                count = state.continueWatching.size,
                                 onClear = {
                                     actions.confirm(
                                         title = "Clear Continue Watching?",
@@ -285,9 +345,8 @@ fun HomeScreen(
                                     VideoCarouselCard(
                                         video = entry.video,
                                         progress = entry.progress,
-                                        onClick = {
-                                            openFrom(state.continueWatching.map { c -> c.video.id }, entry.video.id)
-                                        },
+                                        positionMs = entry.positionMs,
+                                        onClick = { openFrom(continueIds, entry.video.id) },
                                         onRemove = { viewModel.removeFromContinue(entry.video.id) },
                                     )
                                 }
@@ -298,29 +357,121 @@ fun HomeScreen(
                 }
 
                 if (state.videoCount > 0) {
+                    val libraryTitle = when (val filter = state.activeFilter) {
+                        HomeFilter.All -> "All Videos (${state.videoCount})"
+                        HomeFilter.Recent -> "Recent (${state.filteredVideoCount})"
+                        HomeFilter.HighDef -> "HD+ (${state.filteredVideoCount})"
+                        is HomeFilter.Folder -> "${filter.name} (${state.filteredVideoCount})"
+                    }
+                    val folderChips = if (state.quickFolders.size > 1) {
+                        state.quickFolders
+                    } else {
+                        emptyList()
+                    }
+                    val showFilters = state.videoCount >= 4 &&
+                            (state.hasRecent || state.hasHighDef || folderChips.isNotEmpty())
+
                     fullSpan("library_header") {
                         LibraryHeader(
-                            count = state.videoCount,
+                            count = state.filteredVideoCount,
+                            title = libraryTitle,
                             sort = state.sort,
                             ascending = state.ascending,
                             isGrid = state.isGrid,
                             onSortSelected = viewModel::onSortSelected,
                             onToggleLayout = viewModel::onToggleLayout,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
-                    state.sections.forEach { section ->
-                        val title = section.title
-                        if (title != null) {
-                            fullSpan("header_${section.key}") {
-                                MonthHeader(title = title, count = section.videos.size)
+
+                    if (showFilters) {
+                        fullSpan("filters") {
+                            HomeFilterStrip(
+                                activeFilter = state.activeFilter,
+                                hasRecent = state.hasRecent,
+                                hasHighDef = state.hasHighDef,
+                                quickFolders = folderChips,
+                                onSelect = viewModel::onFilterSelected,
+                            )
+                        }
+                    }
+
+                    if (state.sections.isEmpty() && state.activeFilter != HomeFilter.All) {
+                        fullSpan("filter_empty") {
+                            GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = h)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        text = "No videos match this filter.",
+                                        style = JoyTheme.typography.bodyMedium,
+                                        color = colors.textSecondary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    GlassButton(
+                                        text = "Show all",
+                                        onClick = { viewModel.onFilterSelected(HomeFilter.All) },
+                                    )
+                                }
                             }
                         }
-                        videoCells(
-                            videos = section.videos,
-                            keyPrefix = "a",
-                            grid = state.isGrid,
-                            onClick = { openFrom(allIds, it.id) },
-                        )
+                    } else {
+                        state.sections.forEach { section ->
+                            val title = section.title
+                            if (title != null) {
+                                fullSpan("header_${section.key}") {
+                                    MonthHeader(title = title, count = section.videos.size)
+                                }
+                            }
+                            videoCells(
+                                videos = section.videos,
+                                keyPrefix = "a",
+                                grid = state.isGrid,
+                                onClick = { openFrom(shownIds, it.id) },
+                            )
+                        }
+                    }
+                } else {
+                    fullSpan("audio_only") {
+                        GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = h)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Box(
+                                        modifier = badgeCircleModifier,
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.LibraryMusic,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(21.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = "No videos found",
+                                        style = JoyTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.textPrimary,
+                                    )
+                                }
+                                Text(
+                                    text = "You have ${state.audioCount} audio " +
+                                            "${if (state.audioCount == 1) "track" else "tracks"} ready to play.",
+                                    style = JoyTheme.typography.bodyMedium,
+                                    color = colors.textSecondary,
+                                )
+                                if (onOpenAudio != null) {
+                                    GlassButton(
+                                        text = "Open Audio",
+                                        onClick = onOpenAudio,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

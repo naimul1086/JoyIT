@@ -63,10 +63,12 @@ import javax.inject.Inject
 
 private const val TAG = "JoyPlayback"
 private const val PLAYBACK_CHANNEL_ID = "joyit_playback"
+private const val PLAYBACK_CHANNEL_DESC =
+    "Media controls for audio playback, notifications, and lock screen"
 
 /**
  * Owns the one and only player. The UI talks to it through a MediaController, so video, background audio,
- * Origin Island / Origin Player, system media notification, and lock-screen controls all share the same session.
+ * system media notification, and lock-screen controls all share the same session.
  */
 @AndroidEntryPoint
 class PlaybackService : MediaSessionService() {
@@ -314,7 +316,7 @@ class PlaybackService : MediaSessionService() {
         }
         mediaSession = builder.build()
 
-        // Keep Origin Player / Lock Screen Heart icon synced with Room favorites
+        // Keep system media player / lock screen heart icon synced with Room favorites.
         serviceScope.launch {
             currentRefFlow
                 .flatMapLatest { ref ->
@@ -421,7 +423,13 @@ class PlaybackService : MediaSessionService() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val existing = nm.getNotificationChannel(PLAYBACK_CHANNEL_ID)
-        if (existing != null) return
+        if (existing != null) {
+            if (existing.description != PLAYBACK_CHANNEL_DESC) {
+                existing.description = PLAYBACK_CHANNEL_DESC
+                nm.createNotificationChannel(existing)
+            }
+            return
+        }
         val channel = NotificationChannel(
             PLAYBACK_CHANNEL_ID,
             getString(R.string.playback_channel_name),
@@ -429,7 +437,7 @@ class PlaybackService : MediaSessionService() {
         ).apply {
             setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            description = "Media controls for audio playback, Origin Island, and lock screen"
+            description = PLAYBACK_CHANNEL_DESC
         }
         nm.createNotificationChannel(channel)
     }

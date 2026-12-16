@@ -89,7 +89,6 @@ import com.example.joyit.core.designsystem.components.GlassSurface
 import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
 import com.example.joyit.core.designsystem.components.neumorphicShadow
-import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyColorPreset
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyFontPreset
@@ -352,8 +351,8 @@ private fun SettingsHome(
         SettingsCard {
             SettingsRow(
                 icon = Icons.Rounded.Notifications,
-                title = "Origin Island & Player",
-                subtitle = "Live playback capsule, lock screen & background access",
+                title = "Notifications & Playback",
+                subtitle = "Media controls, lock screen & background playback",
                 onClick = { onOpen(SettingsPage.Notifications) },
             )
         }
@@ -464,7 +463,7 @@ private fun AppearanceStylePage(
             }
         }
         Text(
-            text = "Switching to Nothing UI uses monochrome & Nothing Red; switching back restores your saved Neumorph or Liquid Glass palette.",
+            text = "Switching to Nothing UI pairs monochrome, Nothing Red & dot-matrix headings; switching back restores your saved Neumorph or Liquid Glass palette.",
             style = JoyTheme.typography.bodySmall,
             color = JoyTheme.colors.textSecondary,
             modifier = Modifier.padding(horizontal = 6.dp),
@@ -641,7 +640,6 @@ private fun AppearanceFontsPage(
         }
     }
 }
-
 @Composable
 private fun AppearanceNowPlayingPage(
     contentPadding: PaddingValues,
@@ -652,7 +650,7 @@ private fun AppearanceNowPlayingPage(
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
     val isNeumorph = colors.isNeumorph && !isNothing
-    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val selectedInk = if (accent.luminance() > 0.65f) Color(0xFF14161D) else Color.White
 
     SettingsSubPage(title = "Now Playing Layout", onBack = onBack, contentPadding = contentPadding) {
@@ -1080,7 +1078,7 @@ private fun NotificationsPage(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val colors = JoyTheme.colors
-    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var refreshTick by remember { mutableIntStateOf(0) }
 
     DisposableEffect(lifecycleOwner) {
@@ -1111,19 +1109,19 @@ private fun NotificationsPage(
     }
 
     SettingsSubPage(
-        title = "Origin Island & Player",
+        title = "Notifications & Playback",
         onBack = onBack,
         contentPadding = contentPadding,
     ) {
-        SectionLabel("Live integration status")
+        SectionLabel("Playback status")
         SettingsCard {
             ReadinessRow(
                 icon = Icons.Rounded.Notifications,
                 title = "Media notification & Lock screen",
                 detail = if (notificationsEnabled) {
-                    "Ready for Origin Island capsule, lock screen controls, and system player switcher."
+                    "Ready for system media notification, lock screen controls, and player switcher."
                 } else {
-                    "Notifications are off. Enable them so Origin Island and lock screen media controls appear."
+                    "Notifications are off. Enable them so media notification and lock screen controls appear."
                 },
                 ready = notificationsEnabled,
                 readyLabel = if (notificationsEnabled) "Ready" else "Action needed",
@@ -1131,11 +1129,11 @@ private fun NotificationsPage(
             SettingsDivider()
             ReadinessRow(
                 icon = Icons.Rounded.BatteryChargingFull,
-                title = "Background playback & Origin Island",
+                title = "Background playback",
                 detail = if (batteryUnrestricted) {
                     "Unrestricted background run is active so playback stays alive with the screen off."
                 } else {
-                    "Battery optimization is active. Set JoyIT to Unrestricted so OriginOS keeps the island active."
+                    "Battery optimization is active. Set JoyIT to Unrestricted so playback keeps running in the background."
                 },
                 ready = batteryUnrestricted,
                 readyLabel = if (batteryUnrestricted) "Unrestricted" else "Optimized",
@@ -1143,7 +1141,7 @@ private fun NotificationsPage(
             SettingsDivider()
             ReadinessRow(
                 icon = Icons.Rounded.RadioButtonChecked,
-                title = "System MP3 player & Audio Mode",
+                title = "System media session & Audio Mode",
                 detail = "Both audio tracks and videos switched to Audio Mode register under Music MediaSession.",
                 ready = true,
                 readyLabel = "Active",
@@ -1157,8 +1155,8 @@ private fun NotificationsPage(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = "For OriginOS / iQOO devices: allow notifications for JoyIT, turn on Origin Island " +
-                            "media playback in system settings, and set Battery usage to Unrestricted / High background power.",
+                    text = "Allow notifications for JoyIT and set Battery usage to Unrestricted / No restrictions " +
+                            "so media controls stay visible and playback continues smoothly with the screen off.",
                     style = JoyTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                 )
@@ -1233,7 +1231,7 @@ private fun ReadinessRow(
 ) {
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
-    val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val statusColor = if (ready) accent else colors.textSecondary
     val iconShape = RoundedCornerShape(12.dp)
 

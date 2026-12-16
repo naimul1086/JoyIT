@@ -18,7 +18,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,39 +65,66 @@ fun MediaThumbnail(
     shape: Shape = RoundedCornerShape(16.dp),
     durationMs: Long? = null,
     fallbackIcon: ImageVector = Icons.Rounded.Movie,
+    fallbackModels: List<String> = emptyList(),
+    allowAudioArtworkFallback: Boolean = false,
+    styledFallback: Boolean = false,
 ) {
     val context = LocalContext.current
-    val request = remember(model) {
-        ImageRequest.Builder(context)
-            .data(model)
-            .videoFrameMillis(1_000)
-            .size(512)
-            .build()
+    val candidates = remember(model, fallbackModels) {
+        (listOf(model) + fallbackModels).filter { it.isNotBlank() }.distinct()
     }
+    var attempt by remember(candidates) { mutableIntStateOf(0) }
+    val currentModel = candidates.getOrNull(attempt)
+    val frameMs = if (durationMs != null && durationMs in 1L..999L) 0L else 1_000L
 
     Box(
         modifier = modifier
             .clip(shape)
             .background(JoyTheme.colors.backgroundTertiary),
     ) {
-        SubcomposeAsyncImage(
-            model = request,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-            loading = { SkeletonBox(Modifier.fillMaxSize(), RectangleShape) },
-            error = {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = fallbackIcon,
-                        contentDescription = null,
-                        tint = JoyTheme.colors.iconSecondary,
-                        modifier = Modifier.size(28.dp),
-                    )
+        when {
+            currentModel != null -> {
+                val request = remember(currentModel, frameMs) {
+                    ImageRequest.Builder(context)
+                        .data(currentModel)
+                        .videoFrameMillis(frameMs)
+                        .size(512)
+                        .build()
                 }
-            },
-            onError = { Log.w(TAG, "Thumbnail failed for $model", it.result.throwable) },
-        )
+                SubcomposeAsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    loading = { SkeletonBox(Modifier.fillMaxSize(), RectangleShape) },
+                    error = {
+                        if (attempt < candidates.size) {
+                            SkeletonBox(Modifier.fillMaxSize(), RectangleShape)
+                        } else {
+                            DefaultThumbnailFallback(fallbackIcon)
+                        }
+                    },
+                    onError = {
+                        Log.w(TAG, "Thumbnail failed for $currentModel", it.result.throwable)
+                        attempt += 1
+                    },
+                )
+            }
+            allowAudioArtworkFallback && candidates.isNotEmpty() -> {
+                val audioFallbacks = remember(candidates) {
+                    candidates.drop(1).map { it to null }
+                }
+                AudioArtworkImage(
+                    audioUri = candidates.first(),
+                    fallbacks = audioFallbacks,
+                    sizePx = 512,
+                    styledFallback = styledFallback,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RectangleShape,
+                )
+            }
+            else -> DefaultThumbnailFallback(fallbackIcon)
+        }
         if (durationMs != null && durationMs > 0) {
             Text(
                 text = formatDuration(durationMs),
@@ -109,5 +138,17 @@ fun MediaThumbnail(
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun DefaultThumbnailFallback(icon: ImageVector) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = JoyTheme.colors.iconSecondary,
+            modifier = Modifier.size(28.dp),
+        )
     }
 }

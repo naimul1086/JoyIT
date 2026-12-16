@@ -14,6 +14,7 @@ import android.graphics.Shader
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import android.util.Size
@@ -35,14 +36,37 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 private const val TAG = "JoyArtwork"
+private const val MISS_TTL_MS = 60_000L
+private const val MAX_MISS_ENTRIES = 600
 
 /** Folder (inside the app's files) that keeps the pictures of songs made by "Convert to audio". */
 const val CONVERTED_COVER_DIR = "covers"
 
 object AudioArtworkLoader {
+
+    private val recentMisses = ConcurrentHashMap<String, Long>()
+
+    internal fun isRecentMiss(key: String): Boolean {
+        val ts = recentMisses[key] ?: return false
+        if (SystemClock.elapsedRealtime() - ts < MISS_TTL_MS) return true
+        recentMisses.remove(key)
+        return false
+    }
+
+    internal fun recordMiss(key: String) {
+        if (recentMisses.size >= MAX_MISS_ENTRIES) {
+            recentMisses.clear()
+        }
+        recentMisses[key] = SystemClock.elapsedRealtime()
+    }
+
+    private fun isValidBitmap(bitmap: Bitmap): Boolean = bitmap.width > 1 && bitmap.height > 1
+
+    private fun cleanUri(raw: String?): Uri? = raw?.takeIf { it.isNotBlank() }?.toUri()
 
     private fun convertedCover(context: Context, uri: Uri): Bitmap? {
         val id = uri.lastPathSegment?.toLongOrNull() ?: return null
@@ -76,23 +100,87 @@ object AudioArtworkLoader {
     }
 
     /** Artwork of one song or video frame (for Audio Mode), or null when none exists. Blocking: call from a background thread. */
-    fun load(context: Context, audioUri: Uri, albumArtUri: Uri?, sizePx: Int): Bitmap? {
-        convertedCover(context, audioUri)?.let { return it }
+    fun load(context: Context, audioUri: Uri, albumArtUri: Uri?, sizePx: Int): Bitmap? =
+        loadSingle(context, audioUri, albumArtUri, sizePx, failedAlbumArts = null)
+
+    /**
+     * Tries the primary song first, then walks through optional fallback (audioUri, albumArtUri)
+     * candidates until a valid cover bitmap is found. Blocking: call from a background thread.
+     */
+    fun loadFirst(
+        context: Context,
+        primaryUri: String,
+        primaryAlbumArtUri: String?,
+        fallbacks: List<Pair<String, String?>>,
+        sizePx: Int,
+    ): Bitmap? {
+        val seenUris = HashSet<String>()
+        val failedAlbumArts = HashSet<String>()
+
+        if (primaryUri.isNotBlank()) {
+            seenUris += primaryUri
+            loadSingle(
+                context = context,
+                audioUri = primaryUri.toUri(),
+                albumArtUri = cleanUri(primaryAlbumArtUri),
+                sizePx = sizePx,
+                failedAlbumArts = failedAlbumArts,
+            )?.let { return it }
+        }
+
+        if (fallbacks.isEmpty()) return null
+
+        // Fast pass: check local converted covers first so scrolling stays instant.
+        for ((uriStr, _) in fallbacks) {
+            if (uriStr.isBlank() || uriStr in seenUris) continue
+            convertedCover(context, uriStr.toUri())?.takeIf(::isValidBitmap)?.let { return it }
+        }
+
+        for ((uriStr, artStr) in fallbacks) {
+            if (uriStr.isBlank() || !seenUris.add(uriStr)) continue
+            loadSingle(
+                context = context,
+                audioUri = uriStr.toUri(),
+                albumArtUri = cleanUri(artStr),
+                sizePx = sizePx,
+                failedAlbumArts = failedAlbumArts,
+            )?.let { return it }
+        }
+
+        return null
+    }
+
+    private fun loadSingle(
+        context: Context,
+        audioUri: Uri,
+        albumArtUri: Uri?,
+        sizePx: Int,
+        failedAlbumArts: MutableSet<String>?,
+    ): Bitmap? {
+        if (audioUri == Uri.EMPTY) return null
+        convertedCover(context, audioUri)?.takeIf(::isValidBitmap)?.let { return it }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             audioUri.scheme == "content" &&
             audioUri.authority == MediaStore.AUTHORITY
         ) {
             try {
-                return context.contentResolver.loadThumbnail(audioUri, Size(sizePx, sizePx), null)
+                val thumb = context.contentResolver.loadThumbnail(audioUri, Size(sizePx, sizePx), null)
+                if (isValidBitmap(thumb)) return thumb
             } catch (e: Exception) {
                 Log.d(TAG, "No MediaStore thumbnail for $audioUri: ${e.message}")
             }
         }
-        embeddedPicture(context, audioUri)?.let { return it }
-        val resolvedAlbumArt = albumArtUri ?: queryAlbumArtUri(context, audioUri)
-        resolvedAlbumArt?.let { fromStream(context, it) }?.let { return it }
+        embeddedPicture(context, audioUri)?.takeIf(::isValidBitmap)?.let { return it }
+        val resolvedAlbumArt = albumArtUri?.takeIf { it != Uri.EMPTY } ?: queryAlbumArtUri(context, audioUri)
+        if (resolvedAlbumArt != null) {
+            val artKey = resolvedAlbumArt.toString()
+            if (failedAlbumArts == null || artKey !in failedAlbumArts) {
+                fromStream(context, resolvedAlbumArt)?.takeIf(::isValidBitmap)?.let { return it }
+                failedAlbumArts?.add(artKey)
+            }
+        }
         if (isVideoUri(context, audioUri)) {
-            videoFrame(context, audioUri, sizePx)?.let { return it }
+            videoFrame(context, audioUri, sizePx)?.takeIf(::isValidBitmap)?.let { return it }
         }
         return null
     }
@@ -156,11 +244,24 @@ object AudioArtworkLoader {
         }
 }
 
-/** Coil request data for a song's artwork. */
-data class AudioArtwork(val audioUri: String, val albumArtUri: String?)
+/** Coil request data for a song's artwork, with optional fallback song pairs for folder/album covers. */
+data class AudioArtwork(
+    val audioUri: String,
+    val albumArtUri: String?,
+    val fallbacks: List<Pair<String, String?>> = emptyList(),
+)
 
 class AudioArtworkKeyer : Keyer<AudioArtwork> {
-    override fun key(data: AudioArtwork, options: Options): String = "audio_art:${data.audioUri}"
+    override fun key(data: AudioArtwork, options: Options): String = cacheKey(data)
+
+    companion object {
+        fun cacheKey(data: AudioArtwork): String =
+            if (data.fallbacks.isEmpty()) {
+                "audio_art:${data.audioUri}"
+            } else {
+                "audio_art:${data.audioUri}|${data.fallbacks.size}|${data.fallbacks.hashCode()}"
+            }
+    }
 }
 
 class AudioArtworkFetcher(
@@ -169,14 +270,23 @@ class AudioArtworkFetcher(
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
+        if (data.audioUri.isBlank() && data.fallbacks.isEmpty()) return null
+        val key = AudioArtworkKeyer.cacheKey(data)
+        if (AudioArtworkLoader.isRecentMiss(key)) return null
+
         val bitmap = withContext(Dispatchers.IO) {
-            AudioArtworkLoader.load(
+            AudioArtworkLoader.loadFirst(
                 context = options.context,
-                audioUri = data.audioUri.toUri(),
-                albumArtUri = data.albumArtUri?.toUri(),
+                primaryUri = data.audioUri,
+                primaryAlbumArtUri = data.albumArtUri,
+                fallbacks = data.fallbacks,
                 sizePx = 512,
             )
-        } ?: return null
+        }
+        if (bitmap == null) {
+            AudioArtworkLoader.recordMiss(key)
+            return null
+        }
         return DrawableResult(
             drawable = bitmap.toDrawable(options.context.resources),
             isSampled = false,
@@ -191,9 +301,9 @@ class AudioArtworkFetcher(
 }
 
 /**
- * Notification, Origin Player & Lock-Screen artwork loader.
+ * Notification & Lock-Screen artwork loader.
  * Falls back to a Coral Studio Vinyl cover when a song has no embedded cover art
- * so Origin Player never displays a blank empty card.
+ * so system media controls never display a blank empty card.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 class JoyBitmapLoader(private val context: Context) : BitmapLoader {

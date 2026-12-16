@@ -1,5 +1,10 @@
 package com.example.joyit.domain.model
 
+data class AudioCoverCandidate(
+    val audioUri: String,
+    val albumArtUri: String,
+)
+
 data class AudioAlbum(
     /** Folder bucket id (groups all songs inside the same storage folder together). */
     val albumId: Long,
@@ -7,17 +12,27 @@ data class AudioAlbum(
     val artist: String,
     val songCount: Int,
     val totalDurationMs: Long,
-    /** A song of the folder, used to look up its artwork. */
+    /** Newest song of the folder, used first to look up its artwork. */
     val coverSongUri: String,
     val albumArtUri: String,
     val latestDateAddedSec: Long = 0L,
     val totalSizeBytes: Long = 0L,
+    /** Fallback songs (newest first, plus distinct albums) tried if the newest song has no cover art. */
+    val coverFallbacks: List<AudioCoverCandidate> = emptyList(),
 )
 
 fun List<AudioItem>.toAlbums(): List<AudioAlbum> =
     groupBy { it.folderId }
         .map { (folderId, songs) ->
-            val newest = songs.maxBy { it.dateAddedSec }
+            val ordered = songs.sortedByDescending { it.dateAddedSec }
+            val newest = ordered.first()
+            val rest = ordered.drop(1)
+            val recentSlice = rest.take(24)
+            val distinctAlbums = rest.drop(24).distinctBy { it.albumId }
+            val fallbacks = (recentSlice + distinctAlbums)
+                .distinctBy { it.uri }
+                .take(40)
+                .map { AudioCoverCandidate(audioUri = it.uri, albumArtUri = it.albumArtUri) }
             val artists = songs.map { it.artist }.distinct()
             AudioAlbum(
                 albumId = folderId,
@@ -29,6 +44,7 @@ fun List<AudioItem>.toAlbums(): List<AudioAlbum> =
                 albumArtUri = newest.albumArtUri,
                 latestDateAddedSec = newest.dateAddedSec,
                 totalSizeBytes = songs.sumOf { it.sizeBytes },
+                coverFallbacks = fallbacks,
             )
         }
         .sortedBy { it.name.lowercase() }

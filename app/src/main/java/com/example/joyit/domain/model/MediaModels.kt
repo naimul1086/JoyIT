@@ -42,10 +42,12 @@ data class VideoFolder(
     val videoCount: Int,
     val totalDurationMs: Long,
     val totalSizeBytes: Long,
-    /** A frame of the newest video in the folder. */
+    /** A frame of the newest playable video in the folder. */
     val thumbnailUri: String,
     /** Date the newest video was added; used for "Date added" sorting. */
     val latestDateAddedSec: Long,
+    /** Fallback URIs tried when the primary thumbnail fails to decode (e.g. audio-only container). */
+    val fallbackThumbnailUris: List<String> = emptyList(),
 )
 
 data class MediaFolderOption(
@@ -58,15 +60,26 @@ data class MediaFolderOption(
 fun List<VideoItem>.toFolders(): List<VideoFolder> =
     groupBy { it.bucketId }
         .map { (bucketId, items) ->
-            val newest = items.maxBy { it.dateAddedSec }
+            val byNewest = items.sortedByDescending { it.dateAddedSec }
+            val newest = byNewest.first()
+            val withVideoTrack = byNewest.filter { it.width > 0 && it.height > 0 }
+            val primary = withVideoTrack.firstOrNull() ?: newest
+            val fallbacks = (withVideoTrack + byNewest)
+                .asSequence()
+                .map { it.uri }
+                .distinct()
+                .filter { it != primary.uri }
+                .take(12)
+                .toList()
             VideoFolder(
                 bucketId = bucketId,
                 name = items.first().bucketName,
                 videoCount = items.size,
                 totalDurationMs = items.sumOf { it.durationMs },
                 totalSizeBytes = items.sumOf { it.sizeBytes },
-                thumbnailUri = newest.uri,
+                thumbnailUri = primary.uri,
                 latestDateAddedSec = newest.dateAddedSec,
+                fallbackThumbnailUris = fallbacks,
             )
         }
 

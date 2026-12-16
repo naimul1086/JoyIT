@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,10 +32,11 @@ import com.example.joyit.core.designsystem.components.GlassToolbar
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.util.formatDuration
-import com.example.joyit.feature.audio.components.SongRow
-import com.example.joyit.service.playback.MediaIds
 import com.example.joyit.domain.model.toTarget
+import com.example.joyit.feature.audio.components.SongRow
 import com.example.joyit.feature.files.ProvideSelectAll
+import com.example.joyit.service.playback.MediaIds
+
 @Composable
 fun AlbumDetailScreen(
     contentPadding: PaddingValues,
@@ -85,11 +87,17 @@ fun AlbumDetailScreen(
                     ) {
                         val first = state.songs.firstOrNull()
                         if (first != null) {
+                            val coverFallbacks = remember(state.songs) {
+                                state.songs.drop(1).take(40).map { it.uri to it.albumArtUri }
+                            }
                             AudioArtworkImage(
                                 audioUri = first.uri,
                                 albumArtUri = first.albumArtUri,
+                                fallbacks = coverFallbacks,
+                                sizePx = 512,
+                                styledFallback = true,
                                 modifier = Modifier.size(120.dp),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(12.dp),
                             )
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

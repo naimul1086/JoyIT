@@ -25,12 +25,30 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
+
+private const val RECENT_WINDOW_SEC = 7L * 24L * 60L * 60L
+private const val MAX_QUICK_FOLDERS = 5
 
 data class ContinueEntry(
     val video: VideoItem,
     val progress: Float,
+    val positionMs: Long = 0L,
 )
+
+data class QuickFolder(
+    val bucketId: Long,
+    val name: String,
+    val count: Int,
+)
+
+sealed interface HomeFilter {
+    data object All : HomeFilter
+    data object Recent : HomeFilter
+    data object HighDef : HomeFilter
+    data class Folder(val bucketId: Long, val name: String) : HomeFilter
+}
 
 /** Home sections only. The search text is NOT part of this state, so typing never rebuilds these lists. */
 data class HomeUiState(
@@ -41,8 +59,15 @@ data class HomeUiState(
         videoPartial = false,
     ),
     val audioCount: Int = 0,
+    val folderCount: Int = 0,
+    val totalDurationMs: Long = 0L,
     val continueWatching: List<ContinueEntry> = emptyList(),
     val videoCount: Int = 0,
+    val filteredVideoCount: Int = 0,
+    val activeFilter: HomeFilter = HomeFilter.All,
+    val hasRecent: Boolean = false,
+    val hasHighDef: Boolean = false,
+    val quickFolders: List<QuickFolder> = emptyList(),
     val sections: List<VideoSection> = emptyList(),
     val sort: VideoSort = VideoSort.DATE_ADDED,
     val ascending: Boolean = false,
@@ -67,6 +92,7 @@ class HomeViewModel @Inject constructor(
     private val videos = repository.observeVideos()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
     private val query = MutableStateFlow("")
+    private val activeFilter = MutableStateFlow<HomeFilter>(HomeFilter.All)
 
     private val library = combine(
         accessTracker.state,
@@ -78,24 +104,73 @@ class HomeViewModel @Inject constructor(
         library,
         userData.observeContinue(MediaType.VIDEO, 10),
         preferences.libraryPrefs,
-    ) { (access, videoList, audioCount), resume, p ->
+        activeFilter,
+    ) { (access, videoList, audioCount), resume, p, requestedFilter ->
         val byId = videoList.associateBy { it.id }
+        val nowSec = System.currentTimeMillis() / 1000L
+
+        val buckets = videoList.groupBy { it.bucketId }
+        val quickFolders = buckets.mapNotNull { (bucketId, items) ->
+            val name = items.firstOrNull()?.bucketName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: return@mapNotNull null
+            QuickFolder(bucketId = bucketId, name = name, count = items.size)
+        }
+            .sortedWith(
+                compareByDescending<QuickFolder> { it.count }
+                    .thenBy { it.name.lowercase(Locale.ROOT) },
+            )
+            .take(MAX_QUICK_FOLDERS)
+
+        val hasRecent = videoList.any { isRecentVideo(it, nowSec) }
+        val hasHighDef = videoList.any { isHighDefVideo(it) }
+
+        val resolvedFilter = when (requestedFilter) {
+            HomeFilter.All -> HomeFilter.All
+            HomeFilter.Recent -> if (hasRecent) requestedFilter else HomeFilter.All
+            HomeFilter.HighDef -> if (hasHighDef) requestedFilter else HomeFilter.All
+            is HomeFilter.Folder -> if (buckets.containsKey(requestedFilter.bucketId)) {
+                requestedFilter
+            } else {
+                HomeFilter.All
+            }
+        }
+
+        val filteredVideos = when (resolvedFilter) {
+            HomeFilter.All -> videoList
+            HomeFilter.Recent -> videoList.filter { isRecentVideo(it, nowSec) }
+            HomeFilter.HighDef -> videoList.filter { isHighDefVideo(it) }
+            is HomeFilter.Folder -> buckets[resolvedFilter.bucketId].orEmpty()
+        }
+
         HomeUiState(
             isLoading = false,
             access = access,
             audioCount = audioCount,
+            folderCount = buckets.size,
+            totalDurationMs = videoList.sumOf { it.durationMs.coerceAtLeast(0L) },
             continueWatching = resume.mapNotNull { pos ->
                 byId[pos.ref.id]?.let { video ->
-                    val progress = if (pos.durationMs > 0) {
-                        (pos.positionMs.toFloat() / pos.durationMs).coerceIn(0f, 1f)
+                    val durationMs = if (pos.durationMs > 0L) pos.durationMs else video.durationMs
+                    val positionMs = pos.positionMs.coerceAtLeast(0L)
+                    val progress = if (durationMs > 0L) {
+                        (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
                     } else {
                         0f
                     }
-                    ContinueEntry(video, progress)
+                    ContinueEntry(
+                        video = video,
+                        progress = progress,
+                        positionMs = positionMs,
+                    )
                 }
             },
             videoCount = videoList.size,
-            sections = buildVideoSections(videoList, p.sort, p.ascending),
+            filteredVideoCount = filteredVideos.size,
+            activeFilter = resolvedFilter,
+            hasRecent = hasRecent,
+            hasHighDef = hasHighDef,
+            quickFolders = quickFolders,
+            sections = buildVideoSections(filteredVideos, p.sort, p.ascending),
             sort = p.sort,
             ascending = p.ascending,
             isGrid = p.grid,
@@ -144,6 +219,14 @@ class HomeViewModel @Inject constructor(
         query.value = value
     }
 
+    fun onFilterSelected(filter: HomeFilter) {
+        activeFilter.value = if (activeFilter.value == filter && filter != HomeFilter.All) {
+            HomeFilter.All
+        } else {
+            filter
+        }
+    }
+
     /** Picking a new option uses its natural direction; picking the current one flips the direction. */
     fun onSortSelected(sort: VideoSort) {
         viewModelScope.launch {
@@ -177,4 +260,13 @@ class HomeViewModel @Inject constructor(
     }
 
     fun onPermissionResult() = accessTracker.refresh()
+
+    private fun isRecentVideo(video: VideoItem, nowSec: Long): Boolean {
+        return video.dateAddedSec > 0L && (nowSec - video.dateAddedSec) in 0L..RECENT_WINDOW_SEC
+    }
+
+    private fun isHighDefVideo(video: VideoItem): Boolean {
+        if (video.width <= 0 || video.height <= 0) return false
+        return maxOf(video.width, video.height) >= 1900 || minOf(video.width, video.height) >= 1060
+    }
 }

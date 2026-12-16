@@ -44,7 +44,6 @@ import com.example.joyit.domain.model.AudioAlbum
 import com.example.joyit.domain.model.AudioItem
 import com.example.joyit.domain.model.toTarget
 import com.example.joyit.feature.files.LocalMediaActions
-
 @Composable
 fun SongRow(
     song: AudioItem,
@@ -54,28 +53,96 @@ fun SongRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = JoyTheme.colors
-    val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val actions = LocalMediaActions.current
     val target = remember(song) { song.toTarget() }
     val selecting = actions.selecting
     val selected = actions.isSelected(target)
+    val rowShape = RoundedCornerShape(15.dp)
     val artShape = if (isNeumorph) CircleShape else RoundedCornerShape(11.dp)
+    val artistLabel = song.artist.ifBlank { "Unknown artist" }
+    val glassBorderSubtle = colors.glassBorder.copy(alpha = colors.glassBorder.alpha * 0.75f)
+
+    val rowModifier = when {
+        isNothing -> Modifier
+            .clip(rowShape)
+            .background(
+                when {
+                    selected -> accent.copy(alpha = 0.14f)
+                    isCurrent -> accent.copy(alpha = 0.08f)
+                    else -> colors.nothingSurface
+                },
+            )
+            .border(
+                width = if (selected || isCurrent) 1.3.dp else 1.dp,
+                color = when {
+                    selected -> accent
+                    isCurrent -> accent.copy(alpha = 0.72f)
+                    else -> colors.nothingBorder
+                },
+                shape = rowShape,
+            )
+
+        isNeumorph -> Modifier
+            .neumorphicShadow(
+                shape = rowShape,
+                surfaceColor = colors.neuSurface,
+                elevation = if (selected || isCurrent) 6.dp else 4.dp,
+                offset = 2.5.dp,
+                cornerRadius = 15.dp,
+            )
+            .clip(rowShape)
+            .background(
+                when {
+                    selected -> accent.copy(alpha = 0.14f)
+                    isCurrent -> accent.copy(alpha = 0.08f)
+                    else -> colors.neuSurface
+                },
+            )
+            .then(
+                if (selected || isCurrent) {
+                    Modifier.border(
+                        width = if (selected) 1.4.dp else 1.dp,
+                        color = accent.copy(alpha = if (selected) 0.80f else 0.55f),
+                        shape = rowShape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+
+        else -> Modifier
+            .clip(rowShape)
+            .background(
+                when {
+                    selected -> accent.copy(alpha = if (colors.isLight) 0.16f else 0.22f)
+                    isCurrent -> accent.copy(alpha = if (colors.isLight) 0.11f else 0.15f)
+                    else -> colors.glassPrimary
+                },
+            )
+            .border(
+                width = if (selected || isCurrent) 1.1.dp else 0.7.dp,
+                color = when {
+                    selected -> accent.copy(alpha = 0.78f)
+                    isCurrent -> accent.copy(alpha = 0.58f)
+                    else -> glassBorderSubtle
+                },
+                shape = rowShape,
+            )
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = JoyDimensions.ScreenHorizontal)
+            .then(rowModifier)
             .selectableClickable(
                 onClick = { if (selecting) actions.toggleSelect(target) else onClick() },
                 onLongClick = { actions.toggleSelect(target) },
             )
-            .background(if (selected) colors.accentStart.copy(alpha = 0.12f) else Color.Transparent)
-            .padding(
-                start = JoyDimensions.ScreenHorizontal,
-                end = if (isNeumorph) 14.dp else 10.dp,
-                top = if (isNeumorph) 8.dp else 6.dp,
-                bottom = if (isNeumorph) 8.dp else 6.dp,
-            ),
+            .padding(start = 8.dp, top = 7.dp, bottom = 7.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -83,39 +150,36 @@ fun SongRow(
             audioUri = song.uri,
             albumArtUri = song.albumArtUri,
             modifier = Modifier
-                .size(if (isNeumorph) 50.dp else 52.dp)
-                .then(
-                    if (isNeumorph) {
-                        Modifier
-                            .neumorphicShadow(CircleShape, elevation = 5.dp, offset = 3.dp)
-                            .clip(CircleShape)
-                            .then(
-                                if (isCurrent) Modifier.border(1.8.dp, accent, CircleShape)
-                                else Modifier,
-                            )
-                    } else {
-                        Modifier
-                            .clip(artShape)
-                            .border(
-                                width = if (isCurrent) 1.dp else 0.65.dp,
-                                color = if (isCurrent) colors.accentEnd else colors.glassBorder.copy(alpha = 0.70f),
-                                shape = artShape,
-                            )
+                .size(48.dp)
+                .clip(artShape)
+                .border(
+                    width = if (isCurrent) 1.2.dp else 0.65.dp,
+                    color = when {
+                        isCurrent -> accent
+                        isNothing -> colors.nothingBorder
+                        isNeumorph -> colors.dividerPrimary.copy(alpha = 0.40f)
+                        else -> glassBorderSubtle
                     },
+                    shape = artShape,
                 ),
             shape = artShape,
         )
 
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Text(
                 text = song.title,
-                style = if (isCurrent) JoyTheme.typography.titleMedium else JoyTheme.typography.bodyLarge,
+                style = JoyTheme.typography.bodyLarge.copy(
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                ),
                 color = if (isCurrent) accent else colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${song.artist} · ${formatDuration(song.durationMs)}",
+                text = "$artistLabel · ${formatDuration(song.durationMs)}",
                 style = JoyTheme.typography.bodySmall,
                 color = colors.textSecondary,
                 maxLines = 1,
@@ -129,20 +193,26 @@ fun SongRow(
 
         if (selecting) {
             Box(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(36.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 SelectionMark(selected = selected)
             }
         } else {
-            GlassIconButton(
-                icon = Icons.Rounded.MoreVert,
-                contentDescription = "More options",
-                onClick = { actions.openMenu(target) },
-                size = 40.dp,
-                iconSize = 20.dp,
-                tint = accent,
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .glassClickable(onClick = { actions.openMenu(target) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "More options",
+                    tint = if (isCurrent) accent else colors.iconSecondary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -188,9 +258,13 @@ fun AlbumCard(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
     val artShape = RoundedCornerShape(14.dp)
     val stackShape = RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp)
     val countLabel = if (album.songCount <= 0) "Empty" else album.songCount.toString()
+    val coverFallbacks = remember(album.coverFallbacks) {
+        album.coverFallbacks.map { it.audioUri to it.albumArtUri }
+    }
 
     Column(
         modifier = modifier
@@ -209,12 +283,15 @@ fun AlbumCard(
                     .fillMaxWidth(0.84f)
                     .height(4.dp)
                     .then(
-                        if (isNeumorph) {
-                            Modifier
+                        when {
+                            isNothing -> Modifier
+                                .clip(stackShape)
+                                .background(colors.nothingSurfaceElevated)
+                                .border(0.85.dp, colors.nothingBorder, stackShape)
+                            isNeumorph -> Modifier
                                 .neumorphicShadow(stackShape, elevation = 3.dp, offset = 2.dp)
                                 .clip(stackShape)
-                        } else {
-                            Modifier
+                            else -> Modifier
                                 .clip(stackShape)
                                 .background(
                                     lerp(colors.glassElevated, colors.accentEnd, 0.16f)
@@ -233,12 +310,14 @@ fun AlbumCard(
                     .fillMaxWidth()
                     .weight(1f)
                     .then(
-                        if (isNeumorph) {
-                            Modifier
+                        when {
+                            isNothing -> Modifier
+                                .clip(artShape)
+                                .border(1.dp, colors.nothingBorder, artShape)
+                            isNeumorph -> Modifier
                                 .neumorphicShadow(artShape, elevation = 6.dp, offset = 4.dp)
                                 .clip(artShape)
-                        } else {
-                            Modifier
+                            else -> Modifier
                                 .clip(artShape)
                                 .border(0.65.dp, colors.glassBorder.copy(alpha = 0.72f), artShape)
                         },
@@ -247,6 +326,9 @@ fun AlbumCard(
                 AudioArtworkImage(
                     audioUri = album.coverSongUri,
                     albumArtUri = album.albumArtUri,
+                    fallbacks = coverFallbacks,
+                    sizePx = 512,
+                    styledFallback = true,
                     modifier = Modifier.fillMaxSize(),
                     shape = artShape,
                 )

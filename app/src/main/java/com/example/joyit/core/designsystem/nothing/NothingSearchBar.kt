@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,16 +21,23 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.joyit.core.designsystem.glass.glassClickable
 import com.example.joyit.core.designsystem.theme.JoyTheme
 
@@ -38,7 +47,7 @@ fun NothingSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "Search videos",
-    height: Dp = 52.dp,
+    height: Dp = 48.dp,
     focusRequester: FocusRequester? = null,
     onCloseClick: (() -> Unit)? = null,
 ) {
@@ -46,57 +55,74 @@ fun NothingSearchBar(
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val keyboard = LocalSoftwareKeyboardController.current
     val pillShape = CircleShape
+    var focused by remember { mutableStateOf(false) }
+    val showTrailing = onCloseClick != null || query.isNotEmpty()
+    val buttonSize = (height - 14.dp).coerceIn(30.dp, 34.dp)
 
-    NothingSurface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(height),
-        shape = pillShape,
-        fill = colors.nothingSurface,
-        borderWidth = 1.dp,
+            .height(height)
+            .clip(pillShape)
+            .background(colors.nothingSurface)
+            .border(
+                width = if (focused) 1.3.dp else 1.dp,
+                color = if (focused) accent else colors.nothingBorder,
+                shape = pillShape,
+            ),
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.CenterStart)
-                .padding(start = 16.dp, end = 8.dp),
+                .fillMaxSize()
+                .padding(start = 15.dp, end = if (showTrailing) 7.dp else 15.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(22.dp),
+                tint = if (focused || query.isNotEmpty()) accent else colors.iconSecondary,
+                modifier = Modifier.size(20.dp),
             )
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = JoyTheme.typography.bodyLarge.copy(color = colors.textPrimary),
+                textStyle = JoyTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    color = colors.textPrimary,
+                ),
                 cursorBrush = SolidColor(accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 modifier = Modifier
                     .weight(1f)
-                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+                    .fillMaxHeight()
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                    .onFocusChanged { focused = it.isFocused },
                 decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         if (query.isEmpty()) {
                             Text(
                                 text = placeholder,
-                                style = JoyTheme.typography.bodyLarge,
+                                style = JoyTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                                 color = colors.textTertiary,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         inner()
                     }
                 },
             )
-            if (onCloseClick != null || query.isNotEmpty()) {
+            if (showTrailing) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(buttonSize)
                         .clip(pillShape)
                         .background(colors.nothingSurfaceElevated)
                         .border(1.dp, colors.nothingBorder, pillShape)
@@ -111,7 +137,7 @@ fun NothingSearchBar(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = if (onCloseClick != null) "Close search" else "Clear search",
                         tint = accent,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(17.dp),
                     )
                 }
             }

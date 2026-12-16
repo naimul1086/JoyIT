@@ -36,6 +36,7 @@ import com.example.joyit.core.designsystem.components.MediaThumbnail
 import com.example.joyit.core.designsystem.components.SkeletonBox
 import com.example.joyit.core.designsystem.components.glassClickable
 import com.example.joyit.core.designsystem.components.neumorphicShadow
+import com.example.joyit.core.designsystem.nothing.nothingDotMatrix
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.util.formatDuration
@@ -89,8 +90,11 @@ private fun FolderVisualThumbnail(
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
+    val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val stackShape = RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp)
     val countText = if (folder.videoCount <= 0) "Empty" else folder.videoCount.toString()
+    val hasThumb = folder.thumbnailUri.isNotBlank() || folder.fallbackThumbnailUris.isNotEmpty()
 
     Column(
         modifier = modifier,
@@ -101,12 +105,15 @@ private fun FolderVisualThumbnail(
                 .fillMaxWidth(stackPeakWidthFraction)
                 .height(4.dp)
                 .then(
-                    if (isNeumorph) {
-                        Modifier
+                    when {
+                        isNothing -> Modifier
+                            .clip(stackShape)
+                            .background(colors.nothingSurfaceElevated)
+                            .border(0.85.dp, colors.nothingBorder, stackShape)
+                        isNeumorph -> Modifier
                             .neumorphicShadow(stackShape, elevation = 3.dp, offset = 2.dp)
                             .clip(stackShape)
-                    } else {
-                        Modifier
+                        else -> Modifier
                             .clip(stackShape)
                             .background(
                                 lerp(colors.glassElevated, colors.accentEnd, 0.16f)
@@ -125,27 +132,37 @@ private fun FolderVisualThumbnail(
                 .fillMaxWidth()
                 .weight(1f)
                 .then(
-                    if (isNeumorph) {
-                        Modifier
+                    when {
+                        isNothing -> Modifier
+                            .clip(shape)
+                            .border(1.dp, colors.nothingBorder, shape)
+                        isNeumorph -> Modifier
                             .neumorphicShadow(shape, elevation = 6.dp, offset = 4.dp)
                             .clip(shape)
-                    } else {
-                        Modifier
+                        else -> Modifier
                             .clip(shape)
                             .border(0.65.dp, colors.glassBorder.copy(alpha = 0.72f), shape)
                     },
                 ),
         ) {
-            if (folder.thumbnailUri.isNotBlank()) {
+            if (hasThumb) {
                 MediaThumbnail(
                     model = folder.thumbnailUri,
+                    fallbackModels = folder.fallbackThumbnailUris,
+                    allowAudioArtworkFallback = true,
+                    styledFallback = showBadge,
                     modifier = Modifier.fillMaxSize(),
                     shape = shape,
                     fallbackIcon = Icons.Rounded.Folder,
                 )
             } else {
-                Box(
-                    modifier = Modifier
+                val emptyBg = if (isNothing) {
+                    Modifier
+                        .fillMaxSize()
+                        .background(colors.nothingSurface)
+                        .nothingDotMatrix(step = 10.dp, dotRadius = 0.85.dp, alpha = 0.24f)
+                } else {
+                    Modifier
                         .fillMaxSize()
                         .background(
                             Brush.linearGradient(
@@ -154,13 +171,16 @@ private fun FolderVisualThumbnail(
                                     lerp(colors.backgroundSecondary, colors.accentEnd, 0.12f),
                                 ),
                             ),
-                        ),
+                        )
+                }
+                Box(
+                    modifier = emptyBg,
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.FolderOpen,
                         contentDescription = null,
-                        tint = colors.accentEnd.copy(alpha = 0.85f),
+                        tint = accent.copy(alpha = 0.85f),
                         modifier = Modifier.size(34.dp),
                     )
                 }

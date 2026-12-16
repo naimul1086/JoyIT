@@ -54,7 +54,9 @@ fun JoyTheme(
     val activeAccent = if (darkTheme) darkAccentPreset else lightAccentPreset
     val colors = (if (darkTheme) DarkJoyColors else LightJoyColors)
         .withTheme(preset = activePreset, uiStyle = uiStyle, accentPreset = activeAccent)
-    val typography = remember(fontPreset) { joyTypography(fontPreset) }
+    val typography = remember(fontPreset, uiStyle) {
+        joyTypography(fontPreset, isNothing = uiStyle == JoyUiStyle.NOTHING)
+    }
 
     val materialColors = if (darkTheme) {
         darkColorScheme(

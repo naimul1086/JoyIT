@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -61,6 +62,15 @@ fun JoyNavHost(
     val openVideo: (Long) -> Unit = { videoId ->
         navController.navigate(JoyRoutes.player(videoId)) { launchSingleTop = true }
     }
+    val openTab: (JoyTab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -90,7 +100,13 @@ fun JoyNavHost(
         popExitTransition = { fadeOut(tween(180)) },
     ) {
         composable(JoyTab.Home.route) {
-            HomeScreen(contentPadding, searchQuery, onOpenVideo = openVideo)
+            HomeScreen(
+                contentPadding = contentPadding,
+                searchQuery = searchQuery,
+                onOpenVideo = openVideo,
+                onOpenAlbums = { openTab(JoyTab.Albums) },
+                onOpenAudio = { openTab(JoyTab.Audio) },
+            )
         }
         composable(JoyTab.Albums.route) {
             AlbumsScreen(
