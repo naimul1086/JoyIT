@@ -16,6 +16,7 @@
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
   <img src="https://img.shields.io/badge/Media3-1.11.1-FF6D00?style=flat-square" alt="Media3" />
   <img src="https://img.shields.io/badge/Offline--First-No%20Internet%20Permission-111111?style=flat-square" alt="Offline-First" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="License: GPL-3.0" /></a>
 </p>
 
 ---
@@ -414,4 +415,11 @@ JoyIT does **not** declare `android.permission.INTERNET` — it makes no network
 
 ## License
 
-No `LICENSE` file is currently included in this repository. All rights remain with the repository author unless a license is added.
+Copyright © 2026 MD Naimul Islam.
+
+This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see the [LICENSE](LICENSE) file for the full text.
+
+### Notable Third-Party Licenses
+- `org.jellyfin.media3:media3-ffmpeg-decoder` — GPL-3.0
+- `de.sciss:jump3r` — LGPL-2.1+
+- AndroidX, Jetpack Compose, Media3, Kotlin, Hilt, Room, Coil & Guava — Apache-2.0
