@@ -158,6 +158,10 @@ class VoiceBoostManager @Inject constructor(
         processor.setBypassed(bypassed)
     }
 
+    fun setBitPerfectBypass(bypassed: Boolean) {
+        processor.setBitPerfectBypass(bypassed)
+    }
+
     private fun updateCustom(candidate: VoiceBoostState) {
         val normalized = if (!candidate.isActive) {
             VoiceBoostState.forPreset(VoiceBoostPreset.OFF)
@@ -227,6 +231,7 @@ class VoiceBoostAudioProcessor : BaseAudioProcessor() {
     @Volatile private var targetBass: Float = 0f
     @Volatile private var targetGain: Float = 1f
     @Volatile private var bypassed: Boolean = false
+    @Volatile private var bitPerfectBypass: Boolean = false
 
     private var currentClarity: Float = 0f
     private var currentNight: Float = 0f
@@ -266,10 +271,12 @@ class VoiceBoostAudioProcessor : BaseAudioProcessor() {
         bypassed = bypass
     }
 
+    fun setBitPerfectBypass(bypass: Boolean) {
+        bitPerfectBypass = bypass
+    }
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
-            inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
-        ) {
+        if (!PcmSampleCodec.isSupportedEncoding(inputAudioFormat.encoding)) {
             throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
         }
         if (inputAudioFormat.sampleRate <= 0 || inputAudioFormat.channelCount <= 0) {
@@ -283,12 +290,13 @@ class VoiceBoostAudioProcessor : BaseAudioProcessor() {
         val remaining = inputBuffer.remaining()
         if (remaining == 0) return
 
-        val goalClarity = if (bypassed) 0f else targetClarity
-        val goalNight = if (bypassed) 0f else targetNight
-        val goalSoundClarity = if (bypassed) 0f else targetSoundClarity
-        val goalStereo = if (bypassed) 0f else targetStereo
-        val goalBass = if (bypassed) 0f else targetBass
-        val goalGain = if (bypassed) 1f else targetGain
+        val skip = bypassed || bitPerfectBypass
+        val goalClarity = if (skip) 0f else targetClarity
+        val goalNight = if (skip) 0f else targetNight
+        val goalSoundClarity = if (skip) 0f else targetSoundClarity
+        val goalStereo = if (skip) 0f else targetStereo
+        val goalBass = if (skip) 0f else targetBass
+        val goalGain = if (skip) 1f else targetGain
 
         val isInactive = goalClarity < 0.001f && currentClarity < 0.001f &&
                 goalNight < 0.001f && currentNight < 0.001f &&
@@ -315,6 +323,10 @@ class VoiceBoostAudioProcessor : BaseAudioProcessor() {
             )
             C.ENCODING_PCM_FLOAT -> processFloat(
                 inputBuffer, out, remaining, channels, rate,
+                goalClarity, goalNight, goalSoundClarity, goalStereo, goalBass, goalGain,
+            )
+            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT -> processHiResInt(
+                inputBuffer, out, remaining, channels, rate, format.encoding,
                 goalClarity, goalNight, goalSoundClarity, goalStereo, goalBass, goalGain,
             )
         }
@@ -422,6 +434,54 @@ class VoiceBoostAudioProcessor : BaseAudioProcessor() {
             val totalGain = currentGain * stepNightDrc(framePeak, attackCoeff, releaseCoeff)
             for (ch in 0 until channels) {
                 out.putFloat(softLimit(buf[ch] * totalGain).coerceIn(-0.999f, 0.999f))
+            }
+        }
+        val leftover = remaining - frames * bytesPerFrame
+        for (i in 0 until leftover) out.put(input.get())
+    }
+
+    private fun processHiResInt(
+        input: ByteBuffer,
+        out: ByteBuffer,
+        remaining: Int,
+        channels: Int,
+        rate: Int,
+        encoding: Int,
+        goalClarity: Float,
+        goalNight: Float,
+        goalSoundClarity: Float,
+        goalStereo: Float,
+        goalBass: Float,
+        goalGain: Float,
+    ) {
+        val bps = PcmSampleCodec.bytesPerSample(encoding)
+        val bytesPerFrame = channels * bps
+        val frames = remaining / bytesPerFrame
+        val buf = FloatArray(channels)
+        val attackCoeff = 1f - exp(-1f / (0.010f * rate))
+        val releaseCoeff = 1f - exp(-1f / (0.220f * rate))
+
+        for (f in 0 until frames) {
+            stepSmooth(goalClarity, goalNight, goalSoundClarity, goalStereo, goalBass, goalGain)
+            var framePeak = 0f
+            for (ch in 0 until channels) {
+                val sample = processChannelEq(ch, PcmSampleCodec.readSampleDouble(input, encoding).toFloat())
+                buf[ch] = sample
+                framePeak = max(framePeak, abs(sample))
+            }
+            if (channels >= 2 && currentStereo > 0.002f) {
+                val l = buf[0]
+                val r = buf[1]
+                val mid = (l + r) * 0.5f
+                val side = (l - r) * 0.5f
+                val wSide = side * (1f + currentStereo * 1.15f)
+                val centerGain = 1f - currentStereo * 0.10f
+                buf[0] = mid * centerGain + wSide
+                buf[1] = mid * centerGain - wSide
+            }
+            val totalGain = currentGain * stepNightDrc(framePeak, attackCoeff, releaseCoeff)
+            for (ch in 0 until channels) {
+                PcmSampleCodec.writeSampleDouble(out, encoding, softLimit(buf[ch] * totalGain).toDouble(), null)
             }
         }
         val leftover = remaining - frames * bytesPerFrame

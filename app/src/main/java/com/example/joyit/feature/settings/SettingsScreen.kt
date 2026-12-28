@@ -427,7 +427,7 @@ private fun AppearanceHubPage(
                 } else {
                     "Active: $activePaletteLabel"
                 },
-                trailing = if (uiStyle == JoyUiStyle.NOTHING) "Red Dot" else "24 Presets",
+                trailing = if (uiStyle == JoyUiStyle.NOTHING) "Red Dot" else "${JoyColorPreset.entries.size} Presets",
                 onClick = { onOpen(SettingsPage.AppearanceColors) },
             )
             SettingsDivider()
@@ -557,31 +557,15 @@ private fun AppearanceColorsPage(
             onSelect = { colorTab = it },
         )
 
-        if (uiStyle != JoyUiStyle.GLASS) {
-            SectionLabel(if (previewingDark) "Dark Background Surface" else "Light Background Surface")
-            SettingsCard {
-                SurfaceThemePicker(
-                    title = if (previewingDark) "Dark Surface" else "Light Surface",
-                    selected = selectedSurface,
-                    isLightPreview = !previewingDark,
-                    onSelect = { preset ->
-                        if (previewingDark) onDarkThemePresetChange(preset)
-                        else onLightThemePresetChange(preset)
-                    },
-                )
-            }
-        }
-
-        SectionLabel(if (previewingDark) "Dark Button & Accent Color" else "Light Button & Accent Color")
+        SectionLabel(if (previewingDark) "Dark Background Surface" else "Light Background Surface")
         SettingsCard {
-            AccentColorPicker(
-                title = if (previewingDark) "Dark Accent" else "Light Accent",
-                surfacePreset = selectedSurface,
-                selectedAccent = selectedAccent,
+            SurfaceThemePicker(
+                title = if (previewingDark) "Dark Surface" else "Light Surface",
+                selected = selectedSurface,
                 isLightPreview = !previewingDark,
                 onSelect = { preset ->
-                    if (previewingDark) onDarkAccentPresetChange(preset)
-                    else onLightAccentPresetChange(preset)
+                    if (previewingDark) onDarkThemePresetChange(preset)
+                    else onLightThemePresetChange(preset)
                 },
             )
         }

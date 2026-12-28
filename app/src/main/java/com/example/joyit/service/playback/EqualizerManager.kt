@@ -69,6 +69,7 @@ class EqualizerManager @Inject constructor(
     private var audioVisualizer: Visualizer? = null
     private var sessionId = 0
     private var spectrumActiveCount = 0
+    private var externalBypass = false
 
     // Remembered from when the equalizer was created.
     private var bands: List<EqBand> = emptyList()
@@ -259,12 +260,28 @@ class EqualizerManager @Inject constructor(
 
     // ---- Settings ----
 
+    /**
+     * Suppresses legacy platform audiofx without erasing the user's saved EQ state
+     * (used when JoyIT's 64-bit Hi-Res EQ or Bit-Perfect bypass is active).
+     */
+    @Synchronized
+    fun setExternalBypass(bypass: Boolean) {
+        if (externalBypass == bypass) return
+        externalBypass = bypass
+        val effectiveOn = !bypass && prefs.getBoolean(KEY_ENABLED, false)
+        guarded("Equalizer") { equalizer?.setEnabled(effectiveOn) }
+        guarded("Bass boost") { bassBoost?.setEnabled(effectiveOn) }
+        guarded("Surround") { virtualizer?.setEnabled(effectiveOn) }
+        publish()
+    }
+
     @Synchronized
     fun setEnabled(on: Boolean) {
         prefs.edit().putBoolean(KEY_ENABLED, on).apply()
-        guarded("Equalizer") { equalizer?.setEnabled(on) }
-        guarded("Bass boost") { bassBoost?.setEnabled(on) }
-        guarded("Surround") { virtualizer?.setEnabled(on) }
+        val effectiveOn = on && !externalBypass
+        guarded("Equalizer") { equalizer?.setEnabled(effectiveOn) }
+        guarded("Bass boost") { bassBoost?.setEnabled(effectiveOn) }
+        guarded("Surround") { virtualizer?.setEnabled(effectiveOn) }
         publish()
     }
 
@@ -337,7 +354,7 @@ class EqualizerManager @Inject constructor(
     private fun buildMissing() {
         queryDeviceEffects()
         dropLostEffects()
-        val on = prefs.getBoolean(KEY_ENABLED, false)
+        val on = !externalBypass && prefs.getBoolean(KEY_ENABLED, false)
         if (equalizer == null) createEqualizer(on)
         if (bassBoost == null) createBassBoost(on)
         if (virtualizer == null) createVirtualizer(on)

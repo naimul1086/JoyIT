@@ -115,6 +115,10 @@ class AudioVibeManager @Inject constructor(
         processor.setBypassed(bypassed)
     }
 
+    fun setBitPerfectBypass(bypassed: Boolean) {
+        processor.setBitPerfectBypass(bypassed)
+    }
+
     fun clearTail() {
         processor.requestClearTail()
     }
@@ -188,6 +192,9 @@ class LofiReverbAudioProcessor : BaseAudioProcessor() {
     private var bypassed: Boolean = false
 
     @Volatile
+    private var bitPerfectBypass: Boolean = false
+
+    @Volatile
     private var immediateSmoothing: Boolean = false
 
     @Volatile
@@ -241,14 +248,16 @@ class LofiReverbAudioProcessor : BaseAudioProcessor() {
         bypassed = bypass
     }
 
+    fun setBitPerfectBypass(bypass: Boolean) {
+        bitPerfectBypass = bypass
+    }
+
     fun requestClearTail() {
         clearRequested = true
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
-            inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
-        ) {
+        if (!PcmSampleCodec.isSupportedEncoding(inputAudioFormat.encoding)) {
             throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
         }
         if (inputAudioFormat.sampleRate <= 0 || inputAudioFormat.channelCount <= 0) {
@@ -267,8 +276,9 @@ class LofiReverbAudioProcessor : BaseAudioProcessor() {
             zeroBuffers()
         }
 
-        val effTargetReverb = if (bypassed) 0f else targetReverb
-        val effTargetWarmth = if (bypassed) 0f else targetWarmth
+        val skip = bypassed || bitPerfectBypass
+        val effTargetReverb = if (skip) 0f else targetReverb
+        val effTargetWarmth = if (skip) 0f else targetWarmth
         if (immediateSmoothing) {
             currentReverb = effTargetReverb
             currentWarmth = effTargetWarmth
@@ -293,6 +303,9 @@ class LofiReverbAudioProcessor : BaseAudioProcessor() {
         when (format.encoding) {
             C.ENCODING_PCM_16BIT -> process16Bit(inputBuffer, out, remaining, channels, rate, effTargetReverb, effTargetWarmth)
             C.ENCODING_PCM_FLOAT -> processFloat(inputBuffer, out, remaining, channels, rate, effTargetReverb, effTargetWarmth)
+            C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT -> processHiResInt(
+                inputBuffer, out, remaining, channels, rate, format.encoding, effTargetReverb, effTargetWarmth,
+            )
         }
         out.flip()
     }
@@ -375,6 +388,48 @@ class LofiReverbAudioProcessor : BaseAudioProcessor() {
                 for (ch in 2 until channels) {
                     val extra = input.getFloat()
                     out.putFloat((extra * (1f - currentReverb * 0.25f)).coerceIn(-0.999f, 0.999f))
+                }
+            }
+        }
+
+        val leftover = remaining - frames * bytesPerFrame
+        for (i in 0 until leftover) {
+            out.put(input.get())
+        }
+    }
+
+    private fun processHiResInt(
+        input: ByteBuffer,
+        out: ByteBuffer,
+        remaining: Int,
+        channels: Int,
+        rate: Int,
+        encoding: Int,
+        goalReverb: Float,
+        goalWarmth: Float,
+    ) {
+        val bps = PcmSampleCodec.bytesPerSample(encoding)
+        val bytesPerFrame = channels * bps
+        val frames = remaining / bytesPerFrame
+        val dt = 1.0f / rate.toFloat()
+
+        for (f in 0 until frames) {
+            stepSmoothing(goalReverb, goalWarmth)
+            val lpAlpha = computeLowPassAlpha(currentWarmth, dt)
+
+            if (channels == 1) {
+                val sample = PcmSampleCodec.readSampleDouble(input, encoding).toFloat()
+                val processed = processStereoPair(sample, sample, lpAlpha, monoMix = true)
+                PcmSampleCodec.writeSampleDouble(out, encoding, processed.toDouble(), null)
+            } else {
+                val inL = PcmSampleCodec.readSampleDouble(input, encoding).toFloat()
+                val inR = PcmSampleCodec.readSampleDouble(input, encoding).toFloat()
+                val (outL, outR) = processStereoPairResult(inL, inR, lpAlpha)
+                PcmSampleCodec.writeSampleDouble(out, encoding, outL.toDouble(), null)
+                PcmSampleCodec.writeSampleDouble(out, encoding, outR.toDouble(), null)
+                for (ch in 2 until channels) {
+                    val extra = PcmSampleCodec.readSampleDouble(input, encoding).toFloat()
+                    PcmSampleCodec.writeSampleDouble(out, encoding, (extra * (1f - currentReverb * 0.25f)).toDouble(), null)
                 }
             }
         }

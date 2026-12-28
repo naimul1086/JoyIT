@@ -57,7 +57,7 @@ import com.example.joyit.core.util.findActivity
 import com.example.joyit.core.util.formatDuration
 import com.example.joyit.core.util.queryDisplayName
 import com.example.joyit.feature.convert.AudioConvertViewModel
-import com.example.joyit.feature.equalizer.EqualizerPanel
+import com.example.joyit.feature.equalizer.AudioEngineSheet
 import com.example.joyit.feature.equalizer.EqualizerViewModel
 import com.example.joyit.feature.files.LocalMediaActions
 import com.example.joyit.feature.player.components.AudioPanel
@@ -585,14 +585,14 @@ fun VideoPlayerScreen(
             }
 
             AnimatedVisibility(visible = eqOpen, enter = fadeIn(), exit = fadeOut()) {
-                EqualizerPanel(
-                    state = eqState,
-                    onEnabledChange = eqViewModel::setEnabled,
-                    onBandChange = eqViewModel::setBand,
-                    onPreset = eqViewModel::selectPreset,
-                    onBass = eqViewModel::setBass,
-                    onVirtualizer = eqViewModel::setVirtualizer,
-                    onReset = eqViewModel::reset,
+                AudioEngineSheet(
+                    eqState = eqState,
+                    onEqEnabledChange = eqViewModel::setEnabled,
+                    onEqBandChange = eqViewModel::setBand,
+                    onEqPreset = eqViewModel::selectPreset,
+                    onEqBass = eqViewModel::setBass,
+                    onEqVirtualizer = eqViewModel::setVirtualizer,
+                    onEqReset = eqViewModel::reset,
                     onDismiss = { eqOpen = false },
                 )
             }

@@ -17,6 +17,7 @@ import androidx.core.app.ServiceCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.FlagSet
+import androidx.media3.common.Format
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
@@ -27,12 +28,14 @@ import androidx.media3.common.Rating
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -83,6 +86,12 @@ class PlaybackService : MediaSessionService() {
     lateinit var voiceBoostManager: VoiceBoostManager
 
     @Inject
+    lateinit var hiResManager: HiResAudioManager
+
+    @Inject
+    lateinit var bitPerfectOutputManager: BitPerfectOutputManager
+
+    @Inject
     lateinit var userData: UserDataRepository
 
     @Inject
@@ -115,6 +124,35 @@ class PlaybackService : MediaSessionService() {
             initializationDurationMs: Long,
         ) {
             Log.i(TAG, "Audio decoder in use: $decoderName")
+            hiResManager.updateDecoderName(decoderName)
+        }
+
+        override fun onAudioInputFormatChanged(
+            eventTime: AnalyticsListener.EventTime,
+            format: Format,
+            decoderReuseEvaluation: DecoderReuseEvaluation?,
+        ) {
+            val bitDepth = PcmSampleCodec.bitDepth(format.pcmEncoding)
+            val isFloat = format.pcmEncoding == C.ENCODING_PCM_FLOAT
+            val codecLabel = format.sampleMimeType
+                ?.substringAfter('/')
+                ?.uppercase()
+                ?: "PCM"
+            val bitrateKbps = if (format.bitrate > 0) format.bitrate / 1000 else 0
+            hiResManager.updateSourceFormat(
+                codec = codecLabel,
+                sampleRateHz = format.sampleRate.coerceAtLeast(0),
+                bitDepth = bitDepth,
+                channels = format.channelCount.coerceAtLeast(0),
+                bitrateKbps = bitrateKbps,
+            )
+            bitPerfectOutputManager.updateRequest(
+                usbBitPerfectEnabled = hiResManager.state.value.usbBitPerfectEnabled,
+                sampleRateHz = format.sampleRate.coerceAtLeast(0),
+                bitDepth = bitDepth,
+                isFloat = isFloat,
+                channels = format.channelCount.coerceAtLeast(2),
+            )
         }
 
         override fun onVideoDecoderInitialized(
@@ -217,10 +255,10 @@ class PlaybackService : MediaSessionService() {
             handleSetRating(session.player.currentMediaItem?.mediaId, rating)
 
         override fun onPlaybackResumption(
-            mediaSession: MediaSession,
+            session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            val player = mediaSession.player
+            val player = session.player
             if (player.mediaItemCount > 0) {
                 val items = List(player.mediaItemCount) { idx -> player.getMediaItemAt(idx) }
                 return Futures.immediateFuture(
@@ -231,7 +269,7 @@ class PlaybackService : MediaSessionService() {
                     ),
                 )
             }
-            return super.onPlaybackResumption(mediaSession, controller)
+            return super.onPlaybackResumption(session, controller)
         }
     }
 
@@ -249,18 +287,38 @@ class PlaybackService : MediaSessionService() {
                 },
         )
 
+        val hiResPrefs = hiResManager.state.value
+        val bufferSizeProvider = DefaultAudioTrackBufferSizeProvider.Builder()
+            .setMinPcmBufferDurationUs(250_000)
+            .setMaxPcmBufferDurationUs(750_000)
+            .setPcmBufferMultiplicationFactor(4)
+            .build()
+
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = DefaultAudioSink.Builder(context)
-                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableFloatOutput(hiResPrefs.preferFloatOutput || enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(vibeManager.processor, voiceBoostManager.processor))
+                .setAudioTrackBufferSizeProvider(bufferSizeProvider)
+                .setAudioProcessors(
+                    arrayOf(
+                        hiResManager.processor,
+                        vibeManager.processor,
+                        voiceBoostManager.processor,
+                    ),
+                )
                 .build()
         }
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            .setExtensionRendererMode(
+                if (hiResPrefs.preferFfmpegDecoder) {
+                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                } else {
+                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
+                },
+            )
             .setEnableDecoderFallback(true)
 
         val loadControl = DefaultLoadControl.Builder()
@@ -328,9 +386,35 @@ class PlaybackService : MediaSessionService() {
                 }
         }
 
+        bitPerfectOutputManager.start()
+
         serviceScope.launch {
             vibeManager.state.collect {
                 exoPlayer?.let(::syncVibeToPlayer)
+            }
+        }
+
+        serviceScope.launch {
+            hiResManager.state.collect { hiRes ->
+                val bitPerfect = hiRes.bitPerfectMode
+                vibeManager.setBitPerfectBypass(bitPerfect)
+                voiceBoostManager.setBitPerfectBypass(bitPerfect)
+                // Suppress legacy platform audiofx whenever Bit-Perfect OR 64-bit Custom EQ is active.
+                equalizer.setExternalBypass(bitPerfect || hiRes.eqEnabled)
+                val src = hiResManager.audioPath.value
+                bitPerfectOutputManager.updateRequest(
+                    usbBitPerfectEnabled = hiRes.usbBitPerfectEnabled,
+                    sampleRateHz = src.sourceSampleRateHz,
+                    bitDepth = src.sourceBitDepth,
+                    isFloat = hiRes.preferFloatOutput,
+                    channels = src.sourceChannels.coerceAtLeast(2),
+                )
+            }
+        }
+
+        serviceScope.launch {
+            bitPerfectOutputManager.routeState.collect { route ->
+                hiResManager.updateOutputRoute(route, hiResManager.state.value.preferFloatOutput)
             }
         }
     }
@@ -354,6 +438,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        bitPerfectOutputManager.stop()
         lyricsJob?.cancel()
         mainHandler.removeCallbacksAndMessages(null)
         serviceScope.cancel()
@@ -512,6 +597,7 @@ class PlaybackService : MediaSessionService() {
                 !player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)
 
         if (videoPlayingWithPicture) {
+            hiResManager.setVideoPictureBypass(true)
             vibeManager.setBypassed(true)
             if (vibeWasApplied) {
                 player.playbackParameters = PlaybackParameters.DEFAULT
@@ -520,6 +606,7 @@ class PlaybackService : MediaSessionService() {
             return
         }
 
+        hiResManager.setVideoPictureBypass(false)
         val vibe = vibeManager.state.value
         vibeManager.setBypassed(false)
         if (vibe.isActive) {

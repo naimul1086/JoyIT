@@ -133,7 +133,7 @@ import com.example.joyit.core.designsystem.theme.joyPlayerBackdropBrush
 import com.example.joyit.core.image.AudioArtwork
 import com.example.joyit.core.util.formatDuration
 import com.example.joyit.domain.model.NowPlayingArtworkStyle
-import com.example.joyit.feature.equalizer.EqualizerPanel
+import com.example.joyit.feature.equalizer.AudioEngineSheet
 import com.example.joyit.feature.equalizer.EqualizerViewModel
 import com.example.joyit.feature.files.LocalMediaActions
 import com.example.joyit.feature.files.MediaActionsViewModel
@@ -1005,14 +1005,14 @@ fun NowPlayingScreen(
         }
 
         if (eqOpen) {
-            EqualizerPanel(
-                state = eqState,
-                onEnabledChange = eqViewModel::setEnabled,
-                onBandChange = eqViewModel::setBand,
-                onPreset = eqViewModel::selectPreset,
-                onBass = eqViewModel::setBass,
-                onVirtualizer = eqViewModel::setVirtualizer,
-                onReset = eqViewModel::reset,
+            AudioEngineSheet(
+                eqState = eqState,
+                onEqEnabledChange = eqViewModel::setEnabled,
+                onEqBandChange = eqViewModel::setBand,
+                onEqPreset = eqViewModel::selectPreset,
+                onEqBass = eqViewModel::setBass,
+                onEqVirtualizer = eqViewModel::setVirtualizer,
+                onEqReset = eqViewModel::reset,
                 onDismiss = { eqOpen = false },
             )
         }

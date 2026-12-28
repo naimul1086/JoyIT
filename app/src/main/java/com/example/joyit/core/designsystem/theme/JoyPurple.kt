@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.lerp
 
 /**
  * ===================================================================================
- * 25 Curated Theme Presets for Liquid Glass, Solid Neumorph & Nothing UI.
+ * 26 Curated Theme Presets for Liquid Glass, Solid Neumorph & Nothing UI.
  * Can be picked independently for Light/Dark Surface AND Button/Accent Color.
  * ===================================================================================
  */
@@ -30,6 +30,15 @@ enum class JoyColorPreset(
         lightSurfaceLabel = "Pure Paper",
         darkSurfaceLabel = "OLED Black",
         accentLabel = "Nothing Red",
+    ),
+    VERMILION_STUDIO(
+        title = "Vermilion",
+        subtitle = "Obsidian & warm paper with vermilion red",
+        previewLight = Color(0xFFD92614),
+        previewDark = Color(0xFFE63218),
+        lightSurfaceLabel = "Vermilion",
+        darkSurfaceLabel = "Vermilion",
+        accentLabel = "Vermilion Red",
     ),
     CORAL_STUDIO(
         title = "Coral Studio",
@@ -289,12 +298,114 @@ data class JoyPresetSpec(
     val neuShadowDark: Color,
 )
 
+/**
+ * Exact design tokens for the Vermilion Studio theme (Dark Mode default & Light Mode).
+ * Exposes secondary tokens (hero wordmark, deep accent, role tint, navbar capsule gradient,
+ * footer tint, and strong border) alongside the standard [JoyPresetSpec] mapping.
+ */
+object JoyVermilionTokens {
+    object Dark {
+        val background = Color(0xFF050505)
+        val heroGradientStart = Color(0xFF070709)
+        val heroGradientEnd = Color(0xFF0B0709)
+        val elevatedCard = Color(0xFF0D0D0D)
+        val surface = Color(0xFF121212)
+        val surfaceHover = Color(0xFF181818)
+        val textPrimary = Color(0xFFF7F7F5)
+        val textSecondary = Color(0xFFA8A8A3)
+        val textMuted = Color(0xFF767672)
+        val accent = Color(0xFFE63218)
+        val heroWordmark = Color(0xFFE62B17)
+        val accentHover = Color(0xFFFF4526)
+        val accentDeep = Color(0xFF9C1B0C)
+        val accentRoleTint = Color(0xFFFF6245)
+        val border = Color.White.copy(alpha = 0.09f)
+        val borderStrong = Color.White.copy(alpha = 0.18f)
+        val glassTint = Color(0xFF121216).copy(alpha = 0.46f)
+        val navbarStart = Color(0xFF0A0A0E).copy(alpha = 0.48f)
+        val navbarEnd = Color(0xFF0A0A0E).copy(alpha = 0.78f)
+        val footer = Color(0xFF060608).copy(alpha = 0.58f)
+    }
+
+    object Light {
+        val background = Color(0xFFF4F3EF)
+        val heroGradientStart = Color(0xFFF6F5F1)
+        val heroGradientEnd = Color(0xFFF1EFEA)
+        val elevatedCard = Color(0xFFFFFFFF)
+        val surface = Color(0xFFECEAE3)
+        val surfaceHover = Color(0xFFE4E1D8)
+        val textPrimary = Color(0xFF0E0E12)
+        val textSecondary = Color(0xFF43434A)
+        val textMuted = Color(0xFF696972)
+        val accent = Color(0xFFD92614)
+        val heroWordmark = Color(0xFFE22A16)
+        val accentHover = Color(0xFFB91C0D)
+        val accentDeep = Color(0xFF8F170B)
+        val accentRoleTint = Color(0xFF9E1B0E)
+        val border = Color(0xFF0E0E12).copy(alpha = 0.12f)
+        val borderStrong = Color(0xFF0E0E12).copy(alpha = 0.24f)
+        val glassTint = Color.White.copy(alpha = 0.54f)
+        val navbarStart = Color(0xFFF8F7F3).copy(alpha = 0.62f)
+        val navbarEnd = Color(0xFFFAF9F6).copy(alpha = 0.88f)
+        val footer = Color(0xFFEBEAE4).copy(alpha = 0.64f)
+    }
+}
+
 object JoyPresetRegistry {
 
     fun spec(preset: JoyColorPreset, isLight: Boolean): JoyPresetSpec =
         if (isLight) lightSpec(preset) else darkSpec(preset)
 
     private fun lightSpec(preset: JoyColorPreset): JoyPresetSpec {
+        if (preset == JoyColorPreset.VERMILION_STUDIO) {
+            return JoyPresetSpec(
+                accentStart = JoyVermilionTokens.Light.accent,
+                accentEnd = JoyVermilionTokens.Light.accentHover,
+                accentGlow = JoyVermilionTokens.Light.heroWordmark,
+                backdropStops = listOf(
+                    0.00f to JoyVermilionTokens.Light.heroGradientStart,
+                    0.48f to JoyVermilionTokens.Light.heroGradientEnd,
+                    1.00f to JoyVermilionTokens.Light.background,
+                ),
+                playerStops = listOf(
+                    0.00f to JoyVermilionTokens.Light.heroGradientStart,
+                    0.50f to JoyVermilionTokens.Light.heroGradientEnd,
+                    1.00f to JoyVermilionTokens.Light.footer.copy(alpha = 1f),
+                ),
+                playerTintStrength = 0.28f,
+                background = JoyVermilionTokens.Light.background,
+                backgroundSecondary = JoyVermilionTokens.Light.surface,
+                backgroundTertiary = JoyVermilionTokens.Light.surfaceHover,
+                textPrimary = JoyVermilionTokens.Light.textPrimary,
+                textSecondary = JoyVermilionTokens.Light.textSecondary,
+                textTertiary = JoyVermilionTokens.Light.textMuted,
+                textDisabled = Color(0xFF9E9EA6),
+                iconPrimary = JoyVermilionTokens.Light.textPrimary,
+                iconSecondary = JoyVermilionTokens.Light.textSecondary,
+                iconDisabled = Color(0xFF9E9EA6),
+                glassPrimary = JoyVermilionTokens.Light.glassTint,
+                glassElevated = JoyVermilionTokens.Light.elevatedCard.copy(alpha = 0.86f),
+                glassFloating = JoyVermilionTokens.Light.navbarEnd,
+                glassOverlay = JoyVermilionTokens.Light.footer,
+                glassBorder = JoyVermilionTokens.Light.border,
+                glassHighlight = JoyVermilionTokens.Light.borderStrong,
+                controlGlass = JoyVermilionTokens.Light.navbarStart,
+                iconGlassFill = JoyVermilionTokens.Light.accentRoleTint.copy(alpha = 0.12f),
+                iconGlassBorder = JoyVermilionTokens.Light.borderStrong,
+                barFill = JoyVermilionTokens.Light.navbarStart,
+                barIdle = JoyVermilionTokens.Light.textSecondary,
+                barText = JoyVermilionTokens.Light.textPrimary,
+                restingPillFill = JoyVermilionTokens.Light.accentDeep.copy(alpha = 0.14f),
+                shadow = Color(0xFF0E0E12).copy(alpha = 0.12f),
+                scrim = Color(0xFF0E0E12).copy(alpha = 0.36f),
+                neuCanvas = JoyVermilionTokens.Light.background,
+                neuSurface = JoyVermilionTokens.Light.elevatedCard,
+                neuInset = JoyVermilionTokens.Light.surface,
+                neuShadowLight = Color(0xFFFFFFFF),
+                neuShadowDark = Color(0xFFD5D2C8),
+            )
+        }
+
         if (preset == JoyColorPreset.PURE_MONOCHROME) {
             val aStart = Color(0xFF27272F)
             val aEnd = Color(0xFF454552)
@@ -467,6 +578,7 @@ object JoyPresetRegistry {
                 Color(0xFFE5E7EE), Color(0xFFECEEF3), Color(0xFFF4F5F8),
                 Color(0xFFE3E5EC), Color(0xFFEAECF1), Color(0xFFF1F3F6),
             )
+            JoyColorPreset.VERMILION_STUDIO -> error("Handled above")
             JoyColorPreset.PURE_MONOCHROME -> error("Handled above")
         }
 
@@ -477,6 +589,7 @@ object JoyPresetRegistry {
             JoyColorPreset.WARM_CREAM -> Color(0xFFEAE5DC)
             JoyColorPreset.CLOUD_ICE -> Color(0xFFE1E8F2)
             JoyColorPreset.SAGE_MIST -> Color(0xFFE1EAE5)
+            JoyColorPreset.VERMILION_STUDIO -> JoyVermilionTokens.Light.background
             JoyColorPreset.PURE_MONOCHROME -> Color(0xFFECECEF)
             else -> lerp(Color(0xFFE6E9EF), topBg, 0.34f)
         }
@@ -535,8 +648,56 @@ object JoyPresetRegistry {
             neuShadowDark = neuDarkShadow,
         )
     }
-
     private fun darkSpec(preset: JoyColorPreset): JoyPresetSpec {
+        if (preset == JoyColorPreset.VERMILION_STUDIO) {
+            return JoyPresetSpec(
+                accentStart = JoyVermilionTokens.Dark.accent,
+                accentEnd = JoyVermilionTokens.Dark.accentHover,
+                accentGlow = JoyVermilionTokens.Dark.heroWordmark,
+                backdropStops = listOf(
+                    0.00f to JoyVermilionTokens.Dark.heroGradientStart,
+                    0.42f to JoyVermilionTokens.Dark.heroGradientEnd,
+                    1.00f to JoyVermilionTokens.Dark.background,
+                ),
+                playerStops = listOf(
+                    0.00f to JoyVermilionTokens.Dark.heroGradientEnd,
+                    0.50f to JoyVermilionTokens.Dark.heroGradientStart,
+                    1.00f to JoyVermilionTokens.Dark.background,
+                ),
+                playerTintStrength = 0.42f,
+                background = JoyVermilionTokens.Dark.background,
+                backgroundSecondary = JoyVermilionTokens.Dark.surface,
+                backgroundTertiary = JoyVermilionTokens.Dark.surfaceHover,
+                textPrimary = JoyVermilionTokens.Dark.textPrimary,
+                textSecondary = JoyVermilionTokens.Dark.textSecondary,
+                textTertiary = JoyVermilionTokens.Dark.textMuted,
+                textDisabled = Color(0xFF4F4F4C),
+                iconPrimary = JoyVermilionTokens.Dark.textPrimary,
+                iconSecondary = JoyVermilionTokens.Dark.textSecondary,
+                iconDisabled = Color(0xFF4F4F4C),
+                glassPrimary = JoyVermilionTokens.Dark.glassTint,
+                glassElevated = JoyVermilionTokens.Dark.elevatedCard.copy(alpha = 0.88f),
+                glassFloating = JoyVermilionTokens.Dark.navbarEnd,
+                glassOverlay = JoyVermilionTokens.Dark.footer,
+                glassBorder = JoyVermilionTokens.Dark.border,
+                glassHighlight = JoyVermilionTokens.Dark.borderStrong,
+                controlGlass = JoyVermilionTokens.Dark.navbarStart,
+                iconGlassFill = JoyVermilionTokens.Dark.accentRoleTint.copy(alpha = 0.16f),
+                iconGlassBorder = JoyVermilionTokens.Dark.borderStrong,
+                barFill = JoyVermilionTokens.Dark.navbarStart,
+                barIdle = JoyVermilionTokens.Dark.textSecondary,
+                barText = JoyVermilionTokens.Dark.textPrimary,
+                restingPillFill = JoyVermilionTokens.Dark.accentDeep.copy(alpha = 0.28f),
+                shadow = Color.Black.copy(alpha = 0.65f),
+                scrim = Color(0xFF060608).copy(alpha = 0.64f),
+                neuCanvas = JoyVermilionTokens.Dark.background,
+                neuSurface = JoyVermilionTokens.Dark.elevatedCard,
+                neuInset = JoyVermilionTokens.Dark.surface,
+                neuShadowLight = JoyVermilionTokens.Dark.surfaceHover,
+                neuShadowDark = Color(0xFF000000),
+            )
+        }
+
         if (preset == JoyColorPreset.PURE_MONOCHROME) {
             val aStart = Color(0xFF5A5A68)
             val aEnd = Color(0xFF8B8B9B)
@@ -709,6 +870,7 @@ object JoyPresetRegistry {
                 Color(0xFF272830), Color(0xFF1E1F25), Color(0xFF16171C),
                 Color(0xFF2E303A), Color(0xFF21222A), Color(0xFF17181E),
             )
+            JoyColorPreset.VERMILION_STUDIO -> error("Handled above")
             JoyColorPreset.PURE_MONOCHROME -> error("Handled above")
         }
 
@@ -816,6 +978,8 @@ fun JoyColors.withTheme(
     } else {
         s
     }
+    val isVermilion = preset == JoyColorPreset.VERMILION_STUDIO
+    val useOwnAccent = accentPreset == null || accentPreset == preset
 
     if (uiStyle == JoyUiStyle.NOTHING) {
         val pureCanvas = if (isLight) Color(0xFFF3F3F5) else Color(0xFF000000)
@@ -824,19 +988,31 @@ fun JoyColors.withTheme(
         val usePureMono = preset == JoyColorPreset.NOTHING_RED ||
                 preset == JoyColorPreset.PURE_MONOCHROME ||
                 preset == JoyColorPreset.CORAL_STUDIO
-        val canvas = if (usePureMono) pureCanvas else lerp(pureCanvas, s.background, 0.24f)
-        val surface = if (usePureMono) pureSurface else lerp(pureSurface, s.backgroundSecondary, 0.18f)
-        val elevated = if (usePureMono) pureElevated else lerp(pureElevated, s.backgroundTertiary, 0.22f)
-        val border = if (isLight) {
-            lerp(Color(0xFFD8D8DF), a.accentStart, 0.04f)
-        } else {
-            lerp(Color(0xFF28282E), a.accentEnd, 0.05f)
+        val canvas = when {
+            isVermilion -> s.background
+            usePureMono -> pureCanvas
+            else -> lerp(pureCanvas, s.background, 0.24f)
         }
-        val dot = if (isLight) Color(0xFFC2C2CA) else Color(0xFF33333B)
-        val textMain = if (isLight) Color(0xFF101014) else Color(0xFFFFFFFF)
-        val textSub = if (isLight) Color(0xFF565660) else Color(0xFFA6A6B0)
-        val textMuted = if (isLight) Color(0xFF8C8C96) else Color(0xFF6E6E78)
-        val textOff = if (isLight) Color(0xFFB8B8C0) else Color(0xFF4A4A52)
+        val surface = when {
+            isVermilion -> s.neuSurface
+            usePureMono -> pureSurface
+            else -> lerp(pureSurface, s.backgroundSecondary, 0.18f)
+        }
+        val elevated = when {
+            isVermilion -> if (isLight) s.backgroundSecondary else s.backgroundTertiary
+            usePureMono -> pureElevated
+            else -> lerp(pureElevated, s.backgroundTertiary, 0.22f)
+        }
+        val border = when {
+            isVermilion -> s.glassBorder
+            isLight -> lerp(Color(0xFFD8D8DF), a.accentStart, 0.04f)
+            else -> lerp(Color(0xFF28282E), a.accentEnd, 0.05f)
+        }
+        val dot = if (isVermilion) s.glassHighlight else if (isLight) Color(0xFFC2C2CA) else Color(0xFF33333B)
+        val textMain = if (isVermilion) s.textPrimary else if (isLight) Color(0xFF101014) else Color(0xFFFFFFFF)
+        val textSub = if (isVermilion) s.textSecondary else if (isLight) Color(0xFF565660) else Color(0xFFA6A6B0)
+        val textMuted = if (isVermilion) s.textTertiary else if (isLight) Color(0xFF8C8C96) else Color(0xFF6E6E78)
+        val textOff = if (isVermilion) s.textDisabled else if (isLight) Color(0xFFB8B8C0) else Color(0xFF4A4A52)
         return copy(
             uiStyle = JoyUiStyle.NOTHING,
             background = canvas,
@@ -908,7 +1084,7 @@ fun JoyColors.withTheme(
             iconPrimary = s.iconPrimary,
             iconSecondary = s.iconSecondary,
             iconDisabled = s.iconDisabled,
-            dividerPrimary = if (isLight) s.neuShadowDark.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f),
+            dividerPrimary = if (isVermilion) s.glassBorder else if (isLight) s.neuShadowDark.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.06f),
             dividerSecondary = if (isLight) s.neuShadowDark.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.04f),
             progressActive = if (isLight) a.accentStart else a.accentEnd,
             progressTrack = s.neuInset,
@@ -955,10 +1131,10 @@ fun JoyColors.withTheme(
         iconPrimary = s.iconPrimary,
         iconSecondary = s.iconSecondary,
         iconDisabled = s.iconDisabled,
-        dividerPrimary = if (isLight) s.iconPrimary.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.11f),
-        dividerSecondary = if (isLight) s.iconPrimary.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.06f),
+        dividerPrimary = if (isVermilion) s.glassBorder else if (isLight) s.iconPrimary.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.11f),
+        dividerSecondary = if (isVermilion) s.glassBorder.copy(alpha = s.glassBorder.alpha * 0.6f) else if (isLight) s.iconPrimary.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.06f),
         progressActive = if (isLight) a.accentStart else a.accentEnd,
-        progressTrack = if (isLight) s.iconPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f),
+        progressTrack = if (isVermilion) s.glassHighlight else if (isLight) s.iconPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f),
         bufferTrack = if (isLight) s.iconPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.40f),
         controlGlass = s.controlGlass,
         shadow = s.shadow,
@@ -966,12 +1142,12 @@ fun JoyColors.withTheme(
         accentStart = a.accentStart,
         accentEnd = a.accentEnd,
         accentGlow = a.accentGlow,
-        iconGlassFill = lerp(s.backgroundSecondary, a.accentEnd, 0.22f).copy(alpha = if (isLight) 0.68f else 0.62f),
-        iconGlassBorder = if (isLight) Color.White.copy(alpha = 0.90f) else a.accentEnd.copy(alpha = 0.36f),
+        iconGlassFill = if (isVermilion && useOwnAccent) s.iconGlassFill else lerp(s.backgroundSecondary, a.accentEnd, 0.22f).copy(alpha = if (isLight) 0.68f else 0.62f),
+        iconGlassBorder = if (isVermilion) s.iconGlassBorder else if (isLight) Color.White.copy(alpha = 0.90f) else a.accentEnd.copy(alpha = 0.36f),
         barFill = s.barFill,
         barIdle = s.barIdle,
         barText = s.barText,
-        restingPillFill = a.accentEnd.copy(alpha = if (isLight) 0.24f else 0.22f),
+        restingPillFill = if (isVermilion && useOwnAccent) s.restingPillFill else a.accentEnd.copy(alpha = if (isLight) 0.24f else 0.22f),
         backdropStops = s.backdropStops,
         playerStops = s.playerStops,
         playerTintStrength = s.playerTintStrength,
