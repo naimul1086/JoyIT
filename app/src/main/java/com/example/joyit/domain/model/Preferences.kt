@@ -23,7 +23,10 @@ enum class NowPlayingArtworkStyle(
 ) {
     CLASSIC("Classic Stage", "Vinyl artwork disc & centered controls"),
     COVER_FLOW("3D CoverFlow", "Fanned 3D album cards & floating dock"),
-    POSTER_QUEUE("Poster & Queue", "Top player card, inline queue & hero poster"),
+    CHARACTER("Vibe Companion", "Animated headphone character synced to the beat"),
+    RETRO_DECK("Retro Deck", "Cassette deck & sunset live waveform"),
+    ARCHIVE_CASSETTE("Archive Tape", "Minimal cream cassette poster & spec sheet"),
+    CLEAR_CHROME("Clear Chrome", "Transparent vertical tape with live reels"),
 }
 
 enum class SubtitleSize(val label: String, val fraction: Float) {

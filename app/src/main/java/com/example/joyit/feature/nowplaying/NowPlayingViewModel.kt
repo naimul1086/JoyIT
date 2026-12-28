@@ -192,11 +192,10 @@ class NowPlayingViewModel @Inject constructor(
 
         val artworkUri = MediaIds.contentUriOrNull(mediaId)?.toString()
             ?: item?.localConfiguration?.uri?.toString().orEmpty()
-
         val resolvedTitle = renamedTitles[mediaId]?.takeIf { it.isNotBlank() }
             ?: meta?.title?.toString().orEmpty()
-
         val duration = player.duration
+
         _uiState.value = NowPlayingUiState(
             connected = true,
             hasMedia = item != null && player.mediaItemCount > 0,
@@ -294,10 +293,12 @@ class NowPlayingViewModel @Inject constructor(
 
     fun setVibeReverb(reverb: Float) {
         vibeManager.setReverb(reverb)
+        applyVibeToPlayer(player.value, vibeManager.state.value)
     }
 
     fun setVibeWarmth(warmth: Float) {
         vibeManager.setWarmth(warmth)
+        applyVibeToPlayer(player.value, vibeManager.state.value)
     }
 
     fun resetVibe() {
@@ -310,7 +311,6 @@ class NowPlayingViewModel @Inject constructor(
         val mediaId = current.mediaId
         val currentUri = current.uri
         if (mediaId.isBlank() && currentUri.isBlank()) return
-
         viewModelScope.launch {
             val audioId = MediaIds.audioIdOrNull(mediaId)
             val videoId = MediaIds.videoIdOrNull(mediaId)
@@ -340,7 +340,6 @@ class NowPlayingViewModel @Inject constructor(
                 )
                 else -> null
             } ?: return@launch
-
             converter.convertWithVibe(target, vibeManager.state.value, options)
         }
     }

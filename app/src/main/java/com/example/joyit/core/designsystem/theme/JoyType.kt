@@ -102,20 +102,11 @@ fun joyTypography(
     preset: JoyFontPreset = JoyFontPreset.SYSTEM,
     isNothing: Boolean = false,
 ): JoyTypography {
-    val isDotPreset = preset == JoyFontPreset.DOTO ||
-            preset == JoyFontPreset.DOT_GOTHIC ||
-            preset == JoyFontPreset.CODYSTAR
-    val isDoto = (isNothing && !isDotPreset) || preset == JoyFontPreset.DOTO
-    val family = if (isNothing && !isDotPreset) {
-        JoyFontPreset.DOTO.fontFamily
-    } else {
-        preset.fontFamily
-    }
-
+    val isDoto = preset == JoyFontPreset.DOTO
+    val family = preset.fontFamily
     val titleWeight = if (isDoto) FontWeight.SemiBold else FontWeight.Medium
     val bodyWeight = if (isDoto) FontWeight.Medium else FontWeight.Normal
     val smallBodyWeight = if (isDoto) FontWeight.SemiBold else FontWeight.Normal
-
     return JoyTypography(
         displayLarge = TextStyle(
             fontFamily = family,

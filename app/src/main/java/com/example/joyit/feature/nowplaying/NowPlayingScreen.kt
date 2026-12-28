@@ -7,6 +7,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -54,6 +57,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -71,6 +77,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,6 +100,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
@@ -132,9 +140,11 @@ import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.designsystem.theme.joyPlayerBackdropBrush
 import com.example.joyit.core.image.AudioArtwork
 import com.example.joyit.core.util.formatDuration
+import com.example.joyit.data.lyrics.LyricsDocument
 import com.example.joyit.domain.model.NowPlayingArtworkStyle
 import com.example.joyit.feature.equalizer.AudioEngineSheet
 import com.example.joyit.feature.equalizer.EqualizerViewModel
+import com.example.joyit.feature.equalizer.HiResAudioViewModel
 import com.example.joyit.feature.files.LocalMediaActions
 import com.example.joyit.feature.files.MediaActionsViewModel
 import com.example.joyit.feature.player.VoiceBoostPanel
@@ -164,32 +174,31 @@ fun NowPlayingScreen(
     val vibeState by viewModel.vibeState.collectAsStateWithLifecycle()
     val artworkStyle by viewModel.artworkStyle.collectAsStateWithLifecycle()
     val player by viewModel.player.collectAsStateWithLifecycle()
-
     val eqViewModel: EqualizerViewModel = hiltViewModel()
     val eqState by eqViewModel.state.collectAsStateWithLifecycle()
     val spectrum by eqViewModel.spectrum.collectAsStateWithLifecycle()
-
+    val hiResViewModel: HiResAudioViewModel = hiltViewModel()
+    val hiResState by hiResViewModel.state.collectAsStateWithLifecycle()
+    val audioPath by hiResViewModel.audioPath.collectAsStateWithLifecycle()
+    var favoritePulseTick by remember { mutableIntStateOf(0) }
+    val anyEqActive = eqState.enabled || (!hiResState.bitPerfectMode && hiResState.hasActiveDsp)
     val voiceBoostViewModel: VoiceBoostViewModel = hiltViewModel()
     val voiceBoostState by voiceBoostViewModel.state.collectAsStateWithLifecycle()
-
     val lyricsViewModel: LyricsViewModel = hiltViewModel()
     val lyricsDoc by lyricsViewModel.document.collectAsStateWithLifecycle()
     val hasCustomLyrics by lyricsViewModel.hasCustom.collectAsStateWithLifecycle()
     val lyricsOffsetMs by lyricsViewModel.offsetMs.collectAsStateWithLifecycle()
     val deviceLyricsFiles by lyricsViewModel.deviceLyricsFiles.collectAsStateWithLifecycle()
     val scanningDeviceLyrics by lyricsViewModel.scanningDeviceLyrics.collectAsStateWithLifecycle()
-
     val actionsViewModel: MediaActionsViewModel = hiltViewModel()
     val mediaActions = LocalMediaActions.current
     val scope = rememberCoroutineScope()
-
     val colors = JoyTheme.colors
     val isLight = colors.isLight
     val isNothing = colors.isNothing
     val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val heroIconTint = if (accent.luminance() > 0.65f) Color(0xFF111111) else Color.White
-
     val context = LocalContext.current
     val density = LocalDensity.current
     val volumeController = remember(context) { VolumeController(context) }
@@ -224,6 +233,7 @@ fun NowPlayingScreen(
     var modeOpen by remember { mutableStateOf(false) }
     var voiceBoostOpen by remember { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
+    var lyricsLiveMode by rememberSaveable { mutableStateOf(true) }
     var editLyricsOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
     var showRemainingTime by remember { mutableStateOf(true) }
@@ -237,6 +247,7 @@ fun NowPlayingScreen(
     }
 
     var volume by remember { mutableFloatStateOf(volumeController.current()) }
+    var lastNonZeroVolume by remember { mutableFloatStateOf(volume.takeIf { it > 0.05f } ?: 0.65f) }
     var draggingVolume by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -254,7 +265,6 @@ fun NowPlayingScreen(
             scrub = null
         }
     }
-
     LaunchedEffect(state.connected, state.hasMedia) {
         if (state.connected && !state.hasMedia) onBack()
     }
@@ -309,7 +319,6 @@ fun NowPlayingScreen(
         SleepTimerState.EndOfItem -> "End"
         is SleepTimerState.Counting -> formatDuration(s.remainingMs)
     }
-
     val secondaryInk = colors.textPrimary.copy(alpha = if (isLight) 0.68f else 0.74f)
     val inactiveAccent = accent.copy(alpha = if (isLight) 0.48f else 0.56f)
 
@@ -350,7 +359,6 @@ fun NowPlayingScreen(
                         isLight -> 0.085f
                         else -> 0.115f
                     } * tintAmount
-
                     drawRect(
                         brush = Brush.verticalGradient(
                             0.00f to tintColor.copy(alpha = topWashAlpha),
@@ -434,7 +442,6 @@ fun NowPlayingScreen(
                         iconSize = 24.dp,
                         tint = accent,
                     )
-
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -475,7 +482,6 @@ fun NowPlayingScreen(
                             }
                         }
                     }
-
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -529,382 +535,576 @@ fun NowPlayingScreen(
                 )
             }
 
-            AnimatedContent(
-                targetState = artworkStyle,
-                transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
-                label = "nowPlayingLayoutStyle",
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-            ) { style ->
-                when (style) {
-                    NowPlayingArtworkStyle.COVER_FLOW -> CoverFlowStageLayout(
-                        state = state,
-                        accent = accent,
-                        secondaryInk = secondaryInk,
-                        isFavorite = isFavorite,
-                        shownFraction = shownFraction,
-                        bufferedFraction = snapshot.bufferedFraction,
-                        shownPosition = shownPosition,
-                        remaining = remaining,
-                        duration = duration,
-                        showRemainingTime = showRemainingTime,
-                        lyricsOpen = lyricsOpen,
-                        hasLyrics = !lyricsDoc.isEmpty,
-                        eqActive = eqState.enabled,
-                        modeActive = vibeState.isActive,
-                        sleepActive = sleepState != SleepTimerState.Off,
-                        sleepLabel = sleepLabel,
-                        voiceBoostBadge = voiceBoostState.badgeLabel,
-                        onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
-                        onSeekPreview = { scrub = it },
-                        onSeekCommit = { fraction ->
-                            scrub = fraction
-                            commitTick++
-                            viewModel.seekTo((fraction * duration).toLong())
-                        },
-                        onPlayPause = viewModel::togglePlayPause,
-                        onPrevious = viewModel::previous,
-                        onNext = viewModel::next,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onSelectTrack = viewModel::jumpTo,
-                        onQueueClick = { panel = PlayerPanelType.Menu },
-                        onLyricsToggle = { lyricsOpen = !lyricsOpen },
-                        onVoiceBoostClick = { voiceBoostOpen = true },
-                        onEqClick = { eqOpen = true },
-                        onModeClick = { modeOpen = true },
-                        onSleepClick = { panel = PlayerPanelType.SleepTimer },
-                        onMoreClick = { moreMenuOpen = true },
-                        onWatchVideo = {
-                            MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
-                        },
-                        lyricsContent = lyricsCard,
-                    )
+            ) {
+                AnimatedContent(
+                    targetState = artworkStyle,
+                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
+                    label = "nowPlayingLayoutStyle",
+                    modifier = Modifier.fillMaxSize(),
+                ) { style ->
+                    when (style) {
+                        NowPlayingArtworkStyle.COVER_FLOW -> CoverFlowStageLayout(
+                            state = state,
+                            accent = accent,
+                            secondaryInk = secondaryInk,
+                            isFavorite = isFavorite,
+                            shownFraction = shownFraction,
+                            bufferedFraction = snapshot.bufferedFraction,
+                            shownPosition = shownPosition,
+                            remaining = remaining,
+                            duration = duration,
+                            showRemainingTime = showRemainingTime,
+                            lyricsOpen = false,
+                            hasLyrics = !lyricsDoc.isEmpty,
+                            eqActive = anyEqActive,
+                            modeActive = vibeState.isActive,
+                            sleepActive = sleepState != SleepTimerState.Off,
+                            sleepLabel = sleepLabel,
+                            voiceBoostBadge = voiceBoostState.badgeLabel,
+                            onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
+                            onSeekPreview = { scrub = it },
+                            onSeekCommit = { fraction ->
+                                scrub = fraction
+                                commitTick++
+                                viewModel.seekTo((fraction * duration).toLong())
+                            },
+                            onPlayPause = viewModel::togglePlayPause,
+                            onPrevious = viewModel::previous,
+                            onNext = viewModel::next,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onSelectTrack = viewModel::jumpTo,
+                            onQueueClick = { panel = PlayerPanelType.Menu },
+                            onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                            onVoiceBoostClick = { voiceBoostOpen = true },
+                            onEqClick = { eqOpen = true },
+                            onModeClick = { modeOpen = true },
+                            onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                            onMoreClick = { moreMenuOpen = true },
+                            onWatchVideo = {
+                                MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
+                            },
+                            lyricsContent = lyricsCard,
+                        )
 
-                    NowPlayingArtworkStyle.POSTER_QUEUE -> PosterQueueStageLayout(
-                        state = state,
-                        accent = accent,
-                        secondaryInk = secondaryInk,
-                        heroIconTint = heroIconTint,
-                        isFavorite = isFavorite,
-                        shownFraction = shownFraction,
-                        bufferedFraction = snapshot.bufferedFraction,
-                        shownPosition = shownPosition,
-                        remaining = remaining,
-                        duration = duration,
-                        showRemainingTime = showRemainingTime,
-                        lyricsOpen = lyricsOpen,
-                        hasLyrics = !lyricsDoc.isEmpty,
-                        eqActive = eqState.enabled,
-                        modeActive = vibeState.isActive,
-                        sleepActive = sleepState != SleepTimerState.Off,
-                        sleepLabel = sleepLabel,
-                        voiceBoostBadge = voiceBoostState.badgeLabel,
-                        onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
-                        onSeekPreview = { scrub = it },
-                        onSeekCommit = { fraction ->
-                            scrub = fraction
-                            commitTick++
-                            viewModel.seekTo((fraction * duration).toLong())
-                        },
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        onPrevious = viewModel::previous,
-                        onPlayPause = viewModel::togglePlayPause,
-                        onNext = viewModel::next,
-                        onCycleRepeat = viewModel::cycleRepeat,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onSelectTrack = viewModel::jumpTo,
-                        onTrackMenuClick = { moreMenuOpen = true },
-                        onLyricsToggle = { lyricsOpen = !lyricsOpen },
-                        onVoiceBoostClick = { voiceBoostOpen = true },
-                        onEqClick = { eqOpen = true },
-                        onModeClick = { modeOpen = true },
-                        onSleepClick = { panel = PlayerPanelType.SleepTimer },
-                        onWatchVideo = {
-                            MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
-                        },
-                        lyricsContent = lyricsCard,
-                    )
-                    NowPlayingArtworkStyle.CLASSIC -> BoxWithConstraints(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        val artSize = minOf(maxWidth - 72.dp, maxHeight * 0.36f, 308.dp)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        NowPlayingArtworkStyle.CHARACTER -> CharacterStageLayout(
+                            state = state,
+                            accent = accent,
+                            secondaryInk = secondaryInk,
+                            heroIconTint = heroIconTint,
+                            isFavorite = isFavorite,
+                            favoritePulseTick = favoritePulseTick,
+                            spectrum = spectrum,
+                            readMeter = hiResViewModel::readMeter,
+                            shownFraction = shownFraction,
+                            bufferedFraction = snapshot.bufferedFraction,
+                            shownPosition = shownPosition,
+                            remaining = remaining,
+                            duration = duration,
+                            showRemainingTime = showRemainingTime,
+                            lyricsOpen = false,
+                            hasLyrics = !lyricsDoc.isEmpty,
+                            eqActive = anyEqActive,
+                            modeActive = vibeState.isActive,
+                            sleepActive = sleepState != SleepTimerState.Off,
+                            voiceBoostBadge = voiceBoostState.badgeLabel,
+                            onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
+                            onSeekPreview = { scrub = it },
+                            onSeekCommit = { fraction ->
+                                scrub = fraction
+                                commitTick++
+                                viewModel.seekTo((fraction * duration).toLong())
+                            },
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            onPrevious = viewModel::previous,
+                            onPlayPause = viewModel::togglePlayPause,
+                            onNext = viewModel::next,
+                            onCycleRepeat = viewModel::cycleRepeat,
+                            onToggleFavorite = {
+                                if (!isFavorite) favoritePulseTick++
+                                viewModel.toggleFavorite()
+                            },
+                            onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                            onVoiceBoostClick = { voiceBoostOpen = true },
+                            onEqClick = { eqOpen = true },
+                            onModeClick = { modeOpen = true },
+                            onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                            onQueueClick = { panel = PlayerPanelType.Menu },
+                            lyricsContent = lyricsCard,
+                        )
+                        NowPlayingArtworkStyle.RETRO_DECK -> RetroDeckStageLayout(
+                            state = state,
+                            accent = accent,
+                            isFavorite = isFavorite,
+                            spectrum = spectrum,
+                            readMeter = hiResViewModel::readMeter,
+                            shownFraction = shownFraction,
+                            bufferedFraction = snapshot.bufferedFraction,
+                            shownPosition = shownPosition,
+                            remaining = remaining,
+                            duration = duration,
+                            showRemainingTime = showRemainingTime,
+                            lyricsOpen = lyricsOpen,
+                            hasLyrics = !lyricsDoc.isEmpty,
+                            eqActive = anyEqActive,
+                            modeActive = vibeState.isActive,
+                            sleepActive = sleepState != SleepTimerState.Off,
+                            onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
+                            onSeekPreview = { scrub = it },
+                            onSeekCommit = { fraction ->
+                                scrub = fraction
+                                commitTick++
+                                viewModel.seekTo((fraction * duration).toLong())
+                            },
+                            onPrevious = viewModel::previous,
+                            onPlayPause = viewModel::togglePlayPause,
+                            onNext = viewModel::next,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                            onEqClick = { eqOpen = true },
+                            onModeClick = { modeOpen = true },
+                            onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                            onQueueClick = { panel = PlayerPanelType.Menu },
+                        )
+
+                        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> ArchiveCassetteStageLayout(
+                            state = state,
+                            audioPath = audioPath,
+                            accent = accent,
+                            isFavorite = isFavorite,
+                            shownFraction = shownFraction,
+                            bufferedFraction = snapshot.bufferedFraction,
+                            shownPosition = shownPosition,
+                            remaining = remaining,
+                            duration = duration,
+                            showRemainingTime = showRemainingTime,
+                            lyricsOpen = lyricsOpen,
+                            hasLyrics = !lyricsDoc.isEmpty,
+                            onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
+                            onSeekPreview = { scrub = it },
+                            onSeekCommit = { fraction ->
+                                scrub = fraction
+                                commitTick++
+                                viewModel.seekTo((fraction * duration).toLong())
+                            },
+                            onPrevious = viewModel::previous,
+                            onPlayPause = viewModel::togglePlayPause,
+                            onNext = viewModel::next,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                            onEqClick = { eqOpen = true },
+                            onQueueClick = { panel = PlayerPanelType.Menu },
+                        )
+
+                        NowPlayingArtworkStyle.CLEAR_CHROME -> ClearChromeStageLayout(
+                            state = state,
+                            accent = accent,
+                            isFavorite = isFavorite,
+                            shownFraction = shownFraction,
+                            bufferedFraction = snapshot.bufferedFraction,
+                            shownPosition = shownPosition,
+                            remaining = remaining,
+                            duration = duration,
+                            showRemainingTime = showRemainingTime,
+                            lyricsOpen = lyricsOpen,
+                            hasLyrics = !lyricsDoc.isEmpty,
+                            onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
+                            onSeekPreview = { scrub = it },
+                            onSeekCommit = { fraction ->
+                                scrub = fraction
+                                commitTick++
+                                viewModel.seekTo((fraction * duration).toLong())
+                            },
+                            onPrevious = viewModel::previous,
+                            onPlayPause = viewModel::togglePlayPause,
+                            onNext = viewModel::next,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                            onEqClick = { eqOpen = true },
+                            onQueueClick = { panel = PlayerPanelType.Menu },
+                        )
+
+                        NowPlayingArtworkStyle.CLASSIC -> BoxWithConstraints(
+                            modifier = Modifier.fillMaxSize(),
                         ) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            AnimatedContent(
-                                targetState = lyricsOpen,
-                                transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(200)) },
-                                label = "stageContent",
-                            ) { showingLyrics ->
-                                if (showingLyrics) {
-                                    lyricsCard(
-                                        Modifier
-                                            .widthIn(max = 460.dp)
-                                            .fillMaxWidth()
-                                            .height(artSize),
-                                    )
-                                } else {
-                                    NowPlayingArtwork(
-                                        uri = state.uri,
-                                        isVideo = state.isVideo,
-                                        isPlaying = state.isPlaying,
-                                        progress = shownFraction,
-                                        visualizerMode = visualizerMode,
-                                        spectrum = spectrum,
-                                        glowTint = if (artworkTint != null) tintColor else JoyAccent.glow,
-                                        accent = accent,
-                                        onToggleVisualizer = { visualizerMode = !visualizerMode },
-                                        modifier = Modifier.size(artSize),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(14.dp))
-                            NowPlayingQuickToolsRow(
-                                voiceBoostBadge = voiceBoostState.badgeLabel,
-                                lyricsOpen = lyricsOpen,
-                                hasLyrics = !lyricsDoc.isEmpty,
-                                accent = accent,
-                                onVoiceBoostClick = { voiceBoostOpen = true },
-                                onLyricsToggle = { lyricsOpen = !lyricsOpen },
-                            )
-                            Spacer(modifier = Modifier.height(14.dp))
+                            val artSize = minOf(maxWidth - 72.dp, maxHeight * 0.36f, 308.dp)
                             Column(
                                 modifier = Modifier
-                                    .widthIn(max = 460.dp)
-                                    .fillMaxWidth(),
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = state.title,
-                                            style = JoyTheme.typography.headlineLarge,
-                                            color = colors.textPrimary,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                                Spacer(modifier = Modifier.height(6.dp))
+                                AnimatedContent(
+                                    targetState = false,
+                                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(200)) },
+                                    label = "stageContent",
+                                ) { showingLyrics ->
+                                    if (showingLyrics) {
+                                        lyricsCard(
+                                            Modifier
+                                                .widthIn(max = 460.dp)
+                                                .fillMaxWidth()
+                                                .height(artSize),
                                         )
-                                        Text(
-                                            text = state.subtitle,
-                                            style = JoyTheme.typography.bodyLarge,
-                                            color = secondaryInk,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                    } else {
+                                        NowPlayingArtwork(
+                                            uri = state.uri,
+                                            isVideo = state.isVideo,
+                                            isPlaying = state.isPlaying,
+                                            progress = shownFraction,
+                                            visualizerMode = visualizerMode,
+                                            spectrum = spectrum,
+                                            glowTint = if (artworkTint != null) tintColor else JoyAccent.glow,
+                                            accent = accent,
+                                            onToggleVisualizer = { visualizerMode = !visualizerMode },
+                                            modifier = Modifier.size(artSize),
                                         )
                                     }
-                                    EqualizerBars(
-                                        playing = state.isPlaying,
-                                        color = if (state.isPlaying) accent else secondaryInk,
-                                    )
-                                    NowPlayingStageIconButton(
-                                        icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                                        onClick = { viewModel.toggleFavorite() },
-                                        size = 44.dp,
-                                        iconSize = 22.dp,
-                                        active = isFavorite,
-                                        tint = if (isFavorite) accent else inactiveAccent,
-                                    )
                                 }
-                                Spacer(modifier = Modifier.height(18.dp))
-                                GlassSeekBar(
-                                    progress = shownFraction,
-                                    buffered = snapshot.bufferedFraction,
-                                    onSeekPreview = { scrub = it },
-                                    onSeekCommit = { fraction ->
-                                        scrub = fraction
-                                        commitTick++
-                                        viewModel.seekTo((fraction * duration).toLong())
-                                    },
-                                    enabled = duration > 0,
-                                    activeColor = accent,
-                                    trackColor = if (isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
-                                    bufferColor = if (isLight) colors.textPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.36f),
+                                Spacer(modifier = Modifier.height(14.dp))
+                                NowPlayingQuickToolsRow(
+                                    voiceBoostBadge = voiceBoostState.badgeLabel,
+                                    lyricsOpen = lyricsOpen,
+                                    hasLyrics = !lyricsDoc.isEmpty,
+                                    accent = accent,
+                                    onVoiceBoostClick = { voiceBoostOpen = true },
+                                    onLyricsToggle = { lyricsOpen = !lyricsOpen },
                                 )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Column(
+                                    modifier = Modifier
+                                        .widthIn(max = 460.dp)
+                                        .fillMaxWidth(),
                                 ) {
-                                    Text(
-                                        text = formatDuration(shownPosition),
-                                        style = JoyTheme.typography.labelMedium,
-                                        color = secondaryInk,
-                                    )
-                                    Text(
-                                        text = if (showRemainingTime) "-${formatDuration(remaining)}" else formatDuration(duration),
-                                        style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                                        color = secondaryInk,
-                                        modifier = Modifier
-                                            .clip(JoyTheme.shapes.small)
-                                            .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
-                                                indication = null,
-                                                role = Role.Button,
-                                                onClick = { showRemainingTime = !showRemainingTime },
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = state.title,
+                                                style = JoyTheme.typography.headlineLarge,
+                                                color = colors.textPrimary,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                                             )
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    NowPlayingStageIconButton(
-                                        icon = Icons.Rounded.Shuffle,
-                                        contentDescription = "Shuffle",
-                                        onClick = { viewModel.toggleShuffle() },
-                                        size = 44.dp,
-                                        iconSize = 21.dp,
-                                        active = state.shuffle,
-                                        tint = if (state.shuffle) accent else inactiveAccent,
-                                    )
-                                    NowPlayingStageIconButton(
-                                        icon = Icons.Rounded.SkipPrevious,
-                                        contentDescription = "Previous",
-                                        onClick = { viewModel.previous() },
-                                        size = 54.dp,
-                                        iconSize = 30.dp,
-                                        tint = accent,
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(68.dp)
-                                            .then(
-                                                if (!isNothing) {
-                                                    Modifier.shadow(
-                                                        elevation = 14.dp,
-                                                        shape = CircleShape,
-                                                        clip = false,
-                                                        ambientColor = JoyAccent.glow,
-                                                        spotColor = JoyAccent.glow,
-                                                    )
-                                                } else Modifier,
+                                            Text(
+                                                text = state.subtitle,
+                                                style = JoyTheme.typography.bodyLarge,
+                                                color = secondaryInk,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
-                                            .clip(CircleShape)
-                                            .then(
-                                                if (isNothing) Modifier.background(accent)
-                                                else Modifier.background(JoyAccent.brush)
+                                        }
+                                        EqualizerBars(
+                                            playing = state.isPlaying,
+                                            color = if (state.isPlaying) accent else secondaryInk,
+                                        )
+                                        NowPlayingStageIconButton(
+                                            icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                            contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                                            onClick = {
+                                                if (!isFavorite) favoritePulseTick++
+                                                viewModel.toggleFavorite()
+                                            },
+                                            size = 44.dp,
+                                            iconSize = 22.dp,
+                                            active = isFavorite,
+                                            tint = if (isFavorite) accent else inactiveAccent,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(18.dp))
+                                    GlassSeekBar(
+                                        progress = shownFraction,
+                                        buffered = snapshot.bufferedFraction,
+                                        onSeekPreview = { scrub = it },
+                                        onSeekCommit = { fraction ->
+                                            scrub = fraction
+                                            commitTick++
+                                            viewModel.seekTo((fraction * duration).toLong())
+                                        },
+                                        enabled = duration > 0,
+                                        activeColor = accent,
+                                        trackColor = if (isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
+                                        bufferColor = if (isLight) colors.textPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.36f),
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = formatDuration(shownPosition),
+                                            style = JoyTheme.typography.labelMedium,
+                                            color = secondaryInk,
+                                        )
+                                        Text(
+                                            text = if (showRemainingTime) "-${formatDuration(remaining)}" else formatDuration(duration),
+                                            style = JoyTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                                            color = secondaryInk,
+                                            modifier = Modifier
+                                                .clip(JoyTheme.shapes.small)
+                                                .clickable(
+                                                    interactionSource = remember { MutableInteractionSource() },
+                                                    indication = null,
+                                                    role = Role.Button,
+                                                    onClick = { showRemainingTime = !showRemainingTime },
+                                                )
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        NowPlayingStageIconButton(
+                                            icon = Icons.Rounded.Shuffle,
+                                            contentDescription = "Shuffle",
+                                            onClick = { viewModel.toggleShuffle() },
+                                            size = 44.dp,
+                                            iconSize = 21.dp,
+                                            active = state.shuffle,
+                                            tint = if (state.shuffle) accent else inactiveAccent,
+                                        )
+                                        NowPlayingStageIconButton(
+                                            icon = Icons.Rounded.SkipPrevious,
+                                            contentDescription = "Previous",
+                                            onClick = { viewModel.previous() },
+                                            size = 54.dp,
+                                            iconSize = 30.dp,
+                                            tint = accent,
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(68.dp)
+                                                .then(
+                                                    if (!isNothing) {
+                                                        Modifier.shadow(
+                                                            elevation = 14.dp,
+                                                            shape = CircleShape,
+                                                            clip = false,
+                                                            ambientColor = JoyAccent.glow,
+                                                            spotColor = JoyAccent.glow,
+                                                        )
+                                                    } else Modifier,
+                                                )
+                                                .clip(CircleShape)
+                                                .then(
+                                                    if (isNothing) Modifier.background(accent)
+                                                    else Modifier.background(JoyAccent.brush)
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = if (isNothing) accent else Color.White.copy(alpha = if (isNeumorph) 0.28f else 0.35f),
+                                                    shape = CircleShape,
+                                                )
+                                                .glassClickable(onClick = { viewModel.togglePlayPause() }),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = if (state.wantsPlayback) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                                contentDescription = if (state.wantsPlayback) "Pause" else "Play",
+                                                tint = heroIconTint,
+                                                modifier = Modifier.size(38.dp),
                                             )
-                                            .border(
-                                                width = 1.dp,
-                                                color = if (isNothing) accent else Color.White.copy(alpha = if (isNeumorph) 0.28f else 0.35f),
-                                                shape = CircleShape,
-                                            )
-                                            .glassClickable(onClick = { viewModel.togglePlayPause() }),
-                                        contentAlignment = Alignment.Center,
+                                        }
+                                        NowPlayingStageIconButton(
+                                            icon = Icons.Rounded.SkipNext,
+                                            contentDescription = "Next",
+                                            onClick = { viewModel.next() },
+                                            enabled = state.canSkipNext,
+                                            size = 54.dp,
+                                            iconSize = 30.dp,
+                                            tint = accent,
+                                        )
+                                        val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
+                                        NowPlayingStageIconButton(
+                                            icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
+                                                Icons.Rounded.RepeatOne
+                                            } else {
+                                                Icons.Rounded.Repeat
+                                            },
+                                            contentDescription = when (state.repeatMode) {
+                                                Player.REPEAT_MODE_ONE -> "Repeat one"
+                                                Player.REPEAT_MODE_ALL -> "Repeat all"
+                                                else -> "Repeat off"
+                                            },
+                                            onClick = { viewModel.cycleRepeat() },
+                                            size = 44.dp,
+                                            iconSize = 21.dp,
+                                            active = repeatOn,
+                                            tint = if (repeatOn) accent else inactiveAccent,
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         Icon(
-                                            imageVector = if (state.wantsPlayback) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                            contentDescription = if (state.wantsPlayback) "Pause" else "Play",
-                                            tint = heroIconTint,
-                                            modifier = Modifier.size(38.dp),
+                                            imageVector = if (volume <= 0.01f) {
+                                                Icons.AutoMirrored.Rounded.VolumeOff
+                                            } else {
+                                                Icons.AutoMirrored.Rounded.VolumeDown
+                                            },
+                                            contentDescription = null,
+                                            tint = if (volume <= 0.01f) inactiveAccent else accent,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                        GlassSeekBar(
+                                            progress = volume,
+                                            buffered = 0f,
+                                            onSeekPreview = { fraction ->
+                                                draggingVolume = true
+                                                volume = fraction
+                                                volumeController.set(fraction)
+                                            },
+                                            onSeekCommit = { fraction ->
+                                                volume = fraction
+                                                volumeController.set(fraction)
+                                                draggingVolume = false
+                                            },
+                                            activeColor = accent,
+                                            trackColor = if (isLight) {
+                                                lerp(colors.textPrimary, accent, 0.18f).copy(alpha = 0.14f)
+                                            } else {
+                                                Color.White.copy(alpha = 0.20f)
+                                            },
+                                            bufferColor = accent.copy(alpha = 0.30f),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     }
-                                    NowPlayingStageIconButton(
-                                        icon = Icons.Rounded.SkipNext,
-                                        contentDescription = "Next",
-                                        onClick = { viewModel.next() },
-                                        enabled = state.canSkipNext,
-                                        size = 54.dp,
-                                        iconSize = 30.dp,
-                                        tint = accent,
-                                    )
-                                    val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
-                                    NowPlayingStageIconButton(
-                                        icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
-                                            Icons.Rounded.RepeatOne
-                                        } else {
-                                            Icons.Rounded.Repeat
+                                    Spacer(modifier = Modifier.height(20.dp))
+                                    NowPlayingGlassDock(
+                                        isVideo = state.isVideo,
+                                        modeActive = vibeState.isActive,
+                                        eqActive = anyEqActive,
+                                        sleepActive = sleepState != SleepTimerState.Off,
+                                        sleepLabel = sleepLabel,
+                                        onQueueClick = { panel = PlayerPanelType.Menu },
+                                        onModeClick = { modeOpen = true },
+                                        onEqClick = { eqOpen = true },
+                                        onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                                        onVideoClick = {
+                                            MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
                                         },
-                                        contentDescription = when (state.repeatMode) {
-                                            Player.REPEAT_MODE_ONE -> "Repeat one"
-                                            Player.REPEAT_MODE_ALL -> "Repeat all"
-                                            else -> "Repeat off"
-                                        },
-                                        onClick = { viewModel.cycleRepeat() },
-                                        size = 44.dp,
-                                        iconSize = 21.dp,
-                                        active = repeatOn,
-                                        tint = if (repeatOn) accent else inactiveAccent,
                                     )
+                                    Spacer(modifier = Modifier.height(24.dp))
                                 }
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (volume <= 0.01f) {
-                                            Icons.AutoMirrored.Rounded.VolumeOff
-                                        } else {
-                                            Icons.AutoMirrored.Rounded.VolumeDown
-                                        },
-                                        contentDescription = null,
-                                        tint = if (volume <= 0.01f) inactiveAccent else accent,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    GlassSeekBar(
-                                        progress = volume,
-                                        buffered = 0f,
-                                        onSeekPreview = { fraction ->
-                                            draggingVolume = true
-                                            volume = fraction
-                                            volumeController.set(fraction)
-                                        },
-                                        onSeekCommit = { fraction ->
-                                            volume = fraction
-                                            volumeController.set(fraction)
-                                            draggingVolume = false
-                                        },
-                                        activeColor = accent,
-                                        trackColor = if (isLight) {
-                                            lerp(colors.textPrimary, accent, 0.18f).copy(alpha = 0.14f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.20f)
-                                        },
-                                        bufferColor = accent.copy(alpha = 0.30f),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = null,
-                                        tint = accent,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(20.dp))
-                                NowPlayingGlassDock(
-                                    isVideo = state.isVideo,
-                                    modeActive = vibeState.isActive,
-                                    eqActive = eqState.enabled,
-                                    sleepActive = sleepState != SleepTimerState.Off,
-                                    sleepLabel = sleepLabel,
-                                    onQueueClick = { panel = PlayerPanelType.Menu },
-                                    onModeClick = { modeOpen = true },
-                                    onEqClick = { eqOpen = true },
-                                    onSleepClick = { panel = PlayerPanelType.SleepTimer },
-                                    onVideoClick = {
-                                        MediaIds.videoIdOrNull(state.mediaId)?.let(onWatchVideo)
-                                    },
-                                )
-                                Spacer(modifier = Modifier.height(24.dp))
                             }
                         }
                     }
                 }
+
+                // Floating Live Line-by-Line Kinetic Lyrics (when lyrics exist & live mode is on)
+                // You can switch 1-tap between Live (floating line-by-line) and Full (scrollable sheet).
+                val showLiveLyrics = lyricsOpen && lyricsLiveMode && !lyricsDoc.isEmpty
+                val showFullLyrics = lyricsOpen && (!lyricsLiveMode || lyricsDoc.isEmpty)
+                LiveLineLyricsOverlay(
+                    visible = showLiveLyrics,
+                    document = lyricsDoc,
+                    offsetMs = lyricsOffsetMs,
+                    positionMs = shownPosition,
+                    durationMs = duration,
+                    style = artworkStyle,
+                    accent = accent,
+                    onExpandToFull = { lyricsLiveMode = false },
+                    onDismiss = { lyricsOpen = false },
+                )
+
+                // Existing Full Scrollable Lyrics Overlay Sheet (now with 1-tap switch back to Live!)
+                NowPlayingLyricsOverlay(
+                    visible = showFullLyrics,
+                    title = state.title,
+                    style = artworkStyle,
+                    accent = accent,
+                    canSwitchToLive = !lyricsDoc.isEmpty,
+                    onSwitchToLive = { lyricsLiveMode = true },
+                    onDismiss = { lyricsOpen = false },
+                    lyricsContent = lyricsCard,
+                )
+            }
+
+            // Clear warning whenever Hi-Res Bit-Perfect mode is silently bypassing Vibe & Voice Boost
+            if (hiResState.bitPerfectMode) {
+                BitPerfectBypassBanner(
+                    style = artworkStyle,
+                    isLight = isLight,
+                    onDisable = { hiResViewModel.setBitPerfectMode(false) },
+                )
+            }
+
+            // Unified quick audio controls (Voice Boost, Vibe/Lo-Fi, EQ, Sleep, Queue) for all 3 cassette screens
+            // so every single Now Playing layout has 1-tap access to Voice Boost & Vibe modes.
+            if (
+                artworkStyle == NowPlayingArtworkStyle.RETRO_DECK ||
+                artworkStyle == NowPlayingArtworkStyle.ARCHIVE_CASSETTE ||
+                artworkStyle == NowPlayingArtworkStyle.CLEAR_CHROME
+            ) {
+                QuickAudioMixStrip(
+                    style = artworkStyle,
+                    accent = accent,
+                    voiceBoostBadge = voiceBoostState.badgeLabel,
+                    vibeActive = vibeState.isActive,
+                    vibeLabel = if (vibeState.isActive) vibeState.preset.title else "Vibe",
+                    eqActive = anyEqActive,
+                    sleepActive = sleepState != SleepTimerState.Off,
+                    sleepLabel = sleepLabel,
+                    onVoiceBoostClick = { voiceBoostOpen = true },
+                    onVibeClick = { modeOpen = true },
+                    onEqClick = { eqOpen = true },
+                    onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                    onQueueClick = { panel = PlayerPanelType.Menu },
+                )
+            }
+
+            // Shared live Volume Strip for every layout that doesn't already include one (CLASSIC has its own)
+            if (artworkStyle != NowPlayingArtworkStyle.CLASSIC) {
+                CompactNowPlayingVolumeStrip(
+                    style = artworkStyle,
+                    volume = volume,
+                    accent = accent,
+                    isLight = isLight,
+                    onToggleMute = {
+                        if (volume > 0.01f) {
+                            lastNonZeroVolume = volume
+                            volume = 0f
+                            volumeController.set(0f)
+                        } else {
+                            val restored = lastNonZeroVolume.coerceIn(0.15f, 1f)
+                            volume = restored
+                            volumeController.set(restored)
+                        }
+                    },
+                    onVolumePreview = { fraction ->
+                        draggingVolume = true
+                        volume = fraction
+                        if (fraction > 0.05f) lastNonZeroVolume = fraction
+                        volumeController.set(fraction)
+                    },
+                    onVolumeCommit = { fraction ->
+                        volume = fraction
+                        if (fraction > 0.05f) lastNonZeroVolume = fraction
+                        volumeController.set(fraction)
+                        draggingVolume = false
+                    },
+                )
             }
         }
 
@@ -912,7 +1112,7 @@ fun NowPlayingScreen(
             NowPlayingOverflowMenu(
                 activeModeName = vibeState.preset.title,
                 modeActive = vibeState.isActive,
-                eqEnabled = eqState.enabled,
+                eqEnabled = anyEqActive,
                 sleepLabel = sleepLabel,
                 sleepActive = sleepState != SleepTimerState.Off,
                 isVideo = state.isVideo,
@@ -1045,6 +1245,7 @@ fun NowPlayingScreen(
         )
     }
 }
+
 @Composable
 private fun NowPlayingStageIconButton(
     icon: ImageVector,
@@ -1138,7 +1339,6 @@ private fun NowPlayingStageIconButton(
         )
     }
 }
-
 @Composable
 private fun NowPlayingQuickToolsRow(
     voiceBoostBadge: String?,
@@ -1198,6 +1398,7 @@ private fun NowPlayingToolPill(
     val isNothing = colors.isNothing
     val isNeumorph = colors.isNeumorph && !isNothing
     val pillShape = JoyTheme.shapes.pill
+
     val iconTint = if (highlighted) accent else accent.copy(alpha = if (isLight) 0.82f else 0.88f)
     val textTint = when {
         highlighted -> accent
@@ -1230,6 +1431,7 @@ private fun NowPlayingToolPill(
             listOf(colors.glassBorder.copy(alpha = 0.55f), colors.glassBorder.copy(alpha = 0.30f)),
         )
     }
+
     Row(
         modifier = modifier
             .height(42.dp)
@@ -1295,6 +1497,7 @@ private fun NowPlayingGlassDock(
     val accent = if (isLight) JoyAccent.start else JoyAccent.end
     val dockShape = JoyTheme.shapes.pill
     val compact = isVideo
+
     val glassBase = if (isLight) lerp(Color.White, accent, 0.14f) else lerp(Color(0xFF141122), accent, 0.22f)
     val glassFill = when {
         isNothing -> Brush.verticalGradient(listOf(colors.nothingSurface, colors.nothingSurface))
@@ -1332,6 +1535,7 @@ private fun NowPlayingGlassDock(
             ),
         )
     }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1402,6 +1606,7 @@ private fun DockActionItem(
         isNeumorph || isNothing -> colors.textSecondary
         else -> lerp(colors.textPrimary, accent, if (isLight) 0.24f else 0.22f)
     }
+
     Column(
         modifier = modifier
             .height(52.dp)
@@ -1487,6 +1692,7 @@ private fun NowPlayingArtwork(
     val isLight = colors.isLight
     val isNothing = colors.isNothing
     val isNeumorph = colors.isNeumorph && !isNothing
+
     val request = remember(uri, isVideo) {
         ImageRequest.Builder(context)
             .data(if (isVideo) uri else AudioArtwork(uri, null))
@@ -1494,6 +1700,7 @@ private fun NowPlayingArtwork(
             .size(768)
             .build()
     }
+
     val discScale by animateFloatAsState(
         targetValue = if (visualizerMode) 0.68f else 1f,
         animationSpec = tween(360),
@@ -1509,6 +1716,7 @@ private fun NowPlayingArtwork(
         animationSpec = tween(180),
         label = "artCircularProgress",
     )
+
     var discAngle by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(visualizerMode, isPlaying) {
         if (visualizerMode && isPlaying) {
@@ -1518,6 +1726,7 @@ private fun NowPlayingArtwork(
             }
         }
     }
+
     val wavePhase by rememberInfiniteTransition(label = "radialWave").animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
@@ -1527,12 +1736,14 @@ private fun NowPlayingArtwork(
         ),
         label = "wavePhase",
     )
+
     val hasLiveSpectrum = spectrum.any { it > 0.03f }
     val glowPrimary = JoyAccent.start
     val glowSecondary = JoyAccent.end
     val loaderAlpha = (1f - ringAlpha).coerceIn(0f, 1f)
     val outerMargin = 8.dp
     val ringStroke = 7.dp
+
     val trackColor = when {
         isNothing -> colors.nothingBorder.copy(alpha = 0.55f)
         isNeumorph && isLight -> lerp(colors.neuSurface, Color.Black, 0.08f)
@@ -1563,6 +1774,7 @@ private fun NowPlayingArtwork(
                         maskFilter = BlurMaskFilter(22.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
                     }
                     native.drawCircle(center.x, center.y, artRadius + 4.dp.toPx(), glowPaint)
+
                     if (isNeumorph && !visualizerMode) {
                         val shadowOffset = 6.dp.toPx()
                         val shadowBlur = 16.dp.toPx()
@@ -1581,6 +1793,7 @@ private fun NowPlayingArtwork(
                 }
             }
         }
+
         if (ringAlpha > 0.01f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
@@ -1588,12 +1801,14 @@ private fun NowPlayingArtwork(
                 val innerR = minOf(size.width, size.height) * 0.355f
                 val maxBarLen = (maxR - innerR).coerceAtLeast(8f)
                 val barCount = 64
+
                 drawCircle(
                     color = accent.copy(alpha = 0.24f * ringAlpha),
                     radius = innerR - 2.dp.toPx(),
                     center = center,
                     style = Stroke(width = 1.4.dp.toPx()),
                 )
+
                 for (i in 0 until barCount) {
                     val angleRad = (i.toFloat() / barCount) * (2f * PI.toFloat()) - (PI.toFloat() / 2f)
                     val level = if (!isPlaying) {
@@ -1611,6 +1826,7 @@ private fun NowPlayingArtwork(
                         val b2 = 0.5f + 0.5f * cos(wavePhase * 2f - i * 0.52f)
                         (0.14f + 0.68f * (0.6f * b1 + 0.4f * b2)).coerceIn(0.10f, 1f)
                     }
+
                     val barLen = maxBarLen * level
                     val cosA = cos(angleRad)
                     val sinA = sin(angleRad)
@@ -1627,6 +1843,7 @@ private fun NowPlayingArtwork(
                 }
             }
         }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1668,6 +1885,7 @@ private fun NowPlayingArtwork(
                 )
             }
         }
+
         if (loaderAlpha > 0.01f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
@@ -1676,12 +1894,14 @@ private fun NowPlayingArtwork(
                 val ringRadius = artRadius + strokePx / 2f - 0.5.dp.toPx()
                 val arcTopLeft = Offset(center.x - ringRadius, center.y - ringRadius)
                 val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
+
                 drawCircle(
                     color = trackColor.copy(alpha = trackColor.alpha * loaderAlpha),
                     radius = ringRadius,
                     center = center,
                     style = Stroke(width = strokePx),
                 )
+
                 val sweep = 360f * animatedProgress
                 if (sweep > 0.5f) {
                     if (!isNothing) {
@@ -1710,6 +1930,7 @@ private fun NowPlayingArtwork(
                         style = Stroke(width = strokePx, cap = StrokeCap.Round),
                     )
                 }
+
                 val thumbAngleRad = ((-90f + sweep) * PI / 180.0).toFloat()
                 val thumbCenter = Offset(
                     x = center.x + ringRadius * cos(thumbAngleRad),
@@ -1795,5 +2016,717 @@ private fun Modifier.joyNothingDotMatrix(
             }
             y += stepPx
         }
+    }
+}
+@Composable
+private fun NowPlayingLyricsOverlay(
+    visible: Boolean,
+    title: String,
+    style: NowPlayingArtworkStyle,
+    accent: Color,
+    canSwitchToLive: Boolean,
+    onSwitchToLive: () -> Unit,
+    onDismiss: () -> Unit,
+    lyricsContent: @Composable (Modifier) -> Unit,
+) {
+    val isArchive = style == NowPlayingArtworkStyle.ARCHIVE_CASSETTE
+    val overlayAccent = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFE65319)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFFE56414)
+        else -> accent
+    }
+    val scrimColor = if (isArchive) Color(0xFFEDE8DF).copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.60f)
+    val sheetBg = if (isArchive) Color(0xFFF6F2EA).copy(alpha = 0.94f) else Color(0xFF14161B).copy(alpha = 0.88f)
+    val sheetBorder = if (isArchive) Color(0xFF2B2825).copy(alpha = 0.28f) else Color.White.copy(alpha = 0.16f)
+    val ink = if (isArchive) Color(0xFF151515) else Color.White
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(200)),
+        exit = fadeOut(tween(180)),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(scrimColor)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedVisibility(
+                visible = visible,
+                enter = slideInVertically(tween(240)) { it / 6 } + fadeIn(tween(200)),
+                exit = slideOutVertically(tween(180)) { it / 6 } + fadeOut(tween(150)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 440.dp)
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(sheetBg)
+                        .border(1.dp, sheetBorder, RoundedCornerShape(24.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        )
+                        .padding(top = 12.dp, start = 10.dp, end = 10.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "LYRICS OVERLAY",
+                                style = JoyTheme.typography.labelMedium.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                ),
+                                color = overlayAccent,
+                            )
+                            Text(
+                                text = title.ifBlank { "Now playing" },
+                                style = JoyTheme.typography.titleMedium.copy(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (canSwitchToLive) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(overlayAccent.copy(alpha = 0.16f))
+                                        .border(0.8.dp, overlayAccent.copy(alpha = 0.45f), CircleShape)
+                                        .glassClickable(onClick = onSwitchToLive)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Subtitles,
+                                        contentDescription = "Live line lyrics",
+                                        tint = overlayAccent,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Live",
+                                        style = JoyTheme.typography.labelMedium.copy(
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = overlayAccent,
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(ink.copy(alpha = 0.10f))
+                                    .glassClickable(onClick = onDismiss),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Close lyrics",
+                                    tint = ink,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                    lyricsContent(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactNowPlayingVolumeStrip(
+    style: NowPlayingArtworkStyle,
+    volume: Float,
+    accent: Color,
+    isLight: Boolean,
+    onToggleMute: () -> Unit,
+    onVolumePreview: (Float) -> Unit,
+    onVolumeCommit: (Float) -> Unit,
+) {
+    val colors = JoyTheme.colors
+    val stripBg = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFEDE8DF)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFF0E0E0F)
+        NowPlayingArtworkStyle.CLEAR_CHROME -> Color(0xFF060709)
+        else -> Color.Transparent
+    }
+    val active = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFE65319)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFFE56414)
+        else -> accent
+    }
+    val ink = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFF1F1D1B)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFFF1DAB1)
+        NowPlayingArtworkStyle.CLEAR_CHROME -> Color.White
+        else -> if (isLight) colors.textPrimary else Color.White
+    }
+    val track = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFF131313).copy(alpha = 0.16f)
+        else -> ink.copy(alpha = 0.20f)
+    }
+    val percent = (volume.coerceIn(0f, 1f) * 100f).toInt()
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(stripBg)
+            .padding(horizontal = 22.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 430.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = if (volume <= 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeDown,
+                contentDescription = if (volume <= 0.01f) "Unmute" else "Mute",
+                tint = if (volume <= 0.01f) ink.copy(alpha = 0.45f) else ink.copy(alpha = 0.78f),
+                modifier = Modifier
+                    .size(20.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onToggleMute,
+                    ),
+            )
+            GlassSeekBar(
+                progress = volume,
+                buffered = 0f,
+                onSeekPreview = onVolumePreview,
+                onSeekCommit = onVolumeCommit,
+                activeColor = active,
+                trackColor = track,
+                bufferColor = active.copy(alpha = 0.28f),
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                contentDescription = null,
+                tint = active,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "$percent%",
+                style = JoyTheme.typography.labelMedium.copy(
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = ink.copy(alpha = 0.74f),
+                modifier = Modifier.width(30.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Floating kinetic line-by-line lyrics ribbon that glides directly over ANY live Now Playing screen
+ * (spinning cassettes, sunset waveform, vibing character, CoverFlow, or Classic vinyl) without
+ * blocking the artwork behind a heavy modal card.
+ *
+ * Synced LRC lyrics animate cleanly on exact timestamps; unsynced plain-text lyrics gracefully
+ * estimate progress across the song duration so they still animate line-by-line.
+ */
+@Composable
+private fun LiveLineLyricsOverlay(
+    visible: Boolean,
+    document: LyricsDocument,
+    offsetMs: Long,
+    positionMs: Long,
+    durationMs: Long,
+    style: NowPlayingArtworkStyle,
+    accent: Color,
+    onExpandToFull: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val isArchive = style == NowPlayingArtworkStyle.ARCHIVE_CASSETTE
+    val liveAccent = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFE65319)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFFE56414)
+        else -> accent
+    }
+    val nonBlankLines = remember(document.rawText, document.lines) {
+        document.lines.filter { it.text.isNotBlank() }
+    }
+    val adjustedPos = (positionMs - offsetMs).coerceAtLeast(0L)
+    val activeIdx = remember(nonBlankLines, document.isSynced, adjustedPos, durationMs) {
+        if (nonBlankLines.isEmpty()) {
+            -1
+        } else if (document.isSynced) {
+            var match = 0
+            for (i in nonBlankLines.indices) {
+                val ts = nonBlankLines[i].timestampMs ?: continue
+                if (ts <= adjustedPos) match = i else break
+            }
+            match
+        } else if (durationMs > 0L) {
+            val frac = (adjustedPos.toFloat() / durationMs.toFloat()).coerceIn(0f, 0.999f)
+            (frac * nonBlankLines.size).toInt().coerceIn(0, nonBlankLines.lastIndex)
+        } else {
+            0
+        }
+    }
+
+    val bandBg = if (isArchive) {
+        Color(0xFFEDE8DF).copy(alpha = 0.86f)
+    } else {
+        Color(0xFF0A0C10).copy(alpha = 0.68f)
+    }
+    val bandBorder = if (isArchive) {
+        Color(0xFF2B2825).copy(alpha = 0.24f)
+    } else {
+        Color.White.copy(alpha = 0.16f)
+    }
+    val activeInk = if (isArchive) Color(0xFF141414) else Color.White
+    val sideInk = activeInk.copy(alpha = if (isArchive) 0.48f else 0.50f)
+    val textShadow = if (isArchive) {
+        null
+    } else {
+        Shadow(color = Color.Black.copy(alpha = 0.65f), offset = Offset(0f, 2f), blurRadius = 8f)
+    }
+
+    AnimatedVisibility(
+        visible = visible && nonBlankLines.isNotEmpty() && activeIdx >= 0,
+        enter = fadeIn(tween(240)) + slideInVertically(tween(260)) { it / 5 },
+        exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { it / 5 },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            contentAlignment = if (style == NowPlayingArtworkStyle.RETRO_DECK) {
+                Alignment.TopCenter
+            } else {
+                Alignment.Center
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .padding(top = if (style == NowPlayingArtworkStyle.RETRO_DECK) 42.dp else 0.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(bandBg)
+                    .border(0.9.dp, bandBorder, RoundedCornerShape(22.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onExpandToFull,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                // Discreet header strip: live dot + Full expand + Close
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(liveAccent),
+                        )
+                        Text(
+                            text = if (document.isSynced) "LIVE LYRICS" else "AUTO LYRICS",
+                            style = JoyTheme.typography.labelMedium.copy(
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.9.sp,
+                            ),
+                            color = liveAccent,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(activeInk.copy(alpha = 0.10f))
+                                .glassClickable(onClick = onExpandToFull)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenInFull,
+                                    contentDescription = "Full lyrics sheet",
+                                    tint = activeInk.copy(alpha = 0.84f),
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    text = "Full",
+                                    style = JoyTheme.typography.labelMedium.copy(
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = activeInk.copy(alpha = 0.84f),
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(activeInk.copy(alpha = 0.10f))
+                                .glassClickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Hide live lyrics",
+                                tint = activeInk,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                }
+
+                // Kinetic sliding 3-line focus stack (previous -> ACTIVE -> next)
+                AnimatedContent(
+                    targetState = activeIdx,
+                    transitionSpec = {
+                        (slideInVertically(tween(340)) { it / 2 } + fadeIn(tween(280))) togetherWith
+                                (slideOutVertically(tween(280)) { -it / 2 } + fadeOut(tween(220)))
+                    },
+                    label = "liveLyricLineStep",
+                    modifier = Modifier.fillMaxWidth(),
+                ) { idx ->
+                    val prevText = nonBlankLines.getOrNull(idx - 1)?.text.orEmpty()
+                    val currText = nonBlankLines.getOrNull(idx)?.text.orEmpty()
+                    val nextText = nonBlankLines.getOrNull(idx + 1)?.text.orEmpty()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (prevText.isNotEmpty()) {
+                            Text(
+                                text = prevText,
+                                style = JoyTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                color = sideInk,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = currText,
+                            style = JoyTheme.typography.titleMedium.copy(
+                                fontSize = 18.sp,
+                                lineHeight = 23.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                shadow = textShadow,
+                            ),
+                            color = activeInk,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (nextText.isNotEmpty()) {
+                            Text(
+                                text = nextText,
+                                style = JoyTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                                color = activeInk.copy(alpha = if (isArchive) 0.56f else 0.62f),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BitPerfectBypassBanner(
+    style: NowPlayingArtworkStyle,
+    isLight: Boolean,
+    onDisable: () -> Unit,
+) {
+    val bg = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFEDE8DF)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFF0E0E0F)
+        NowPlayingArtworkStyle.CLEAR_CHROME -> Color(0xFF060709)
+        else -> Color.Transparent
+    }
+    val warnTint = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFB33A0B)
+        else -> Color(0xFFFFB020)
+    }
+    val chipBg = warnTint.copy(alpha = if (style == NowPlayingArtworkStyle.ARCHIVE_CASSETTE || isLight) 0.14f else 0.18f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bg)
+            .padding(horizontal = 18.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 430.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(chipBg)
+                .border(0.8.dp, warnTint.copy(alpha = 0.50f), RoundedCornerShape(12.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onDisable,
+                )
+                .padding(horizontal = 11.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.WarningAmber,
+                contentDescription = null,
+                tint = warnTint,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = "Bit-Perfect ON — Vibe & Voice Boost bypassed. Tap to turn off",
+                style = JoyTheme.typography.labelMedium.copy(
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = warnTint,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickAudioMixStrip(
+    style: NowPlayingArtworkStyle,
+    accent: Color,
+    voiceBoostBadge: String?,
+    vibeActive: Boolean,
+    vibeLabel: String,
+    eqActive: Boolean,
+    sleepActive: Boolean,
+    sleepLabel: String,
+    onVoiceBoostClick: () -> Unit,
+    onVibeClick: () -> Unit,
+    onEqClick: () -> Unit,
+    onSleepClick: () -> Unit,
+    onQueueClick: () -> Unit,
+) {
+    val isArchive = style == NowPlayingArtworkStyle.ARCHIVE_CASSETTE
+    val stripBg = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFEDE8DF)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFF0E0E0F)
+        NowPlayingArtworkStyle.CLEAR_CHROME -> Color(0xFF060709)
+        else -> Color.Transparent
+    }
+    val barBg = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFF131313).copy(alpha = 0.06f)
+        else -> Color.White.copy(alpha = 0.06f)
+    }
+    val barBorder = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFF131313).copy(alpha = 0.14f)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFFB5A48A).copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.14f)
+    }
+    val activeAccent = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFE65319)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFFE56414)
+        else -> accent
+    }
+    val idleInk = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFF2B2825).copy(alpha = 0.78f)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFFF1DAB1).copy(alpha = 0.76f)
+        else -> Color.White.copy(alpha = 0.78f)
+    }
+    val activeInk = when (style) {
+        NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> Color(0xFFCC3F0A)
+        NowPlayingArtworkStyle.RETRO_DECK -> Color(0xFFFFCA7A)
+        else -> accent
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(stripBg)
+            .padding(horizontal = 18.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 430.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(barBg)
+                .border(0.8.dp, barBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            QuickMixChip(
+                icon = Icons.Rounded.RecordVoiceOver,
+                label = voiceBoostBadge ?: "Voice",
+                active = voiceBoostBadge != null,
+                activeAccent = activeAccent,
+                activeInk = activeInk,
+                idleInk = idleInk,
+                isArchive = isArchive,
+                onClick = onVoiceBoostClick,
+                modifier = Modifier.weight(1f),
+            )
+            QuickMixChip(
+                icon = Icons.Rounded.AutoAwesome,
+                label = vibeLabel,
+                active = vibeActive,
+                activeAccent = activeAccent,
+                activeInk = activeInk,
+                idleInk = idleInk,
+                isArchive = isArchive,
+                onClick = onVibeClick,
+                modifier = Modifier.weight(1f),
+            )
+            QuickMixChip(
+                icon = Icons.Rounded.GraphicEq,
+                label = "EQ",
+                active = eqActive,
+                activeAccent = activeAccent,
+                activeInk = activeInk,
+                idleInk = idleInk,
+                isArchive = isArchive,
+                onClick = onEqClick,
+                modifier = Modifier.weight(0.86f),
+            )
+            QuickMixChip(
+                icon = Icons.Rounded.Timer,
+                label = if (sleepActive) sleepLabel else "Sleep",
+                active = sleepActive,
+                activeAccent = activeAccent,
+                activeInk = activeInk,
+                idleInk = idleInk,
+                isArchive = isArchive,
+                onClick = onSleepClick,
+                modifier = Modifier.weight(0.92f),
+            )
+            QuickMixChip(
+                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                label = "Queue",
+                active = false,
+                activeAccent = activeAccent,
+                activeInk = activeInk,
+                idleInk = idleInk,
+                isArchive = isArchive,
+                onClick = onQueueClick,
+                modifier = Modifier.weight(0.92f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickMixChip(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    activeAccent: Color,
+    activeInk: Color,
+    idleInk: Color,
+    isArchive: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tint = if (active) activeInk else idleInk
+    val chipBg = if (active) {
+        activeAccent.copy(alpha = if (isArchive) 0.16f else 0.24f)
+    } else {
+        Color.Transparent
+    }
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(chipBg)
+            .then(
+                if (active) {
+                    Modifier.border(0.7.dp, activeAccent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                } else {
+                    Modifier
+                },
+            )
+            .glassClickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = label,
+            style = JoyTheme.typography.labelMedium.copy(
+                fontSize = 9.5.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

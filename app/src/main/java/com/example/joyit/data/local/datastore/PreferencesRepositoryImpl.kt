@@ -37,16 +37,16 @@ class PreferencesRepositoryImpl @Inject constructor(
     private object Keys {
         val THEME = stringPreferencesKey("theme_mode")
         val UI_STYLE = stringPreferencesKey("ui_style")
-        val FONT_PRESET = stringPreferencesKey("font_preset")
         val NOW_PLAYING_STYLE = stringPreferencesKey("now_playing_artwork_style")
-        val LIGHT_THEME_PRESET = stringPreferencesKey("light_theme_preset")
-        val DARK_THEME_PRESET = stringPreferencesKey("dark_theme_preset")
-        val LIGHT_ACCENT_PRESET = stringPreferencesKey("light_accent_preset")
-        val DARK_ACCENT_PRESET = stringPreferencesKey("dark_accent_preset")
-        val SAVED_STD_LIGHT_THEME = stringPreferencesKey("saved_std_light_theme_preset")
-        val SAVED_STD_DARK_THEME = stringPreferencesKey("saved_std_dark_theme_preset")
-        val SAVED_STD_LIGHT_ACCENT = stringPreferencesKey("saved_std_light_accent_preset")
-        val SAVED_STD_DARK_ACCENT = stringPreferencesKey("saved_std_dark_accent_preset")
+
+        // Per-style keys so Liquid Glass, Solid Neumorph, and Nothing UI each keep their
+        // own default palette (Purple / Orange / Nothing Red) and custom surface/accent/font.
+        fun lightThemeKey(style: JoyUiStyle) = stringPreferencesKey("light_theme_preset_${style.name.lowercase()}")
+        fun darkThemeKey(style: JoyUiStyle) = stringPreferencesKey("dark_theme_preset_${style.name.lowercase()}")
+        fun lightAccentKey(style: JoyUiStyle) = stringPreferencesKey("light_accent_preset_${style.name.lowercase()}")
+        fun darkAccentKey(style: JoyUiStyle) = stringPreferencesKey("dark_accent_preset_${style.name.lowercase()}")
+        fun fontKey(style: JoyUiStyle) = stringPreferencesKey("font_preset_${style.name.lowercase()}")
+
         val LIBRARY_SORT = stringPreferencesKey("library_sort")
         val LIBRARY_ASCENDING = booleanPreferencesKey("library_ascending")
         val LIBRARY_GRID = booleanPreferencesKey("library_grid")
@@ -70,25 +70,40 @@ class PreferencesRepositoryImpl @Inject constructor(
         data.map { it.readTheme() }.distinctUntilChanged()
 
     override val uiStyle: Flow<JoyUiStyle> =
-        data.map { enumOrDefault(it[Keys.UI_STYLE], JoyUiStyle.NEUMORPH) }.distinctUntilChanged()
+        data.map { it.readUiStyle() }.distinctUntilChanged()
 
     override val fontPreset: Flow<JoyFontPreset> =
-        data.map { enumOrDefault(it[Keys.FONT_PRESET], JoyFontPreset.SYSTEM) }.distinctUntilChanged()
+        data.map { prefs ->
+            val style = prefs.readUiStyle()
+            enumOrDefault(prefs[Keys.fontKey(style)], defaultFontFor(style))
+        }.distinctUntilChanged()
 
     override val nowPlayingStyle: Flow<NowPlayingArtworkStyle> =
         data.map { enumOrDefault(it[Keys.NOW_PLAYING_STYLE], NowPlayingArtworkStyle.CLASSIC) }.distinctUntilChanged()
 
     override val lightThemePreset: Flow<JoyColorPreset> =
-        data.map { enumOrDefault(it[Keys.LIGHT_THEME_PRESET], JoyColorPreset.CORAL_STUDIO) }.distinctUntilChanged()
+        data.map { prefs ->
+            val style = prefs.readUiStyle()
+            enumOrDefault(prefs[Keys.lightThemeKey(style)], defaultPresetFor(style))
+        }.distinctUntilChanged()
 
     override val darkThemePreset: Flow<JoyColorPreset> =
-        data.map { enumOrDefault(it[Keys.DARK_THEME_PRESET], JoyColorPreset.CORAL_STUDIO) }.distinctUntilChanged()
+        data.map { prefs ->
+            val style = prefs.readUiStyle()
+            enumOrDefault(prefs[Keys.darkThemeKey(style)], defaultPresetFor(style))
+        }.distinctUntilChanged()
 
     override val lightAccentPreset: Flow<JoyColorPreset?> =
-        data.map { enumOrNull<JoyColorPreset>(it[Keys.LIGHT_ACCENT_PRESET]) }.distinctUntilChanged()
+        data.map { prefs ->
+            val style = prefs.readUiStyle()
+            enumOrNull<JoyColorPreset>(prefs[Keys.lightAccentKey(style)])
+        }.distinctUntilChanged()
 
     override val darkAccentPreset: Flow<JoyColorPreset?> =
-        data.map { enumOrNull<JoyColorPreset>(it[Keys.DARK_ACCENT_PRESET]) }.distinctUntilChanged()
+        data.map { prefs ->
+            val style = prefs.readUiStyle()
+            enumOrNull<JoyColorPreset>(prefs[Keys.darkAccentKey(style)])
+        }.distinctUntilChanged()
 
     override val libraryPrefs: Flow<LibraryPrefs> =
         data.map { it.readLibrary() }.distinctUntilChanged()
@@ -114,7 +129,10 @@ class PreferencesRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setFontPreset(preset: JoyFontPreset) {
-        dataStore.edit { it[Keys.FONT_PRESET] = preset.name }
+        dataStore.edit { prefs ->
+            val style = prefs.readUiStyle()
+            prefs[Keys.fontKey(style)] = preset.name
+        }
     }
 
     override suspend fun setNowPlayingStyle(style: NowPlayingArtworkStyle) {
@@ -123,138 +141,46 @@ class PreferencesRepositoryImpl @Inject constructor(
 
     override suspend fun setUiStyle(style: JoyUiStyle) {
         dataStore.edit { prefs ->
-            val prevStyle = enumOrDefault(prefs[Keys.UI_STYLE], JoyUiStyle.NEUMORPH)
-            val nothingRed = nothingRedPreset()
             prefs[Keys.UI_STYLE] = style.name
-
-            if (style == JoyUiStyle.NOTHING) {
-                if (prevStyle != JoyUiStyle.NOTHING) {
-                    val curLight = enumOrNull<JoyColorPreset>(prefs[Keys.LIGHT_THEME_PRESET])
-                    val curDark = enumOrNull<JoyColorPreset>(prefs[Keys.DARK_THEME_PRESET])
-                    val curLightAccent = enumOrNull<JoyColorPreset>(prefs[Keys.LIGHT_ACCENT_PRESET])
-                    val curDarkAccent = enumOrNull<JoyColorPreset>(prefs[Keys.DARK_ACCENT_PRESET])
-
-                    if (curLight != null && !isNothingPreset(curLight)) {
-                        prefs[Keys.SAVED_STD_LIGHT_THEME] = curLight.name
-                    }
-                    if (curDark != null && !isNothingPreset(curDark)) {
-                        prefs[Keys.SAVED_STD_DARK_THEME] = curDark.name
-                    }
-                    if (curLightAccent != null && !isNothingPreset(curLightAccent)) {
-                        prefs[Keys.SAVED_STD_LIGHT_ACCENT] = curLightAccent.name
-                    } else {
-                        prefs.remove(Keys.SAVED_STD_LIGHT_ACCENT)
-                    }
-                    if (curDarkAccent != null && !isNothingPreset(curDarkAccent)) {
-                        prefs[Keys.SAVED_STD_DARK_ACCENT] = curDarkAccent.name
-                    } else {
-                        prefs.remove(Keys.SAVED_STD_DARK_ACCENT)
-                    }
-                }
-                prefs[Keys.LIGHT_THEME_PRESET] = nothingRed.name
-                prefs[Keys.DARK_THEME_PRESET] = nothingRed.name
-                prefs.remove(Keys.LIGHT_ACCENT_PRESET)
-                prefs.remove(Keys.DARK_ACCENT_PRESET)
-            } else {
-                val fallbackPreset = if (style == JoyUiStyle.NEUMORPH) {
-                    JoyColorPreset.CORAL_STUDIO
-                } else {
-                    JoyColorPreset.ROYAL_VIOLET
-                }
-                val curLight = enumOrNull<JoyColorPreset>(prefs[Keys.LIGHT_THEME_PRESET])
-                val curDark = enumOrNull<JoyColorPreset>(prefs[Keys.DARK_THEME_PRESET])
-                val curLightAccent = enumOrNull<JoyColorPreset>(prefs[Keys.LIGHT_ACCENT_PRESET])
-                val curDarkAccent = enumOrNull<JoyColorPreset>(prefs[Keys.DARK_ACCENT_PRESET])
-
-                val comingFromNothing = prevStyle == JoyUiStyle.NOTHING ||
-                        (curLight != null && isNothingPreset(curLight)) ||
-                        (curDark != null && isNothingPreset(curDark))
-
-                if (comingFromNothing) {
-                    val savedLight = enumOrNull<JoyColorPreset>(prefs[Keys.SAVED_STD_LIGHT_THEME])
-                        ?.takeUnless(::isNothingPreset) ?: fallbackPreset
-                    val savedDark = enumOrNull<JoyColorPreset>(prefs[Keys.SAVED_STD_DARK_THEME])
-                        ?.takeUnless(::isNothingPreset) ?: fallbackPreset
-                    val savedLightAccent = enumOrNull<JoyColorPreset>(prefs[Keys.SAVED_STD_LIGHT_ACCENT])
-                        ?.takeUnless(::isNothingPreset)
-                    val savedDarkAccent = enumOrNull<JoyColorPreset>(prefs[Keys.SAVED_STD_DARK_ACCENT])
-                        ?.takeUnless(::isNothingPreset)
-
-                    prefs[Keys.LIGHT_THEME_PRESET] = savedLight.name
-                    prefs[Keys.DARK_THEME_PRESET] = savedDark.name
-                    if (savedLightAccent != null) prefs[Keys.LIGHT_ACCENT_PRESET] = savedLightAccent.name
-                    else prefs.remove(Keys.LIGHT_ACCENT_PRESET)
-                    if (savedDarkAccent != null) prefs[Keys.DARK_ACCENT_PRESET] = savedDarkAccent.name
-                    else prefs.remove(Keys.DARK_ACCENT_PRESET)
-                } else {
-                    if (curLight == null) prefs[Keys.LIGHT_THEME_PRESET] = fallbackPreset.name
-                    if (curDark == null) prefs[Keys.DARK_THEME_PRESET] = fallbackPreset.name
-                    if (curLightAccent != null && isNothingPreset(curLightAccent)) {
-                        prefs.remove(Keys.LIGHT_ACCENT_PRESET)
-                    }
-                    if (curDarkAccent != null && isNothingPreset(curDarkAccent)) {
-                        prefs.remove(Keys.DARK_ACCENT_PRESET)
-                    }
-                }
-            }
         }
     }
 
     override suspend fun setLightThemePreset(preset: JoyColorPreset) {
         dataStore.edit { prefs ->
-            prefs[Keys.LIGHT_THEME_PRESET] = preset.name
-            if (!isNothingPreset(preset)) prefs[Keys.SAVED_STD_LIGHT_THEME] = preset.name
+            val style = prefs.readUiStyle()
+            prefs[Keys.lightThemeKey(style)] = preset.name
         }
     }
 
     override suspend fun setDarkThemePreset(preset: JoyColorPreset) {
         dataStore.edit { prefs ->
-            prefs[Keys.DARK_THEME_PRESET] = preset.name
-            if (!isNothingPreset(preset)) prefs[Keys.SAVED_STD_DARK_THEME] = preset.name
+            val style = prefs.readUiStyle()
+            prefs[Keys.darkThemeKey(style)] = preset.name
         }
     }
 
     override suspend fun setLightAccentPreset(preset: JoyColorPreset?) {
         dataStore.edit { prefs ->
-            if (preset == null) {
-                prefs.remove(Keys.LIGHT_ACCENT_PRESET)
-                prefs.remove(Keys.SAVED_STD_LIGHT_ACCENT)
-            } else {
-                prefs[Keys.LIGHT_ACCENT_PRESET] = preset.name
-                if (!isNothingPreset(preset)) prefs[Keys.SAVED_STD_LIGHT_ACCENT] = preset.name
-            }
+            val style = prefs.readUiStyle()
+            val key = Keys.lightAccentKey(style)
+            if (preset == null) prefs.remove(key) else prefs[key] = preset.name
         }
     }
 
     override suspend fun setDarkAccentPreset(preset: JoyColorPreset?) {
         dataStore.edit { prefs ->
-            if (preset == null) {
-                prefs.remove(Keys.DARK_ACCENT_PRESET)
-                prefs.remove(Keys.SAVED_STD_DARK_ACCENT)
-            } else {
-                prefs[Keys.DARK_ACCENT_PRESET] = preset.name
-                if (!isNothingPreset(preset)) prefs[Keys.SAVED_STD_DARK_ACCENT] = preset.name
-            }
+            val style = prefs.readUiStyle()
+            val key = Keys.darkAccentKey(style)
+            if (preset == null) prefs.remove(key) else prefs[key] = preset.name
         }
     }
 
     override suspend fun resetThemeColors(uiStyle: JoyUiStyle) {
-        val defaultPreset = when (uiStyle) {
-            JoyUiStyle.NOTHING -> nothingRedPreset()
-            JoyUiStyle.NEUMORPH -> JoyColorPreset.CORAL_STUDIO
-            JoyUiStyle.GLASS -> JoyColorPreset.ROYAL_VIOLET
-        }
         dataStore.edit { prefs ->
-            prefs[Keys.LIGHT_THEME_PRESET] = defaultPreset.name
-            prefs[Keys.DARK_THEME_PRESET] = defaultPreset.name
-            prefs.remove(Keys.LIGHT_ACCENT_PRESET)
-            prefs.remove(Keys.DARK_ACCENT_PRESET)
-            if (uiStyle != JoyUiStyle.NOTHING) {
-                prefs[Keys.SAVED_STD_LIGHT_THEME] = defaultPreset.name
-                prefs[Keys.SAVED_STD_DARK_THEME] = defaultPreset.name
-                prefs.remove(Keys.SAVED_STD_LIGHT_ACCENT)
-                prefs.remove(Keys.SAVED_STD_DARK_ACCENT)
-            }
+            prefs.remove(Keys.lightThemeKey(uiStyle))
+            prefs.remove(Keys.darkThemeKey(uiStyle))
+            prefs.remove(Keys.lightAccentKey(uiStyle))
+            prefs.remove(Keys.darkAccentKey(uiStyle))
         }
     }
 
@@ -294,12 +220,20 @@ class PreferencesRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun isNothingPreset(preset: JoyColorPreset): Boolean =
-        preset.name.contains("NOTHING", ignoreCase = true) ||
-                preset.title.contains("Nothing", ignoreCase = true)
+    private fun defaultPresetFor(style: JoyUiStyle): JoyColorPreset = when (style) {
+        JoyUiStyle.GLASS -> JoyColorPreset.ROYAL_VIOLET
+        JoyUiStyle.NEUMORPH -> JoyColorPreset.CORAL_STUDIO
+        JoyUiStyle.NOTHING -> JoyColorPreset.NOTHING_RED
+    }
 
-    private fun nothingRedPreset(): JoyColorPreset =
-        JoyColorPreset.entries.firstOrNull { isNothingPreset(it) } ?: JoyColorPreset.CRIMSON_RUBY
+    private fun defaultFontFor(style: JoyUiStyle): JoyFontPreset = when (style) {
+        JoyUiStyle.NOTHING -> JoyFontPreset.DOTO
+        JoyUiStyle.GLASS,
+        JoyUiStyle.NEUMORPH -> JoyFontPreset.SYSTEM
+    }
+
+    private fun Preferences.readUiStyle(): JoyUiStyle =
+        enumOrDefault(this[Keys.UI_STYLE], JoyUiStyle.NEUMORPH)
 
     private fun Preferences.readTheme(): ThemeMode =
         enumOrDefault(this[Keys.THEME], ThemeMode.SYSTEM)

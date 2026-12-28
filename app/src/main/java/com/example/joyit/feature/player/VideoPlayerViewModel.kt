@@ -168,7 +168,6 @@ class VideoPlayerViewModel @Inject constructor(
     private var noticeJob: Job? = null
     private var audioMode = false
     private var resumeGuardId: Long? = null
-
     private val externalSubtitles = HashMap<Long, List<MediaItem.SubtitleConfiguration>>()
     private var pendingSelectSubtitleLabel: String? = null
 
@@ -214,26 +213,21 @@ class VideoPlayerViewModel @Inject constructor(
         connection.connect()
         viewModelScope.launch {
             if (exited) return@launch
-
             // Pause any active MediaSession audio so foreground video owns sound cleanly
             val serviceController = connection.controller.value
             serviceController?.takeIf { it.playWhenReady || it.isPlaying }?.pause()
-
             val exo = buildLocalVideoPlayer()
             localPlayer = exo
             attached = exo
             _player.value = exo
             sleepTimerManager.attachVideoPlayer(exo)
             vibeManager.setBypassed(true)
-
             exo.addListener(listener)
             exo.addAnalyticsListener(analyticsListener)
             equalizer.attach(exo.audioSessionId)
-
             load(exo, serviceController)
             publish(exo)
             recordCurrent(exo)
-
             while (!exited) {
                 delay(SAVE_INTERVAL_MS)
                 val active = player.value
@@ -251,7 +245,7 @@ class VideoPlayerViewModel @Inject constructor(
             ): AudioSink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(voiceBoostManager.processor))
+                .setAudioProcessors(arrayOf(voiceBoostManager.videoProcessor))
                 .build()
         }
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
@@ -299,7 +293,6 @@ class VideoPlayerViewModel @Inject constructor(
     private suspend fun load(exo: ExoPlayer, serviceController: Player?) {
         val external = videoQueue.takeExternal()
         val requested = videoQueue.take()
-
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
             .build()
@@ -345,10 +338,8 @@ class VideoPlayerViewModel @Inject constructor(
                 val index = serviceController.currentMediaItemIndex.coerceIn(0, items.lastIndex)
                 val position = serviceController.currentPosition.coerceAtLeast(0L)
                 val targetSpeed = savedSpeedFor(currentId) ?: serviceController.playbackParameters.speed
-
                 serviceController.stop()
                 serviceController.clearMediaItems()
-
                 exo.repeatMode = serviceController.repeatMode
                 exo.shuffleModeEnabled = serviceController.shuffleModeEnabled
                 exo.setPlaybackSpeed(targetSpeed)
@@ -356,7 +347,6 @@ class VideoPlayerViewModel @Inject constructor(
                 exo.setMediaItems(items, index, position)
                 exo.prepare()
                 exo.play()
-
                 viewModelScope.launch {
                     val videos = repository.observeVideos().first()
                     if (exited) return@launch
@@ -370,7 +360,6 @@ class VideoPlayerViewModel @Inject constructor(
         val videos = repository.observeVideos().first()
         if (exited) return
         libraryVideos = videos.associateBy { it.id }
-
         val target = libraryVideos[videoId]
         if (target == null) {
             _uiState.update {
@@ -378,7 +367,6 @@ class VideoPlayerViewModel @Inject constructor(
             }
             return
         }
-
         val queue = if (requested != null && target.id in requested) {
             requested.mapNotNull { libraryVideos[it] }
         } else {
@@ -392,7 +380,6 @@ class VideoPlayerViewModel @Inject constructor(
         val startIndex = queue.indexOfFirst { it.id == target.id }.coerceAtLeast(0)
         val saved = userData.getPosition(MediaRef(MediaType.VIDEO, target.id))?.takeIf { it.isResumable() }
         if (exited) return
-
         val targetSpeed = savedSpeedFor(MediaIds.video(target.id)) ?: 1f
         exo.shuffleModeEnabled = false
         exo.setPlaybackSpeed(targetSpeed)
@@ -438,7 +425,6 @@ class VideoPlayerViewModel @Inject constructor(
         val tracks = player.currentTracks
         val tracksChanged = tracks != lastTracks
         if (tracksChanged) lastTracks = tracks
-
         val pendingLabel = pendingSelectSubtitleLabel
         if (pendingLabel != null) {
             val matching = tracks.groups.withIndex().firstNotNullOfOrNull { (groupIndex, group) ->
@@ -457,11 +443,9 @@ class VideoPlayerViewModel @Inject constructor(
                     .build()
             }
         }
-
         val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
         val audioUnsupported = player.playbackState == Player.STATE_READY &&
                 audioGroups.isNotEmpty() && audioGroups.none { it.isSelected }
-
         val newQueue = if (timelineChanged || _uiState.value.queue.size != player.mediaItemCount) {
             buildQueue(player)
         } else null
@@ -628,7 +612,6 @@ class VideoPlayerViewModel @Inject constructor(
         if (audioMode) return
         audioMode = true
         val lp = localPlayer ?: return
-
         val items = List(lp.mediaItemCount) { idx -> lp.getMediaItemAt(idx) }
         if (items.isEmpty()) return
         val index = lp.currentMediaItemIndex.coerceIn(0, items.lastIndex)
@@ -654,7 +637,6 @@ class VideoPlayerViewModel @Inject constructor(
             attached = controller
             _player.value = controller
             controller.addListener(listener)
-
             controller.trackSelectionParameters = params
             controller.repeatMode = repeat
             controller.shuffleModeEnabled = shuffle
@@ -728,7 +710,6 @@ class VideoPlayerViewModel @Inject constructor(
         val p = player.value ?: return false
         val index = p.currentMediaItemIndex
         if (index !in 0 until p.mediaItemCount) return false
-
         val currentId = MediaIds.videoIdOrNull(p.currentMediaItem?.mediaId)
         val baseItem = if (currentId != null) {
             libraryVideos[currentId]?.toMediaItem() ?: p.currentMediaItem ?: return false
@@ -736,24 +717,19 @@ class VideoPlayerViewModel @Inject constructor(
             externalItem ?: p.currentMediaItem ?: return false
         }
         val keyId = currentId ?: -1L
-
         val config = MediaItem.SubtitleConfiguration.Builder(prepared.localUri)
             .setMimeType(prepared.mimeType)
             .setLabel(prepared.label)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
             .build()
-
         val updatedList = externalSubtitles[keyId].orEmpty().filterNot { it.label == prepared.label } + config
         externalSubtitles[keyId] = updatedList
-
         val rebuilt = baseItem.buildUpon().setSubtitleConfigurations(updatedList).build()
         val position = p.currentPosition.coerceAtLeast(0L)
         val wasPlaying = p.playWhenReady
         val queueItems = List(p.mediaItemCount) { idx -> if (idx == index) rebuilt else p.getMediaItemAt(idx) }
-
         pendingSelectSubtitleLabel = prepared.label
         lastTracks = null
-
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
             .clearOverridesOfType(C.TRACK_TYPE_TEXT)
@@ -792,11 +768,9 @@ class VideoPlayerViewModel @Inject constructor(
         saveSpeedFor(p.currentMediaItem?.mediaId, p.playbackParameters.speed)
         savePositionNow(p)
         if (audioMode) return
-
         sleepTimerManager.attachVideoPlayer(null)
         sleepTimerManager.cancel()
         vibeManager.setBypassed(false)
-
         localPlayer?.let { lp ->
             lp.removeListener(listener)
             lp.removeAnalyticsListener(analyticsListener)

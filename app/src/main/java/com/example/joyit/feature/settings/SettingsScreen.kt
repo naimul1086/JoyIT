@@ -16,6 +16,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import com.example.joyit.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -222,6 +227,7 @@ fun SettingsScreen(
 
             SettingsPage.AppearanceFonts -> AppearanceFontsPage(
                 contentPadding = contentPadding,
+                uiStyle = uiStyle,
                 fontPreset = fontPreset,
                 onFontPresetChange = onFontPresetChange,
                 onBack = { page = SettingsPage.Appearance },
@@ -422,12 +428,8 @@ private fun AppearanceHubPage(
             SettingsRow(
                 icon = Icons.Rounded.ColorLens,
                 title = "Colors & Accents",
-                subtitle = if (uiStyle == JoyUiStyle.NOTHING) {
-                    "Nothing signature monochrome & red dot"
-                } else {
-                    "Active: $activePaletteLabel"
-                },
-                trailing = if (uiStyle == JoyUiStyle.NOTHING) "Red Dot" else "${JoyColorPreset.entries.size} Presets",
+                subtitle = "Surface & accent · Active: $activePaletteLabel",
+                trailing = "${JoyColorPreset.entries.size} Presets",
                 onClick = { onOpen(SettingsPage.AppearanceColors) },
             )
             SettingsDivider()
@@ -463,7 +465,7 @@ private fun AppearanceStylePage(
             }
         }
         Text(
-            text = "Switching to Nothing UI pairs monochrome, Nothing Red & dot-matrix headings; switching back restores your saved Neumorph or Liquid Glass palette.",
+            text = "Each style uses its own default palette & font (Liquid Glass: Purple, Neumorph: Coral Orange, Nothing: Red & Doto) and remembers any custom colors or fonts you choose.",
             style = JoyTheme.typography.bodySmall,
             color = JoyTheme.colors.textSecondary,
             modifier = Modifier.padding(horizontal = 6.dp),
@@ -570,6 +572,20 @@ private fun AppearanceColorsPage(
             )
         }
 
+        SectionLabel(if (previewingDark) "Dark Button & Accent Color" else "Light Button & Accent Color")
+        SettingsCard {
+            AccentColorPicker(
+                title = if (previewingDark) "Dark Accent" else "Light Accent",
+                surfacePreset = selectedSurface,
+                selectedAccent = selectedAccent,
+                isLightPreview = !previewingDark,
+                onSelect = { preset ->
+                    if (previewingDark) onDarkAccentPresetChange(preset)
+                    else onLightAccentPresetChange(preset)
+                },
+            )
+        }
+
         GlassButton(
             text = "Reset Default Colors",
             icon = Icons.Rounded.Palette,
@@ -582,11 +598,13 @@ private fun AppearanceColorsPage(
 @Composable
 private fun AppearanceFontsPage(
     contentPadding: PaddingValues,
+    uiStyle: JoyUiStyle,
     fontPreset: JoyFontPreset,
     onFontPresetChange: (JoyFontPreset) -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val defaultFont = if (uiStyle == JoyUiStyle.NOTHING) JoyFontPreset.DOTO else JoyFontPreset.SYSTEM
     val previewTypo = remember(fontPreset) { joyTypography(fontPreset) }
 
     SettingsSubPage(title = "Fonts", onBack = onBack, contentPadding = contentPadding) {
@@ -609,6 +627,15 @@ private fun AppearanceFontsPage(
                     color = colors.textSecondary,
                 )
             }
+        }
+
+        if (fontPreset != defaultFont) {
+            GlassButton(
+                text = "Reset Default Font (${defaultFont.title})",
+                icon = Icons.Rounded.TextFields,
+                onClick = { onFontPresetChange(defaultFont) },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         SectionLabel("Choose App Font (${JoyFontPreset.entries.size} styles)")
@@ -902,59 +929,174 @@ private fun NowPlayingLayoutPreview(
                 }
             }
 
-            NowPlayingArtworkStyle.POSTER_QUEUE -> {
+            NowPlayingArtworkStyle.CHARACTER -> {
                 Column(
                     modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Box(
                         modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(0.76f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFFFF8C32), Color(0xFFFF6A00)),
+                                ),
+                            )
+                            .border(
+                                1.dp,
+                                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.9f), Color(0xFFFF9238))),
+                                RoundedCornerShape(10.dp),
+                            ),
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.character_backpack),
+                            contentDescription = "Vibe Companion preview",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            listOf(5, 9, 13, 8, 11, 6).forEach { h ->
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.5.dp)
+                                        .height(h.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.9f)),
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(34.dp)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFF6A00)),
+                    )
+                }
+            }
+            NowPlayingArtworkStyle.RETRO_DECK -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF171819))
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.Bottom,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .height(26.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(cardFill)
-                            .border(0.6.dp, Color.White.copy(alpha = 0.30f), RoundedCornerShape(6.dp))
+                            .weight(1f)
+                            .padding(bottom = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        listOf(10, 18, 28, 36, 26, 16, 22).forEachIndexed { idx, h ->
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(h.dp)
+                                    .clip(RoundedCornerShape(1.dp))
+                                    .background(if (idx < 4) Color(0xFFE56414) else Color(0xFF0E7B7A)),
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFFB5A58E))
+                            .border(0.8.dp, Color(0xFF2B2825), RoundedCornerShape(4.dp)),
+                    )
+                }
+            }
+
+            NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFFEDE8DF))
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(24.dp)
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(Color(0xFFE65319)),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFF151515))
                             .padding(4.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(2.5.dp)
-                                .clip(CircleShape)
-                                .background(accent),
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color(0xFFE7E2D8)),
                         )
                     }
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .height(3.dp)
+                            .background(Color(0xFF2B2825)),
+                    )
+                }
+            }
+
+            NowPlayingArtworkStyle.CLEAR_CHROME -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF060709))
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xFF181C22))
+                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
+                            .padding(4.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1.1f)
-                                .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            repeat(4) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(mutedInk),
-                                )
-                            }
-                        }
                         Box(
                             modifier = Modifier
-                                .weight(0.9f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.85f), Color(0xFF1A1C24))))
-                                .border(0.6.dp, Color.White.copy(alpha = 0.32f), RoundedCornerShape(6.dp)),
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color(0xFFF3F4F6)),
                         )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(modifier = Modifier.size(13.dp).clip(CircleShape).background(accent))
+                            Box(modifier = Modifier.size(13.dp).clip(CircleShape).background(accent))
+                        }
                     }
                 }
             }

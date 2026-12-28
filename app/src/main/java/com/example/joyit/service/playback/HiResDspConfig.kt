@@ -52,10 +52,10 @@ enum class HiResPreset(
 data class HiResAudioState(
     /** True bypass of all JoyIT DSP processors & legacy platform audiofx. */
     val bitPerfectMode: Boolean = false,
-    /** Request 32-bit IEEE-754 float output from Media3 AudioSink (requires player restart to toggle). */
-    val preferFloatOutput: Boolean = true,
-    /** Prefer Jellyfin FFmpeg software decoder for lossless float precision on FLAC/ALAC/WAV/APE. */
-    val preferFfmpegDecoder: Boolean = true,
+    /** Request 32-bit IEEE-754 float output from Media3 AudioSink (opt-in; 16-bit PCM keeps Sonic/AudioFX widest compatibility). */
+    val preferFloatOutput: Boolean = false,
+    /** Prefer Jellyfin FFmpeg software decoder over platform MediaCodec (opt-in; fallback stays active for ALAC/APE). */
+    val preferFfmpegDecoder: Boolean = false,
     /** Apply TPDF dithering when outputting to 16-bit or 24-bit integer sinks. */
     val ditherEnabled: Boolean = true,
     /** Lookahead true-peak soft limiter (-0.3 dBFS ceiling). */
@@ -143,6 +143,7 @@ data class AudioPathInfo(
     val isHiResSource: Boolean
         get() = sourceSampleRateHz > 48_000 || sourceBitDepth > 16
 }
+
 /** Real-time lock-free output meter telemetry (polled only while UI is open). */
 data class HiResMeterState(
     val peakLeftDb: Float = -60f,

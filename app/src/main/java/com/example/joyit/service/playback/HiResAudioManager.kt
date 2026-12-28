@@ -27,6 +27,7 @@ private const val KEY_CROSSFEED = "crossfeed_preset"
 private const val KEY_STEREO_WIDTH = "stereo_width"
 private const val KEY_BALANCE = "stereo_balance"
 private const val KEY_USB_BIT_PERFECT = "usb_bit_perfect"
+private const val KEY_LEGACY_PIPELINE_V1 = "legacy_pipeline_restored_v1"
 
 /**
  * Owns JoyIT's 64-bit Hi-Res DSP state, persistence, [HiResAudioProcessor],
@@ -267,6 +268,13 @@ class HiResAudioManager @Inject constructor(
     }
 
     private fun loadSaved(): HiResAudioState {
+        if (!prefs.getBoolean(KEY_LEGACY_PIPELINE_V1, false)) {
+            prefs.edit()
+                .putBoolean(KEY_PREFER_FLOAT, false)
+                .putBoolean(KEY_PREFER_FFMPEG, false)
+                .putBoolean(KEY_LEGACY_PIPELINE_V1, true)
+                .apply()
+        }
         val baseBands = defaultHiResBands()
         val gains = prefs.getString(KEY_BANDS_GAIN, null)?.split(',')?.mapNotNull { it.toFloatOrNull() }.orEmpty()
         val qs = prefs.getString(KEY_BANDS_Q, null)?.split(',')?.mapNotNull { it.toFloatOrNull() }.orEmpty()
@@ -285,8 +293,8 @@ class HiResAudioManager @Inject constructor(
 
         return HiResAudioState(
             bitPerfectMode = prefs.getBoolean(KEY_BIT_PERFECT, false),
-            preferFloatOutput = prefs.getBoolean(KEY_PREFER_FLOAT, true),
-            preferFfmpegDecoder = prefs.getBoolean(KEY_PREFER_FFMPEG, true),
+            preferFloatOutput = prefs.getBoolean(KEY_PREFER_FLOAT, false),
+            preferFfmpegDecoder = prefs.getBoolean(KEY_PREFER_FFMPEG, false),
             ditherEnabled = prefs.getBoolean(KEY_DITHER, true),
             limiterEnabled = prefs.getBoolean(KEY_LIMITER, true),
             autoHeadroom = prefs.getBoolean(KEY_AUTO_HEADROOM, true),
@@ -302,6 +310,8 @@ class HiResAudioManager @Inject constructor(
             usbBitPerfectEnabled = prefs.getBoolean(KEY_USB_BIT_PERFECT, true),
         )
     }
+
     fun readMeter(): HiResMeterState = processor.readMeterSnapshot()
+
     fun resetPeakHold() = processor.resetPeakHold()
 }

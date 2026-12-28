@@ -113,6 +113,7 @@ class VoiceBoostManager @Inject constructor(
 ) {
     private val prefs = context.applicationContext.getSharedPreferences(VOICE_BOOST_PREFS, Context.MODE_PRIVATE)
     val processor: VoiceBoostAudioProcessor = VoiceBoostAudioProcessor()
+    val videoProcessor: VoiceBoostAudioProcessor = VoiceBoostAudioProcessor()
 
     private val _state = MutableStateFlow(loadSaved())
     val state: StateFlow<VoiceBoostState> = _state.asStateFlow()
@@ -156,10 +157,12 @@ class VoiceBoostManager @Inject constructor(
 
     fun setBypassed(bypassed: Boolean) {
         processor.setBypassed(bypassed)
+        videoProcessor.setBypassed(bypassed)
     }
 
     fun setBitPerfectBypass(bypassed: Boolean) {
         processor.setBitPerfectBypass(bypassed)
+        videoProcessor.setBitPerfectBypass(bypassed)
     }
 
     private fun updateCustom(candidate: VoiceBoostState) {
@@ -196,9 +199,19 @@ class VoiceBoostManager @Inject constructor(
     }
 
     private fun syncProcessor(state: VoiceBoostState) {
+        val voiceClarity = if (state.voiceClarity) 1.0f else 0.0f
+        val nightMode = if (state.nightMode) 1.0f else 0.0f
         processor.updateTargets(
-            voiceClarity = if (state.voiceClarity) 1.0f else 0.0f,
-            nightMode = if (state.nightMode) 1.0f else 0.0f,
+            voiceClarity = voiceClarity,
+            nightMode = nightMode,
+            soundClarity = state.soundClarity,
+            stereoWidth = state.stereoWidth,
+            bassBoost = state.bassBoost,
+            boostGain = state.boostMultiplier,
+        )
+        videoProcessor.updateTargets(
+            voiceClarity = voiceClarity,
+            nightMode = nightMode,
             soundClarity = state.soundClarity,
             stereoWidth = state.stereoWidth,
             bassBoost = state.bassBoost,

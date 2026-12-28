@@ -23,8 +23,8 @@ import androidx.compose.ui.zIndex
 import com.example.joyit.core.designsystem.components.GlassSegmentedControl
 import com.example.joyit.service.playback.EqualizerState
 
-private const val TAB_HIRES = 0
-private const val TAB_SYSTEM_EQ = 1
+private const val TAB_SYSTEM_EQ = 0
+private const val TAB_HIRES = 1
 
 /**
  * Side-by-side container allowing instant switching between JoyIT's
@@ -42,10 +42,10 @@ fun AudioEngineSheet(
     onEqReset: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    initialTab: Int = TAB_HIRES,
+    initialTab: Int = TAB_SYSTEM_EQ,
 ) {
     var selectedTab by rememberSaveable {
-        mutableIntStateOf(initialTab.coerceIn(TAB_HIRES, TAB_SYSTEM_EQ))
+        mutableIntStateOf(initialTab.coerceIn(TAB_SYSTEM_EQ, TAB_HIRES))
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -62,7 +62,10 @@ fun AudioEngineSheet(
                 .padding(top = panelTopClearance),
         ) { tab ->
             when (tab) {
-                TAB_HIRES -> HiResAudioPanel(onDismiss = onDismiss)
+                TAB_HIRES -> HiResAudioPanel(
+                    onDismiss = onDismiss,
+                    onSwitchToSystemEq = { selectedTab = TAB_SYSTEM_EQ },
+                )
                 else -> EqualizerPanel(
                     state = eqState,
                     onEnabledChange = onEqEnabledChange,
@@ -91,7 +94,7 @@ fun AudioEngineSheet(
                 .zIndex(2f),
         ) {
             GlassSegmentedControl(
-                options = listOf("Hi-Res 64-bit", "System EQ"),
+                options = listOf("System EQ", "Hi-Res 64-bit"),
                 selectedIndex = selectedTab,
                 onSelect = { selectedTab = it },
                 modifier = Modifier.fillMaxWidth(),

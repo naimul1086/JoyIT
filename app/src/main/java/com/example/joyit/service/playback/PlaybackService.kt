@@ -35,7 +35,6 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -288,12 +287,6 @@ class PlaybackService : MediaSessionService() {
         )
 
         val hiResPrefs = hiResManager.state.value
-        val bufferSizeProvider = DefaultAudioTrackBufferSizeProvider.Builder()
-            .setMinPcmBufferDurationUs(250_000)
-            .setMaxPcmBufferDurationUs(750_000)
-            .setPcmBufferMultiplicationFactor(4)
-            .build()
-
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
@@ -301,8 +294,7 @@ class PlaybackService : MediaSessionService() {
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(hiResPrefs.preferFloatOutput || enableFloatOutput)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioTrackBufferSizeProvider(bufferSizeProvider)
+                .setEnableAudioTrackPlaybackParams(hiResPrefs.preferFloatOutput || enableAudioTrackPlaybackParams)
                 .setAudioProcessors(
                     arrayOf(
                         hiResManager.processor,
@@ -345,6 +337,9 @@ class PlaybackService : MediaSessionService() {
             .setSeekForwardIncrementMs(10_000)
             .build()
         exoPlayer = player
+        hiResManager.setVideoPictureBypass(false)
+        vibeManager.setBypassed(false)
+        voiceBoostManager.setBypassed(false)
 
         player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         player.addAnalyticsListener(playerLogger)
@@ -609,6 +604,7 @@ class PlaybackService : MediaSessionService() {
         hiResManager.setVideoPictureBypass(false)
         val vibe = vibeManager.state.value
         vibeManager.setBypassed(false)
+        voiceBoostManager.setBypassed(false)
         if (vibe.isActive) {
             player.playbackParameters = PlaybackParameters(vibe.effectiveSpeed, vibe.effectivePitch)
             vibeWasApplied = true

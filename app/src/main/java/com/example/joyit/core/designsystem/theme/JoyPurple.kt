@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.lerp
 
 /**
  * ===================================================================================
- * 26 Curated Theme Presets for Liquid Glass, Solid Neumorph & Nothing UI.
+ * 27 Curated Theme Presets for Liquid Glass, Solid Neumorph & Nothing UI.
  * Can be picked independently for Light/Dark Surface AND Button/Accent Color.
  * ===================================================================================
  */
@@ -22,6 +22,15 @@ enum class JoyColorPreset(
     val darkSurfaceLabel: String,
     val accentLabel: String,
 ) {
+    HOODIE_ORANGE(
+        title = "Orange Hoodie",
+        subtitle = "Pure hoodie orange & crisp white",
+        previewLight = Color(0xFFFF6A00),
+        previewDark = Color(0xFFFF8826),
+        lightSurfaceLabel = "Orange White",
+        darkSurfaceLabel = "Orange Dark",
+        accentLabel = "Hoodie Orange",
+    ),
     NOTHING_RED(
         title = "Nothing Red",
         subtitle = "Minimalist monochrome & crimson",
@@ -508,6 +517,11 @@ object JoyPresetRegistry {
                 Color(0xFFFFEAD8), Color(0xFFFFF3E8), Color(0xFFFFFAF5),
                 Color(0xFFFFE4CE), Color(0xFFFCE2E6), Color(0xFFF2E2F8),
             )
+            JoyColorPreset.HOODIE_ORANGE -> Tuple9(
+                Color(0xFFFF6200), Color(0xFFFF8826), Color(0xFFFF7A18),
+                Color(0xFFFFF4EB), Color(0xFFFFFBF7), Color(0xFFFFFFFF),
+                Color(0xFFFFE9DA), Color(0xFFFFF5EE), Color(0xFFFFFFFF),
+            )
             JoyColorPreset.PEACH_VELVET -> Tuple9(
                 Color(0xFFE4876B), Color(0xFFF6A78E), Color(0xFFEC967B),
                 Color(0xFFFCEBE4), Color(0xFFFEF3EE), Color(0xFFFFF9F6),
@@ -587,6 +601,7 @@ object JoyPresetRegistry {
             JoyColorPreset.CORAL_STUDIO -> Color(0xFFE6E9EF)
             JoyColorPreset.ELECTRIC_BLUE -> Color(0xFFE6EAF3)
             JoyColorPreset.WARM_CREAM -> Color(0xFFEAE5DC)
+            JoyColorPreset.HOODIE_ORANGE -> Color(0xFFF3F3F5)
             JoyColorPreset.CLOUD_ICE -> Color(0xFFE1E8F2)
             JoyColorPreset.SAGE_MIST -> Color(0xFFE1EAE5)
             JoyColorPreset.VERMILION_STUDIO -> JoyVermilionTokens.Light.background
@@ -603,6 +618,7 @@ object JoyPresetRegistry {
             JoyColorPreset.CORAL_STUDIO,
             JoyColorPreset.ELECTRIC_BLUE,
             JoyColorPreset.WARM_CREAM,
+            JoyColorPreset.HOODIE_ORANGE,
             JoyColorPreset.CLOUD_ICE,
             JoyColorPreset.SAGE_MIST,
             JoyColorPreset.OBSIDIAN_SLATE,
@@ -800,6 +816,11 @@ object JoyPresetRegistry {
                 Color(0xFF472315), Color(0xFF291612), Color(0xFF17100E),
                 Color(0xFF612E19), Color(0xFF3E1F1A), Color(0xFF211316),
             )
+            JoyColorPreset.HOODIE_ORANGE -> Tuple9(
+                Color(0xFFFF6A00), Color(0xFFFF9238), Color(0xFFFF7A18),
+                Color(0xFF2E170A), Color(0xFF17110E), Color(0xFF0E0C0B),
+                Color(0xFF47210A), Color(0xFF21130D), Color(0xFF100E0D),
+            )
             JoyColorPreset.PEACH_VELVET -> Tuple9(
                 Color(0xFFE08568), Color(0xFFF5A990), Color(0xFFEB967A),
                 Color(0xFF422924), Color(0xFF261A1A), Color(0xFF161213),
@@ -881,6 +902,7 @@ object JoyPresetRegistry {
             JoyColorPreset.MIDNIGHT_INDIGO -> Color(0xFF1A1E2D)
             JoyColorPreset.DEEP_FOREST -> Color(0xFF19241E)
             JoyColorPreset.WARM_CREAM -> Color(0xFF25201D)
+            JoyColorPreset.HOODIE_ORANGE -> Color(0xFF191716)
             else -> lerp(Color(0xFF212224), midBg, 0.36f)
         }
         val neuCard = lerp(neuBase, Color.White, 0.042f)
@@ -893,6 +915,7 @@ object JoyPresetRegistry {
             JoyColorPreset.CORAL_STUDIO,
             JoyColorPreset.ELECTRIC_BLUE,
             JoyColorPreset.OBSIDIAN_SLATE,
+            JoyColorPreset.HOODIE_ORANGE,
             JoyColorPreset.NORDIC_STONE,
         )
 

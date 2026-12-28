@@ -6,11 +6,11 @@
 
 <p align="center">
   <strong>PLAY &nbsp;•&nbsp; WATCH &nbsp;•&nbsp; ENJOY</strong><br />
-  An offline-first Android audio &amp; video player with a triple UI design system, real-time audio DSP, offline lyrics studio, and built-in media conversion tools.
+  An offline-first Android audio &amp; video player with a triple UI design system, 6 Now Playing visual stages, 64-bit Hi-Res audio DSP, offline lyrics studio, and built-in media conversion tools.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.1.0-7C4DFF?style=flat-square" alt="Version 2.1.0" />
+  <img src="https://img.shields.io/badge/Version-2.2.0-7C4DFF?style=flat-square" alt="Version 2.2.0" />
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--36)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -24,23 +24,24 @@
 ## Table of Contents
 
 - [Overview](#overview)
-- [What's New in v2.1.0](#whats-new-in-v210)
+- [Screenshots](#screenshots)
+- [What's New in v2.2.0](#whats-new-in-v220)
 - [Features](#features)
-    - [Triple UI Design System & Theming](#triple-ui-design-system--theming)
-    - [Navigation & Interactive Shell](#navigation--interactive-shell)
-    - [Home Screen (Video Hub)](#home-screen-video-hub)
-    - [Albums (Video Folders & Playlists)](#albums-video-folders--playlists)
-    - [Audio Library](#audio-library)
-    - [Now Playing Stage](#now-playing-stage)
-    - [Real-Time Audio DSP & Sound Engine](#real-time-audio-dsp--sound-engine)
-    - [Offline Lyrics Studio](#offline-lyrics-studio)
-    - [Video Player](#video-player)
-    - [Subtitles](#subtitles)
-    - [Video-to-Audio Converter & Mode Export](#video-to-audio-converter--mode-export)
-    - [File Management, Playlists & Recycle Bin](#file-management-playlists--recycle-bin)
-    - [Sleep Timer](#sleep-timer)
-    - [Playback Service & Artwork Pipeline](#playback-service--artwork-pipeline)
-    - [Settings Hub](#settings-hub)
+  - [Triple UI Design System & Theming](#triple-ui-design-system--theming)
+  - [Navigation & Interactive Shell](#navigation--interactive-shell)
+  - [Home Screen (Video Hub)](#home-screen-video-hub)
+  - [Albums (Video Folders & Playlists)](#albums-video-folders--playlists)
+  - [Audio Library](#audio-library)
+  - [Now Playing Stage (6 Layouts)](#now-playing-stage-6-layouts)
+  - [Real-Time Audio DSP & 64-Bit Hi-Res Sound Engine](#real-time-audio-dsp--64-bit-hi-res-sound-engine)
+  - [Offline Lyrics Studio](#offline-lyrics-studio)
+  - [Video Player](#video-player)
+  - [Subtitles](#subtitles)
+  - [Video-to-Audio Converter & Mode Export](#video-to-audio-converter--mode-export)
+  - [File Management, Playlists & Recycle Bin](#file-management-playlists--recycle-bin)
+  - [Sleep Timer](#sleep-timer)
+  - [Playback Service & Artwork Pipeline](#playback-service--artwork-pipeline)
+  - [Settings Hub](#settings-hub)
 - [Tech Stack & Dependencies](#tech-stack--dependencies)
 - [Architecture & Persistence](#architecture--persistence)
 - [Project Structure](#project-structure)
@@ -55,18 +56,99 @@
 
 **JoyIT** (`com.example.joyit`) is a modern, 100% offline Android media player built with **Kotlin**, **Jetpack Compose**, **Material 3**, **Hilt**, **Room**, and **AndroidX Media3 (ExoPlayer)** with bundled **Jellyfin FFmpeg** decoding.
 
-It unites a full-featured local video player and an audiophile-friendly music player under **three switchable visual languages** (**Liquid Glass**, **Solid Neumorph**, and **Nothing UI**), complete with independent Light/Dark palettes, 15 font presets, real-time Audio Mode & Voice Boost DSP processors, a multi-band equalizer with live FFT spectrum, an offline `.lrc` lyrics studio, and an on-device MP3/M4A exporter — all with **zero `INTERNET` permission** declared in the app manifest.
+It unites a full-featured local video player and an audiophile-friendly music player under **three switchable visual languages** (**Liquid Glass**, **Solid Neumorph**, and **Nothing UI**), **six Now Playing visual stages** (from Vinyl & 3D CoverFlow to Vibe Companion, Retro Deck, Archive Tape, and Clear Chrome), **27 independent surface & accent color presets**, **15 font presets**, a **64-bit Hi-Res 10-band parametric EQ + BS2B Crossfeed engine**, Audio Mode & Voice Boost DSP processors, an offline `.lrc` lyrics studio, and an on-device MP3/M4A exporter — all with **zero `INTERNET` permission** declared in the app manifest.
 
 ---
 
-## What's New in v2.1.0
+## Screenshots
 
-- **Nothing UI & Dot-Matrix Typography:** Added the minimalist monochrome **Nothing UI** visual style along with real dot-matrix Google Fonts (**Doto**, **DotGothic16**, and **Codystar**). In Nothing UI, `Doto` automatically applies across all text styles (including video and audio titles) with boosted body weights for readability, while keeping your selected dot preset when chosen.
-- **Redesigned Home Screen:** Added a 3-tile overview strip (**Videos**, **Folders**, **Audio** with one-tap tab navigation), smart filter chips (**All**, **Recent**, **HD+**, and top 5 quick folders), a streamlined compact **Continue** carousel with remaining-time badges (removing the oversized hero card), `NEW` badges for videos added within 24 hours, and an audio-only device empty state with a direct shortcut to Audio.
-- **Redesigned Audio Screen & Search Bars:** Introduced a sleek sliding 4-tab strip (**Songs**, **Albums**, **Favorites**, **Playlists**), tab-aware search bars rebuilt cleanly across all three UI styles with focus-accented borders and single-line ellipsized placeholders, symmetrical **Play all** / **Shuffle** controls on Songs, inline custom album creation + sorting on Albums, playlist search filtering, and improved **Liquid Glass Dark Mode** contrast for song and video rows.
-- **Album & Folder Cover Fallbacks:** Upgraded `AudioArtworkLoader` and `MediaThumbnail` with multi-candidate fallback scanning for audio albums (including up to 40 fallback tracks in Album Detail) and video folders, audio-artwork fallback for audio-only video containers, bitmap validation, frame-0 fallback for sub-1-second clips, and a bounded 60-second miss cache.
-- **Universal Notifications & Playback:** Replaced OEM-specific wording with a universal **Notifications & Playback** settings page and updated notification channel metadata for all Android devices.
-- **Three Now Playing Layouts:** Switch between **Classic Stage**, **3D CoverFlow**, and **Poster & Queue** directly from Settings.
+### Triple UI Styles & Settings
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <strong>Liquid Glass (Purple)</strong><br />
+      <img src="screenshots/ui_liquid_glass.jpg" alt="Liquid Glass UI" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Solid Neumorph (Coral Studio)</strong><br />
+      <img src="screenshots/ui_solid_neumorph.jpg" alt="Solid Neumorph UI" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Nothing UI (Red &amp; Doto)</strong><br />
+      <img src="screenshots/ui_nothing.jpg" alt="Nothing UI" width="240" />
+    </td>
+  </tr>
+</table>
+
+### Now Playing Visual Stages (6 Layouts)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <strong>Classic Stage</strong><br />
+      <img src="screenshots/np_classic.jpg" alt="Classic Stage" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>3D CoverFlow</strong><br />
+      <img src="screenshots/np_coverflow.jpg" alt="3D CoverFlow" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Vibe Companion</strong><br />
+      <img src="screenshots/np_vibe_companion.jpg" alt="Vibe Companion" width="240" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <strong>Retro Deck</strong><br />
+      <img src="screenshots/np_retro_deck.jpg" alt="Retro Deck" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Archive Tape</strong><br />
+      <img src="screenshots/np_archive_tape.jpg" alt="Archive Tape" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Clear Chrome</strong><br />
+      <img src="screenshots/np_clear_chrome.jpg" alt="Clear Chrome" width="240" />
+    </td>
+  </tr>
+</table>
+
+### Audio Engine DSP, Library & Video Player
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <strong>System EQ &amp; Hi-Res 64-Bit DSP</strong><br />
+      <img src="screenshots/audio_engine_dsp.jpg" alt="Audio Engine & Hi-Res 64-bit DSP" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Colors, Accents &amp; Fonts</strong><br />
+      <img src="screenshots/settings_colors_fonts.jpg" alt="Settings Colors & Fonts" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Video Player &amp; Subtitles</strong><br />
+      <img src="screenshots/video_player.jpg" alt="Video Player" width="240" />
+    </td>
+  </tr>
+</table>
+
+---
+
+## What's New in v2.2.0
+
+- **Six Now Playing Visual Stages:** Expanded Now Playing with four new interactive decks alongside **Classic Stage** and **3D CoverFlow**:
+  - **Vibe Companion:** Animated headphone character synced to live beat & equalizer energy, with interactive frosted control dock adapted cleanly for Liquid Glass Dark, Solid Neumorph, and Nothing UI.
+  - **Retro Deck:** Vintage cassette transport deck with sunset multi-band live spectrum waveform.
+  - **Archive Tape:** Minimalist cream studio cassette poster & technical track spec sheet.
+  - **Clear Chrome:** Transparent vertical cassette shell with animated tape reels.
+- **Audio Engine Sheet (System EQ + Hi-Res 64-Bit DSP):** Unified two-tab **Audio Engine** modal defaulting to **System EQ** with instant toggle to **Hi-Res 64-bit** — featuring a 10-band biquad parametric EQ (`31 Hz – 16 kHz`), Bauer **BS2B Crossfeed**, bass/treble shelf knobs, stereo width, L/R balance, auto-headroom preamp, lookahead peak limiter, TPDF dithering, Android 14+ USB DAC bit-perfect routing, and a live signal-path & peak-meter inspector.
+- **Per-Style Isolated Theme & Font Memory:** Each UI style now stores and recalls its own default palette and font independently without leaking between modes:
+  - **Liquid Glass:** Defaults to **Purple** (`ROYAL_VIOLET`) + `System Default`
+  - **Solid Neumorph:** Defaults to **Coral Studio** (`CORAL_STUDIO`) + `System Default`
+  - **Nothing UI:** Defaults to **Nothing Red** (`NOTHING_RED`) + **Doto**
+- **Surface + Accent Customization & Custom Fonts Everywhere:** Restored independent **Background Surface** and **Button & Accent Color** pickers for both Light and Dark modes (`27` presets including `Orange Hoodie` and `Vermilion`), unlocked all `15` fonts across all three UI styles (including Nothing UI), and added a one-tap **Reset Default Font** button in Settings.
+- **Redesigned Home, Audio & Artwork Fallbacks:** Overview strip (`Videos`, `Folders`, `Audio`), smart filter chips (`All`, `Recent`, `HD+`, top 5 folders), compact **Continue** carousel, sliding 4-tab Audio bar, tab-aware search, multi-candidate album/folder thumbnail fallback scanning, and universal **Notifications & Playback** setup page.
 
 ---
 
@@ -75,16 +157,16 @@ It unites a full-featured local video player and an audiophile-friendly music pl
 ### Triple UI Design System & Theming
 
 - **Three Visual Styles (`JoyUiStyle`):**
-    - **Liquid Glass:** Frosted translucent surfaces, specular rims, directional sheen brushes, and AGSL `RuntimeShader` / `RenderEffect` refraction styling on Android 13+ (API 33+).
-    - **Solid Neumorph** *(default)*: Tactile elevated matte surfaces with directional light/dark shadows.
-    - **Nothing UI:** Minimalist monochrome dot-matrix grid, crisp `1.dp` hairline borders, and `// UPPERCASE` section headers.
+  - **Liquid Glass:** Frosted translucent surfaces, specular rims, directional sheen brushes, and AGSL `RuntimeShader` / `RenderEffect` refraction styling on Android 13+ (API 33+). Default palette: **Purple**; default font: **System Default**.
+  - **Solid Neumorph** *(default)*: Tactile elevated matte surfaces with directional light/dark shadows. Default palette: **Coral Studio**; default font: **System Default**.
+  - **Nothing UI:** Minimalist monochrome dot-matrix grid, crisp `1.dp` hairline borders, and `// UPPERCASE` section headers. Default palette: **Nothing Red**; default font: **Doto**.
+- **Independent Per-Style Persistence:** Switching between Liquid Glass, Solid Neumorph, and Nothing UI cleanly loads each mode's own default or saved surface, accent, and font without carrying colors over from the previous mode.
 - **Theme Modes (`ThemeMode`):** **Light**, **Dark**, and **System** *(default)*, plus an interactive pull-cord theme switcher (`ThemePullBulb`).
-- **25 Color Presets (`JoyColorPreset`):** Configure **Light** and **Dark** background surfaces **independently** from button/accent colors, with one-tap style-aware reset (`Nothing Red` for Nothing UI, `Coral Studio` for Solid Neumorph, `Purple` for Liquid Glass).
-    - *Full list:* `Nothing Red`, `Coral Studio`, `Electric Blue`, `Lavender`, `Purple`, `Periwinkle`, `Ocean Blue`, `Sky Cyan`, `Mint`, `Tangerine`, `Peach`, `Rose`, `Ruby Red`, `Gold`, `Pure B&W`, `Warm Cream`, `Cloud`, `Soft Sage`, `Obsidian`, `Midnight`, `Deep Pine`, `Magenta`, `Copper`, `Teal`, `Nordic`.
-- **15 Font Presets (`JoyFontPreset`):** Powered by **System Default** plus 14 downloadable Google Fonts fetched lazily via Google Play Services (`com.google.android.gms.fonts`), complete with a **Live Preview** in Settings:
-    - *Dot-matrix:* `Doto (Nothing Dot)`, `DotGothic16`, `Codystar`
-    - *Sans / Display / Mono:* `System Default`, `Inter`, `Roboto`, `Poppins`, `Montserrat`, `Nunito`, `Lato`, `Outfit`, `Manrope`, `Space Grotesk`, `DM Sans`, `Space Mono`
-    - When **Nothing UI** is active with a non-dot preset selected, typography automatically switches to `Doto` across every `JoyTypography` slot with heavier `Medium`/`SemiBold` weights on body text for crisp small-label legibility.
+- **27 Color Presets (`JoyColorPreset`):** Configure **Light** and **Dark** background surfaces **independently** from **Button & Accent Colors**, with style-aware one-tap reset:
+  - *Full list:* `Orange Hoodie`, `Nothing Red`, `Vermilion`, `Coral Studio`, `Electric Blue`, `Lavender`, `Purple`, `Periwinkle`, `Ocean Blue`, `Sky Cyan`, `Mint`, `Tangerine`, `Peach`, `Rose`, `Ruby Red`, `Gold`, `Pure B&W`, `Warm Cream`, `Cloud`, `Soft Sage`, `Obsidian`, `Midnight`, `Deep Pine`, `Magenta`, `Copper`, `Teal`, `Nordic`.
+- **15 Font Presets (`JoyFontPreset`):** Powered by **System Default** plus 14 downloadable Google Fonts fetched lazily via Google Play Services (`com.google.android.gms.fonts`), freely selectable across all three UI styles with a **Live Preview** and **Reset Default Font** button in Settings:
+  - *Dot-matrix:* `Doto (Nothing Dot)`, `DotGothic16`, `Codystar`
+  - *Sans / Display / Mono:* `System Default`, `Inter`, `Roboto`, `Poppins`, `Montserrat`, `Nunito`, `Lato`, `Outfit`, `Manrope`, `Space Grotesk`, `DM Sans`, `Space Mono`
 
 ### Navigation & Interactive Shell
 
@@ -113,21 +195,32 @@ It unites a full-featured local video player and an audiophile-friendly music pl
 - **Four Sub-Tabs:** Smooth sliding `AudioTabStrip` switching between **Songs**, **Albums**, **Favorites**, and **Playlists**.
 - **Tab-Aware Search:** Rebuilt pill/hairline search bar with contextual placeholders and live filtering across songs, albums, favorites, and playlists.
 - **Quick Controls:**
-    - **Songs:** Symmetrical **Play all** and **Shuffle** buttons, section counter, and sort menu (`Name`, `Date added`, `Duration`, `Size`).
-    - **Albums:** Inline **New** button to create custom audio albums alongside the sort menu, plus a rich `AlbumDetailScreen` displaying album artwork (with up to 40 fallback cover candidates) and track list.
-    - **Favorites:** Inline **Shuffle** action and quick favorite management.
-    - **Playlists:** Create, rename, delete, search, and open dedicated audio playlists.
+  - **Songs:** Symmetrical **Play all** and **Shuffle** buttons, section counter, and sort menu (`Name`, `Date added`, `Duration`, `Size`).
+  - **Albums:** Inline **New** button to create custom audio albums alongside the sort menu, plus a rich `AlbumDetailScreen` displaying album artwork (with up to 40 fallback cover candidates) and track list.
+  - **Favorites:** Inline **Shuffle** action and quick favorite management.
+  - **Playlists:** Create, rename, delete, search, and open dedicated audio playlists.
 
-### Now Playing Stage
+### Now Playing Stage (6 Layouts)
 
-- **Three Switchable Layouts (`NowPlayingArtworkStyle`):**
-    1. **Classic Stage** *(default)* — Vinyl-style artwork disc with circular progress ring and centered transport controls.
-    2. **3D CoverFlow** — Fanned 3D album cards powered by `HorizontalPager` with a floating action dock.
-    3. **Poster & Queue** — Top player card paired with an inline queue and hero poster.
+- **Six Switchable Layouts (`NowPlayingArtworkStyle`):**
+  1. **Classic Stage** *(default)* — Vinyl artwork disc with circular progress ring and centered controls.
+  2. **3D CoverFlow** — Fanned 3D album cards powered by `HorizontalPager` with a floating action dock.
+  3. **Vibe Companion** — Animated headphone character synced to beat energy with an adaptive frosted/neumorphic/monochrome control dock.
+  4. **Retro Deck** — Classic cassette deck aesthetic with sunset live multi-band waveform.
+  5. **Archive Tape** — Minimalist cream cassette poster & track spec sheet.
+  6. **Clear Chrome** — Transparent vertical cassette chassis with live rotating tape reels.
 - **Dynamic Atmosphere:** Smoothly animates background tinting extracted from the active track's artwork (`ArtworkTint`) alongside 28-band animated equalizer/FFT spectrum bars.
-- **Controls & Gestures:** Swipe down to dismiss, shuffle/repeat/favorite controls, quick-tool pills (**Voice & Boost**, **Lyrics / Show Cover**), and a bottom dock for **Queue**, **Mode** (Audio Mode), **EQ**, **Sleep Timer**, and a one-tap **Video** return button whenever playing a video in audio mode.
+- **Controls & Gestures:** Swipe down to dismiss, shuffle/repeat/favorite controls, quick-tool pills (**Voice & Boost**, **Lyrics / Show Cover**), and a bottom dock for **Queue**, **Mode** (Audio Mode), **EQ** (System EQ + Hi-Res 64-bit DSP), **Sleep Timer**, and a one-tap **Video** return button whenever playing a video in audio mode.
 
-### Real-Time Audio DSP & Sound Engine
+### Real-Time Audio DSP & 64-Bit Hi-Res Sound Engine
+
+#### Audio Engine (`AudioEngineSheet` — System EQ & Hi-Res 64-Bit DSP)
+
+- **System Equalizer (`EqualizerManager` — default tab):** Connects to Android's native `Equalizer` (millibel precision), `BassBoost` (`0–1000`), and `Virtualizer` (`0–1000`) with device presets, custom manual curves, hardware/OS availability checks, and optional **28-band live FFT spectrum** via Android's `Visualizer` API.
+- **Hi-Res 64-Bit DSP (`HiResAudioManager` & `HiResAudioProcessor`):** Custom 64-bit double-precision DSP chain inside Media3's `DefaultAudioSink`:
+  - **10-Band Parametric EQ:** ISO octave centers (`31 Hz`, `62 Hz`, `125 Hz`, `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, `8 kHz`, `16 kHz`) using Low-Shelf, Peaking, and High-Shelf biquad filters.
+  - **9 Built-In Presets:** `Flat`, `Warm Hi-Fi`, `Clean Bass`, `Vocal Studio`, `Acoustic Air`, `Rock Punch`, `V-Shape Hi-Fi`, `Late Night`, and `Custom`.
+  - **Tone, Spatial & Output Chain:** Poweramp-style Bass (`90 Hz`) & Treble (`10 kHz`) shelves (`-12..+12 dB`), **BS2B Crossfeed** (`Off`, `Natural 700 Hz / 4.5 dB`, `Chu Moy 700 Hz / 6.0 dB`, `Jan Meier 650 Hz / 9.5 dB`), stereo width (`0%–160%`), L/R balance, auto-headroom preamp, lookahead true-peak soft limiter (`-0.3 dBFS`), TPDF dithering, optional 32-bit float / Jellyfin FFmpeg preference, Android 14+ USB DAC bit-perfect routing (`BitPerfectOutputManager`), true DSP bypass (**Bit-Perfect Mode**), and live `AudioPathInfo` + peak-meter telemetry.
 
 #### Audio Mode (`AudioVibeManager` — `LofiReverbAudioProcessor`)
 
@@ -157,21 +250,14 @@ Custom `BaseAudioProcessor` supporting dialogue enhancement, dynamic night-mode 
 | **Max Loud** | On | Off | `50%` | `45%` | `20%` | `+200%` |
 | **Custom** | Manual | Manual | `0–100%` | `0–100%` | `0–100%` | `+0–200%` |
 
-#### Equalizer & Live Spectrum (`EqualizerManager`)
-
-- Connects to Android's native `Equalizer` (millibel precision), `BassBoost` (`0–1000`), and `Virtualizer` (`0–1000`) tied to the active audio session.
-- Supports all device-provided presets plus custom manual band curves persisted automatically.
-- Gracefully checks hardware/OS effect support and surfaces plain-language notices if an effect is unavailable on a device.
-- Optional **28-band live FFT spectrum** via Android's `Visualizer` API (enabled when audio permission is granted).
-
 ### Offline Lyrics Studio
 
 - **Automatic Resolution Priority (`OfflineLyricsRepository`):**
-    1. Custom saved lyrics stored internally per track.
-    2. Sibling `.lrc` file beside the audio file.
-    3. Embedded tags: **ID3v2** (`USLT` & `SYLT`) for `MP3` / `WAV`, **MP4** atoms for `M4A` / `MP4` / `AAC` / `ALAC`, **FLAC** blocks, and **Vorbis comments** for `OGG` / `OPUS`.
-    4. Device-wide `MediaStore` `.lrc` title match.
-    5. `MediaMetadataRetriever` fallback.
+  1. Custom saved lyrics stored internally per track.
+  2. Sibling `.lrc` file beside the audio file.
+  3. Embedded tags: **ID3v2** (`USLT` & `SYLT`) for `MP3` / `WAV`, **MP4** atoms for `M4A` / `MP4` / `AAC` / `ALAC`, **FLAC** blocks, and **Vorbis comments** for `OGG` / `OPUS`.
+  4. Device-wide `MediaStore` `.lrc` title match.
+  5. `MediaMetadataRetriever` fallback.
 - **Import & Editing:** Built-in device lyrics scanner (with best-match ranking) and system file picker supporting `.lrc`, `.srt`, `.vtt`, `.ass`, `.ssa`, and `.txt`, plus an inline **Paste / Edit** dialog.
 - **Tap-to-Sync & Timing:** Stamp timestamps live line-by-line on plain-text lyrics (saved as UTF-8 `.lrc`), nudge sync offset in **`±0.5s`** steps (persisted per track, tap badge to reset), re-sync anytime, or reset custom lyrics with one tap.
 
@@ -188,37 +274,37 @@ Custom `BaseAudioProcessor` supporting dialogue enhancement, dynamic night-mode 
   | **Horizontal drag** | Scrub seek position (committed cleanly on finger lift) |
 
 - **Playback & Display Controls:**
-    - **Playback Speed:** `0.5x`, `0.75x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x` — remembered **per video**.
-    - **Screen Fit:** `Fit`, `Crop to fill`, and `Stretch`.
-    - **Rotation Lock Cycle:** `Auto rotate` (sensor-based even when system auto-rotate is off), `Landscape locked`, and `Portrait locked`.
-    - **Screen Lock:** Locks all gestures behind a tap-to-reveal unlock control.
-    - **Picture-in-Picture (PiP):** Native Android PiP support declared on `MainActivity`.
-    - **Video Queue Panel:** View up-next videos, jump to any item, remove entries, and toggle shuffle/repeat.
-    - **Tracks, DSP & Actions:** Multi-audio track selector, **Voice & Boost**, **Equalizer**, **Sleep Timer**, **Play as audio** (seamless handoff to background playback), **Convert to audio**, **Copy / Move**, **Video info**, and **Delete**.
-    - **Decoding & Focus:** Uses `DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON` with Jellyfin FFmpeg software decoding fallback, `SeekParameters.CLOSEST_SYNC`, audio focus handling, and automatic pause when headphones disconnect (`handleAudioBecomingNoisy`).
+  - **Playback Speed:** `0.5x`, `0.75x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x` — remembered **per video**.
+  - **Screen Fit:** `Fit`, `Crop to fill`, and `Stretch`.
+  - **Rotation Lock Cycle:** `Auto rotate` (sensor-based even when system auto-rotate is off), `Landscape locked`, and `Portrait locked`.
+  - **Screen Lock:** Locks all gestures behind a tap-to-reveal unlock control.
+  - **Picture-in-Picture (PiP):** Native Android PiP support declared on `MainActivity`.
+  - **Video Queue Panel:** View up-next videos, jump to any item, remove entries, and toggle shuffle/repeat.
+  - **Tracks, DSP & Actions:** Multi-audio track selector, **Voice & Boost**, **Audio Engine (System EQ + Hi-Res 64-bit DSP)**, **Sleep Timer**, **Play as audio** (seamless handoff to background playback), **Convert to audio**, **Copy / Move**, **Video info**, and **Delete**.
+  - **Decoding & Focus:** Uses `DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON` with Jellyfin FFmpeg software decoding fallback, `SeekParameters.CLOSEST_SYNC`, audio focus handling, and automatic pause when headphones disconnect (`handleAudioBecomingNoisy`).
 
 ### Subtitles
 
 - **Sources (`DeviceSubtitleScanner`):** Switch embedded subtitle tracks, scan the device automatically with title-token **best-match** ranking, or pick any file via the system file picker.
 - **Supported Formats:** `.srt`, `.vtt`, `.ass`, `.ssa`, `.ttml`, `.xml`, `.dfxp`, `.sbv`, `.lrc`.
 - **Live-Previewed Styling (`SubtitlePrefs`):**
-    - **Size:** `S`, `M` *(default)*, `L`, `XL`
-    - **Color:** `Theme` *(default)*, `White`, `Yellow`, `Cyan`, `Purple`, `Rose`, `Mint`, `Gray`
-    - **Background:** `None`, `Outline` *(default)*, `Box`
-    - **Position:** `Low`, `Normal` *(default)*, `High`
+  - **Size:** `S`, `M` *(default)*, `L`, `XL`
+  - **Color:** `Theme` *(default)*, `White`, `Yellow`, `Cyan`, `Purple`, `Rose`, `Mint`, `Gray`
+  - **Background:** `None`, `Outline` *(default)*, `Box`
+  - **Position:** `Low`, `Normal` *(default)*, `High`
 
 ### Video-to-Audio Converter & Mode Export
 
 - **Capabilities (`AudioConverter` & `ConvertService`):** Extract audio from videos or export any song/video with its active **Audio Mode** DSP mix (speed, pitch, reverb, warmth) baked in. Runs in a dedicated foreground service (`dataSync`) with a live, cancellable status overlay.
 - **Output Location & Limit:** Saved via `MediaStore` to `Music/JoyIT/Audios` (supports source files up to **1 GB**).
 - **Export Formats (`AudioExportFormat`):**
-    - **MP3** *(default)* — `128 kbps`, `192 kbps` *(default)*, or `320 kbps` via a `jump3r` PCM encoding pipeline (`Mp3ExportPipeline`), with `Id3TagWriter` embedding **ID3v2.3** UTF-16 `TIT2` (title), `TPE1` (artist), `TALB` (album), and JPEG `APIC` cover art.
-    - **M4A** — Fast AAC export powered by **Media3 Transformer**.
+  - **MP3** *(default)* — `128 kbps`, `192 kbps` *(default)*, or `320 kbps` via a `jump3r` PCM encoding pipeline (`Mp3ExportPipeline`), with `Id3TagWriter` embedding **ID3v2.3** UTF-16 `TIT2` (title), `TPE1` (artist), `TALB` (album), and JPEG `APIC` cover art.
+  - **M4A** — Fast AAC export powered by **Media3 Transformer**.
 
 ### File Management, Playlists & Recycle Bin
 
 - **Media Actions (`MediaActionsHost` & `MediaFileManager`):** Supports both single-item action sheets and multi-select batch operations (with Select All):
-    - **Play**, **Convert to audio** (videos), **Save as mode (Lo-fi / Slowed)**, **Add / Remove favorite**, **Add / Remove from playlist**, **Copy / Move** (including creating new destination folders), **Share**, **Rename**, **Delete**, and **File details**.
+  - **Play**, **Convert to audio** (videos), **Save as mode (Lo-fi / Slowed)**, **Add / Remove favorite**, **Add / Remove from playlist**, **Copy / Move** (including creating new destination folders), **Share**, **Rename**, **Delete**, and **File details**.
 - **Custom Folders & Albums:** Create, rename, and delete custom video folders and audio albums; rename device video folders and audio albums.
 - **Recycle Bin (`RecycleBinScreen`):** On **Android 11+ (API 30+)**, deleted videos and songs move to Android's trash for **30 days** with per-item days-remaining badges, multi-select **Restore** / **Delete forever**, and **Empty bin**. On Android 8–10, deletions are performed permanently with confirmation.
 
@@ -230,12 +316,12 @@ Custom `BaseAudioProcessor` supporting dialogue enhancement, dynamic night-mode 
 
 ### Playback Service & Artwork Pipeline
 
-- **`PlaybackService`:** Exported `MediaSessionService` & `MediaBrowserService` (`foregroundServiceType="mediaPlayback"`) paired with `MediaButtonReceiver` for universal Android media notifications (`joyit_playback`), lock-screen controls, and headset/Bluetooth buttons. Chains `AudioVibeManager.processor` and `VoiceBoostManager.processor` inside `DefaultAudioSink`, handles audio focus, local wake lock, noisy-audio pause, decoder fallback, and Jellyfin FFmpeg extension renderers.
+- **`PlaybackService`:** Exported `MediaSessionService` & `MediaBrowserService` (`foregroundServiceType="mediaPlayback"`) paired with `MediaButtonReceiver` for universal Android media notifications (`joyit_playback`), lock-screen controls, and headset/Bluetooth buttons. Chains `HiResAudioManager.processor`, `AudioVibeManager.processor`, and `VoiceBoostManager.processor` inside `DefaultAudioSink`, handles audio focus, local wake lock, noisy-audio pause, decoder fallback, and Jellyfin FFmpeg extension renderers.
 - **`AudioArtworkLoader` & `MediaThumbnail`:** Resolves artwork in order — saved converted cover → Android 10+ `ContentResolver.loadThumbnail` → embedded metadata picture → `MediaStore` album art URI (deduplicated across fallback scans) → video frame — validates decoded bitmaps, caches misses for **60 seconds** (capped at **600 entries**), and falls back to frame `0` when extracting thumbnails from sub-1-second videos.
 
 ### Settings Hub
 
-- **Appearance:** UI Style, Theme Mode, Colors & Accents (independent Light/Dark surfaces & accents + reset), Fonts (15 presets with live preview), and Now Playing Layout (3 styles).
+- **Appearance:** UI Style, Theme Mode, Colors & Accents (per-style independent Light/Dark surfaces & accents + reset), Fonts (15 presets with live preview & per-style reset), and Now Playing Layout (6 visual stages).
 - **Library:** Default sort field, sort order (ascending/descending), and Grid/List layout for videos and folders.
 - **Notifications & Playback:** Live playback/session status, lock screen & background playback status, and device setup shortcuts.
 - **Recycle bin:** Restore or permanently erase trashed media.
@@ -268,11 +354,11 @@ Custom `BaseAudioProcessor` supporting dialogue enhancement, dynamic night-mode 
 JoyIT follows a single-module **MVVM** architecture with **unidirectional `StateFlow`**, clean layer separation (`core`, `data`, `di`, `domain`, `feature`, `service`), and constructor injection via **Hilt**:
 
 - **Room Database (`JoyDatabase`, version `2`, `exportSchema = true`):**
-    - **Entities:** `MediaHistoryEntity`, `PlaybackPositionEntity`, `FavoriteEntity`, `PlaylistEntity`, `PlaylistItemEntity`.
-    - **DAOs:** `HistoryDao`, `PlaybackPositionDao`, `FavoriteDao`, `PlaylistDao`.
-    - **Migrations:** Exported under `app/schemas/` with `MIGRATION_1_2` adding `type TEXT NOT NULL DEFAULT 'AUDIO'` to `playlists` to separate audio and video playlists. Destructive migration is intentionally disabled so user data is never wiped silently.
-- **Jetpack DataStore Preferences (`PreferencesRepositoryImpl`):** Stores UI style, theme mode, font preset, Now Playing layout, independent Light/Dark theme & accent presets, library/album/audio sort & grid preferences, subtitle styling, and permission-prompt state.
-- **Scoped `SharedPreferences`:** Stores lightweight DSP & playback helpers (Equalizer curves, Audio Mode vibe state, Voice Boost state, per-track lyrics sync offsets, per-video playback speeds, and onboarding completion).
+  - **Entities:** `MediaHistoryEntity`, `PlaybackPositionEntity`, `FavoriteEntity`, `PlaylistEntity`, `PlaylistItemEntity`.
+  - **DAOs:** `HistoryDao`, `PlaybackPositionDao`, `FavoriteDao`, `PlaylistDao`.
+  - **Migrations:** Exported under `app/schemas/` with `MIGRATION_1_2` adding `type TEXT NOT NULL DEFAULT 'AUDIO'` to `playlists` to separate audio and video playlists. Destructive migration is intentionally disabled so user data is never wiped silently.
+- **Jetpack DataStore Preferences (`PreferencesRepositoryImpl`):** Stores UI style, theme mode, Now Playing layout, **per-style** font presets and independent Light/Dark surface & accent presets (`glass` / `neumorph` / `nothing`), library/album/audio sort & grid preferences, subtitle styling, and permission-prompt state.
+- **Scoped `SharedPreferences`:** Stores lightweight DSP & playback helpers (Hi-Res 64-bit DSP config, Equalizer curves, Audio Mode vibe state, Voice Boost state, per-track lyrics sync offsets, per-video playback speeds, and onboarding completion).
 - **Android `MediaStore`:** Primary source of truth for scanning on-device audio, videos, folders, subtitles, `.lrc` files, trash (API 30+), and exported audio.
 
 ---
@@ -281,6 +367,7 @@ JoyIT follows a single-module **MVVM** architecture with **unidirectional `State
 
 ```text
 JoyIT/
+├── screenshots/                      # Showcase screenshots displayed in README
 ├── app/
 │   ├── build.gradle.kts
 │   ├── proguard-rules.pro
@@ -290,6 +377,7 @@ JoyIT/
 │   └── src/main/
 │       ├── AndroidManifest.xml
 │       ├── ic_launcher-playstore.png
+│       ├── assets/character_vibe/    # Animated companion character frames
 │       ├── java/com/example/joyit/
 │       │   ├── JoyItApplication.kt
 │       │   ├── MainActivity.kt
@@ -300,7 +388,7 @@ JoyIT/
 │       │   │   │   ├── glass/        # Liquid Glass components & AGSL RuntimeShader surfaces
 │       │   │   │   ├── neumorph/     # Solid Neumorph components & shadow modifiers
 │       │   │   │   ├── nothing/      # Nothing UI components & dot-matrix modifiers
-│       │   │   │   └── theme/        # JoyTheme, JoyColors, JoyPurple (25 presets), JoyType (15 fonts), JoyShapes
+│       │   │   │   └── theme/        # JoyTheme, JoyColors, JoyPurple (27 presets), JoyType (15 fonts), JoyShapes
 │       │   │   ├── image/            # AudioArtworkLoader, fallback scanning & miss cache
 │       │   │   ├── navigation/       # JoyApp, JoyNavHost, JoyRoutes, JoyTab
 │       │   │   ├── permission/       # MediaPermissions, MediaAccessTracker, MainAccessCard
@@ -309,7 +397,7 @@ JoyIT/
 │       │   │   ├── files/            # MediaFileManager (copy/move/rename/trash/custom folders)
 │       │   │   ├── local/
 │       │   │   │   ├── database/     # JoyDatabase, Migrations, DAOs & Entities
-│       │   │   │   └── datastore/    # PreferencesRepositoryImpl
+│       │   │   │   └── datastore/    # PreferencesRepositoryImpl (per-style theme & font keys)
 │       │   │   ├── lyrics/           # OfflineLyricsRepository (LRC/SRT/VTT + embedded tag parsers)
 │       │   │   ├── mediastore/       # MediaStoreDataSource
 │       │   │   ├── repository/       # MediaRepositoryImpl, UserDataRepositoryImpl
@@ -321,10 +409,10 @@ JoyIT/
 │       │   ├── feature/
 │       │   │   ├── albums/           # AlbumsScreen, FolderDetailScreen & AlbumComponents
 │       │   │   ├── audio/            # AudioScreen, AlbumDetailScreen, AudioComponents & NotificationGate
-│       │   │   ├── equalizer/        # EqualizerPanel & EqualizerViewModel
+│       │   │   ├── equalizer/        # AudioEngineSheet, EqualizerPanel, HiResAudioPanel & ViewModels
 │       │   │   ├── files/            # MediaActionsHost, MediaActionsController & dialogs
 │       │   │   ├── home/             # HomeScreen, HomeFeatured, HomeComponents & LibraryControls
-│       │   │   ├── nowplaying/       # NowPlayingScreen, 3 layouts, AudioModePanel, Lyrics Studio & ArtworkTint
+│       │   │   ├── nowplaying/       # NowPlayingScreen, 6 layouts (Classic/CoverFlow/Vibe/Retro/Archive/Chrome), AudioModePanel & Lyrics Studio
 │       │   │   ├── onboarding/       # 2-step first-run OnboardingOverlay
 │       │   │   ├── player/           # VideoPlayerScreen, gestures, controls, menus, panels, queue, VoiceBoost & SleepTimer reminder
 │       │   │   ├── playlists/        # Audio & Video playlist UIs, pickers & ViewModels
@@ -333,8 +421,8 @@ JoyIT/
 │       │   │   └── splash/           # Animated Compose SplashScreen
 │       │   └── service/
 │       │       ├── convert/          # ConvertService, AudioConverter, Mp3ExportPipeline, Id3TagWriter & format picker
-│       │       └── playback/         # PlaybackService, AudioVibeManager, VoiceBoostManager, EqualizerManager, SleepTimerManager & queue helpers
-│       └── res/                      # Drawables, mipmaps, font_certs.xml, themes, colors & backup rules
+│       │       └── playback/         # PlaybackService, HiResAudioManager/Processor, BitPerfectOutputManager, AudioVibeManager, VoiceBoostManager, EqualizerManager, SleepTimerManager & queue helpers
+│       └── res/                      # Drawables (character art, logos), mipmaps, font_certs.xml, themes, colors & backup rules
 ├── gradle/
 │   ├── gradle-daemon-jvm.properties
 │   ├── libs.versions.toml
@@ -405,9 +493,9 @@ JoyIT does **not** declare `android.permission.INTERNET` — it makes no network
 ## Credits & Author
 
 - **Creator & Android Developer:** **MD Naimul Islam**
-    - GitHub: [@naimul1086](https://github.com/naimul1086)
-    - LinkedIn: [naimul1086](https://linkedin.com/in/naimul1086/)
-    - LeetCode: [Naimul_1086](https://leetcode.com/u/Naimul_1086/)
+  - GitHub: [@naimul1086](https://github.com/naimul1086)
+  - LinkedIn: [naimul1086](https://linkedin.com/in/naimul1086/)
+  - LeetCode: [Naimul_1086](https://leetcode.com/u/Naimul_1086/)
 - **Team:** **Team Code & Gears**
 - **Special Thanks / Inspiration:** Anika Tahsin *(Northern University Bangladesh)*, Farhana Urme *(Northern University Bangladesh)*, Kamrun Nahar Pushpita *(Northern University Bangladesh)*, GM Sourav *(City University)*, and Y A Muzahid *(Dhaka International University)*.
 
