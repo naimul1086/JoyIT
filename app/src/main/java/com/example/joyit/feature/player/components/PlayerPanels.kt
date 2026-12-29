@@ -43,7 +43,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material3.CircularProgressIndicator
+import com.example.joyit.core.designsystem.components.JoyLoadingSpinner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -526,11 +526,7 @@ fun SubtitlePanel(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        CircularProgressIndicator(
-                            color = accent,
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.2.dp,
-                        )
+                        JoyLoadingSpinner(color = accent, size = 26.dp)
                         Text(
                             text = "Scanning subtitle files...",
                             style = JoyTheme.typography.bodySmall,

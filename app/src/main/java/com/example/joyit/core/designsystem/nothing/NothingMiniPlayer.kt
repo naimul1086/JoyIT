@@ -2,6 +2,7 @@ package com.example.joyit.core.designsystem.nothing
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -28,11 +29,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -47,7 +52,10 @@ import androidx.compose.ui.unit.dp
 import com.example.joyit.core.designsystem.glass.glassClickable
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 private enum class NothingMiniSwipeAxis { HORIZONTAL, VERTICAL }
 
@@ -79,6 +87,18 @@ fun NothingMiniPlayer(
     val dismissThresholdPx = with(density) { 88.dp.toPx() }
     val openThresholdPx = with(density) { 36.dp.toPx() }
     val maxLiftPx = with(density) { 68.dp.toPx() }
+
+    var artAngle by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                artAngle = (artAngle + (now - last) / 1_000_000_000f * 24f) % 360f
+                last = now
+            }
+        }
+    }
 
     LaunchedEffect(title) {
         offsetX.snapTo(0f)
@@ -177,85 +197,100 @@ fun NothingMiniPlayer(
             .nothingDotMatrix(dotColor = colors.nothingDot, step = 10.dp, dotRadius = 0.65.dp, alpha = 0.18f)
             .border(1.dp, colors.nothingBorder, shape),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 10.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .padding(start = 10.dp, end = 10.dp),
+                    .glassClickable(onClick = onClick),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .glassClickable(onClick = onClick),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Box(
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, colors.nothingBorder, RoundedCornerShape(12.dp)),
+                            .size(38.dp)
+                            .graphicsLayer { rotationZ = artAngle }
+                            .clip(CircleShape)
+                            .border(1.dp, colors.nothingBorder, CircleShape),
                     ) {
                         artwork()
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = subtitle,
-                            style = JoyTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val cx = size.width * 0.5f
+                        val cy = size.height * 0.5f
+                        val r = (minOf(size.width, size.height) * 0.5f) - 2.dp.toPx()
+                        val dotCount = 30
+                        val played = progress.coerceIn(0f, 1f)
+                        for (i in 0 until dotCount) {
+                            val frac = i.toFloat() / dotCount
+                            val angle = frac * (2f * PI.toFloat()) - (PI.toFloat() / 2f)
+                            val activeDot = played > 0f && frac <= played
+                            drawCircle(
+                                color = if (activeDot) activeAccent else colors.nothingDot.copy(alpha = 0.45f),
+                                radius = if (activeDot) 1.65.dp.toPx() else 1.15.dp.toPx(),
+                                center = Offset(cx + r * cos(angle), cy + r * sin(angle)),
+                            )
+                        }
                     }
                 }
-                if (onPrevious != null) {
-                    MiniNothingControlButton(
-                        icon = Icons.Rounded.SkipPrevious,
-                        description = "Previous",
-                        onClick = onPrevious,
-                        enabled = canSkipPrevious,
-                        size = 34.dp,
-                        iconSize = 18.dp,
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = JoyTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(activeAccent)
-                        .glassClickable(onClick = onPlayPause),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = onAccent,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+            }
+            if (onPrevious != null) {
                 MiniNothingControlButton(
-                    icon = Icons.Rounded.SkipNext,
-                    description = "Next",
-                    onClick = onNext,
-                    enabled = canSkipNext,
+                    icon = Icons.Rounded.SkipPrevious,
+                    description = "Previous",
+                    onClick = onPrevious,
+                    enabled = canSkipPrevious,
                     size = 34.dp,
                     iconSize = 18.dp,
                 )
             }
-            NothingProgressIndicator(
-                progress = progress,
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 6.dp),
-                height = 3.dp,
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(activeAccent)
+                    .glassClickable(onClick = onPlayPause),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    tint = onAccent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            MiniNothingControlButton(
+                icon = Icons.Rounded.SkipNext,
+                description = "Next",
+                onClick = onNext,
+                enabled = canSkipNext,
+                size = 34.dp,
+                iconSize = 18.dp,
             )
         }
     }

@@ -14,11 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +42,11 @@ fun NothingSeekBar(
     val colors = JoyTheme.colors
     val latestPreview by rememberUpdatedState(onSeekPreview)
     val latestCommit by rememberUpdatedState(onSeekCommit)
+
+    val isDarkOverlay = trackColor != colors.progressTrack &&
+            trackColor != colors.nothingDot &&
+            trackColor.luminance() > 0.7f &&
+            trackColor.alpha < 0.55f
 
     var dragging by remember { mutableStateOf(false) }
     var lastFraction by remember { mutableFloatStateOf(0f) }
@@ -90,33 +94,51 @@ fun NothingSeekBar(
                 )
             },
     ) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
         val barHeight = animatedTrackHeight.toPx()
         val cy = size.height * 0.5f
         val played = progress.coerceIn(0f, 1f)
         val bufferedFraction = buffered.coerceIn(0f, 1f)
         val activeX = size.width * played
 
-        // Dotted unplayed track across full width
-        val dotR = (barHeight * 0.36f).coerceIn(1.3.dp.toPx(), 2.4.dp.toPx())
-        val step = 6.5.dp.toPx()
-        var x = dotR
-        while (x <= size.width - dotR) {
-            val frac = x / size.width.coerceAtLeast(1f)
-            if (frac > played) {
-                val c = if (frac <= bufferedFraction) bufferColor else trackColor.copy(alpha = 0.55f)
-                drawCircle(color = c, radius = dotR, center = Offset(x, cy))
-            }
-            x += step
+        // Pure Nothing OS dot-matrix track across the full width
+        val baseDotR = (barHeight * 0.36f).coerceIn(1.5.dp.toPx(), 2.6.dp.toPx())
+        val step = (baseDotR * 3.1f).coerceAtLeast(6.2.dp.toPx())
+        val startMargin = baseDotR * 1.2f
+        val usableWidth = (size.width - startMargin * 2f).coerceAtLeast(1f)
+        val count = (usableWidth / step).toInt().coerceAtLeast(2)
+        val actualStep = usableWidth / (count - 1).coerceAtLeast(1)
+
+        val unplayedColor = when {
+            isDarkOverlay -> Color.White.copy(alpha = 0.38f)
+            trackColor == colors.progressTrack -> colors.nothingDot.copy(alpha = 0.72f)
+            else -> trackColor.copy(alpha = trackColor.alpha.coerceAtLeast(0.45f))
+        }
+        val resolvedBufferColor = if (isDarkOverlay) {
+            Color.White.copy(alpha = 0.62f)
+        } else {
+            bufferColor.copy(alpha = 0.78f)
         }
 
-        // Crisp solid played bar
-        if (played > 0f) {
-            val r = CornerRadius(barHeight * 0.5f, barHeight * 0.5f)
-            drawRoundRect(
-                color = activeColor,
-                topLeft = Offset(0f, cy - barHeight * 0.5f),
-                size = Size(activeX.coerceAtLeast(barHeight), barHeight),
-                cornerRadius = r,
+        for (i in 0 until count) {
+            val frac = i.toFloat() / (count - 1).coerceAtLeast(1)
+            val cx = startMargin + i * actualStep
+            val isPlayedDot = played > 0f && frac <= played
+            val isBufferedDot = !isPlayedDot && bufferedFraction > 0f && frac <= bufferedFraction
+            val dotColor = when {
+                isPlayedDot -> activeColor
+                isBufferedDot -> resolvedBufferColor
+                else -> unplayedColor
+            }
+            val dotRadius = when {
+                isPlayedDot -> baseDotR * 1.16f
+                isBufferedDot -> baseDotR * 0.96f
+                else -> baseDotR * 0.86f
+            }
+            drawCircle(
+                color = dotColor,
+                radius = dotRadius,
+                center = Offset(cx, cy),
             )
         }
 
@@ -127,7 +149,7 @@ fun NothingSeekBar(
             y = cy,
         )
         drawCircle(
-            color = colors.nothingSurface,
+            color = if (isDarkOverlay) Color(0xFF141418) else colors.nothingSurface,
             radius = r,
             center = thumbCenter,
         )

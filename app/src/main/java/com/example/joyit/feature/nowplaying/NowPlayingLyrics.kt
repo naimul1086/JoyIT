@@ -37,7 +37,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Undo
-import androidx.compose.material3.CircularProgressIndicator
+import com.example.joyit.core.designsystem.components.JoyLoadingSpinner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -568,11 +568,7 @@ fun DeviceLyricsPickerDialog(
                         .height(170.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(
-                        color = accent,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(30.dp),
-                    )
+                    JoyLoadingSpinner(color = accent, size = 30.dp)
                 }
             } else if (filtered.isEmpty()) {
                 Box(

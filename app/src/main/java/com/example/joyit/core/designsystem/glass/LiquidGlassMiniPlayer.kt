@@ -5,6 +5,8 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,7 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,7 +63,10 @@ import androidx.compose.ui.unit.dp
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 private enum class GlassMiniSwipeAxis { HORIZONTAL, VERTICAL }
 
@@ -90,6 +100,18 @@ fun LiquidGlassMiniPlayer(
     val dismissThresholdPx = with(density) { 88.dp.toPx() }
     val openThresholdPx = with(density) { 36.dp.toPx() }
     val maxLiftPx = with(density) { 68.dp.toPx() }
+
+    var artAngle by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                artAngle = (artAngle + (now - last) / 1_000_000_000f * 24f) % 360f
+                last = now
+            }
+        }
+    }
 
     LaunchedEffect(title) {
         offsetX.snapTo(0f)
@@ -217,66 +239,109 @@ fun LiquidGlassMiniPlayer(
             elevation = JoyDimensions.ElevationFloating,
             floating = true,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 10.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                        .padding(start = 10.dp, end = 8.dp),
+                        .glassClickable(onClick = onClick),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .glassClickable(onClick = onClick),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Box(
+                        modifier = Modifier.size(48.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(modifier = Modifier.size(44.dp)) { artwork() }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = title,
-                                style = JoyTheme.typography.titleMedium,
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .graphicsLayer { rotationZ = artAngle }
+                                .clip(CircleShape)
+                                .border(0.8.dp, Color.White.copy(alpha = 0.52f), CircleShape),
+                        ) {
+                            artwork()
+                        }
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokePx = 2.8.dp.toPx()
+                            val inset = strokePx / 2f + 1.dp.toPx()
+                            val arcSize = androidx.compose.ui.geometry.Size(
+                                size.width - inset * 2f,
+                                size.height - inset * 2f,
                             )
-                            Text(
-                                text = subtitle,
-                                style = JoyTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            drawArc(
+                                color = Color.White.copy(alpha = if (colors.isLight) 0.42f else 0.18f),
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = strokePx),
                             )
+                            val sweep = progress.coerceIn(0f, 1f) * 360f
+                            if (sweep > 0.5f) {
+                                drawArc(
+                                    brush = Brush.linearGradient(listOf(colors.accentStart, colors.accentEnd)),
+                                    startAngle = -90f,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = Offset(inset, inset),
+                                    size = arcSize,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                                )
+                                val r = arcSize.width * 0.5f
+                                val headRad = ((-90f + sweep) * PI / 180.0).toFloat()
+                                val hx = size.width * 0.5f + r * cos(headRad)
+                                val hy = size.height * 0.5f + r * sin(headRad)
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    radius = 1.6.dp.toPx(),
+                                    center = Offset(hx, hy),
+                                )
+                            }
                         }
                     }
-                    if (onPrevious != null) {
-                        GlassMiniIconButton(
-                            icon = Icons.Rounded.SkipPrevious,
-                            description = "Previous",
-                            onClick = onPrevious,
-                            enabled = canSkipPrevious,
-                            size = 34.dp,
-                            iconSize = 18.dp,
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = JoyTheme.typography.titleMedium,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = subtitle,
+                            style = JoyTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                if (onPrevious != null) {
                     GlassMiniIconButton(
-                        icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        description = if (isPlaying) "Pause" else "Play",
-                        onClick = onPlayPause,
-                    )
-                    GlassMiniIconButton(
-                        icon = Icons.Rounded.SkipNext,
-                        description = "Next",
-                        onClick = onNext,
-                        enabled = canSkipNext,
+                        icon = Icons.Rounded.SkipPrevious,
+                        description = "Previous",
+                        onClick = onPrevious,
+                        enabled = canSkipPrevious,
+                        size = 34.dp,
+                        iconSize = 18.dp,
                     )
                 }
-                LiquidGlassProgressIndicator(
-                    progress = progress,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
-                    height = 2.dp,
+                GlassMiniIconButton(
+                    icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    description = if (isPlaying) "Pause" else "Play",
+                    onClick = onPlayPause,
+                )
+                GlassMiniIconButton(
+                    icon = Icons.Rounded.SkipNext,
+                    description = "Next",
+                    onClick = onNext,
+                    enabled = canSkipNext,
                 )
             }
         }

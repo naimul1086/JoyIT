@@ -30,9 +30,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.joyit.core.designsystem.nothing.NothingSeekBar
 import com.example.joyit.core.designsystem.theme.JoyTheme
 
-/** Theme-synced seek bar: clean matte groove in Neumorph, hairline flat track in Nothing UI, crystal tube in Liquid Glass. */
+/** Theme-synced seek bar: clean matte groove in Neumorph, dot-matrix in Nothing UI, crystal tube in Liquid Glass. */
 @Composable
 fun GlassSeekBar(
     progress: Float,
@@ -48,9 +49,23 @@ fun GlassSeekBar(
     trackHeight: Dp = 6.dp,
 ) {
     val colors = JoyTheme.colors
-    val isNothing = colors.isNothing
-    val isNeumorph = colors.isNeumorph && !isNothing
-    val isGlass = !isNeumorph && !isNothing
+    if (colors.isNothing) {
+        NothingSeekBar(
+            progress = progress,
+            buffered = buffered,
+            onSeekPreview = onSeekPreview,
+            onSeekCommit = onSeekCommit,
+            modifier = modifier,
+            enabled = enabled,
+            activeColor = activeColor,
+            trackColor = trackColor,
+            bufferColor = bufferColor,
+            trackHeight = trackHeight,
+        )
+        return
+    }
+    val isNeumorph = colors.isNeumorph
+    val isGlass = !isNeumorph
 
     // Detects dark video overlays / dark surfaces even when the active app theme is Light.
     val isDarkOverlay = trackColor != colors.progressTrack &&
@@ -133,15 +148,6 @@ fun GlassSeekBar(
 
         // 1. Track groove
         when {
-            isNothing -> {
-                val baseTrack = if (trackColor != colors.progressTrack) {
-                    trackColor
-                } else {
-                    colors.nothingBorder.copy(alpha = if (colors.isLight) 0.24f else 0.30f)
-                }
-                drawPath(path = trackPath, color = baseTrack)
-            }
-
             isNeumorph -> {
                 val grooveColor = if (trackColor != colors.progressTrack) {
                     trackColor
@@ -179,50 +185,34 @@ fun GlassSeekBar(
             }
             if (played > 0f) {
                 val activeWidth = size.width * played
-                if (isNothing) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(startCol, activeColor),
+                        startX = 0f,
+                        endX = activeWidth.coerceAtLeast(1f),
+                    ),
+                    topLeft = Offset(0f, top),
+                    size = Size(activeWidth, barHeight),
+                )
+                if (isGlass) {
                     drawRect(
-                        color = activeColor,
-                        topLeft = Offset(0f, top),
-                        size = Size(activeWidth, barHeight),
-                    )
-                } else {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(startCol, activeColor),
-                            startX = 0f,
-                            endX = activeWidth.coerceAtLeast(1f),
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.42f),
+                                Color.Transparent,
+                            ),
+                            startY = top,
+                            endY = (top + barHeight * 0.62f).coerceAtLeast(top + 1f),
                         ),
                         topLeft = Offset(0f, top),
-                        size = Size(activeWidth, barHeight),
+                        size = Size(activeWidth, barHeight * 0.62f),
                     )
-                    if (isGlass) {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.42f),
-                                    Color.Transparent,
-                                ),
-                                startY = top,
-                                endY = (top + barHeight * 0.62f).coerceAtLeast(top + 1f),
-                            ),
-                            topLeft = Offset(0f, top),
-                            size = Size(activeWidth, barHeight * 0.62f),
-                        )
-                    }
                 }
             }
         }
 
-        // 3. Rim border (Nothing hairline & Liquid Glass rim)
-        if (isNothing) {
-            drawRoundRect(
-                color = colors.nothingBorder.copy(alpha = if (isDarkOverlay) 0.36f else 0.55f),
-                topLeft = Offset(0f, top),
-                size = Size(size.width, barHeight),
-                cornerRadius = radius,
-                style = Stroke(width = 0.9.dp.toPx()),
-            )
-        } else if (isGlass) {
+        // 3. Rim border (Liquid Glass frosted rim)
+        if (isGlass) {
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -247,26 +237,6 @@ fun GlassSeekBar(
         )
 
         when {
-            isNothing -> {
-                val knobColor = if (isDarkOverlay) Color(0xFFF5F5F7) else colors.nothingSurface
-                drawCircle(
-                    color = knobColor,
-                    radius = r,
-                    center = thumbCenter,
-                )
-                drawCircle(
-                    color = colors.nothingBorder.copy(alpha = if (isDarkOverlay) 0.45f else 0.85f),
-                    radius = r,
-                    center = thumbCenter,
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-                drawCircle(
-                    color = activeColor,
-                    radius = r * 0.44f,
-                    center = thumbCenter,
-                )
-            }
-
             isNeumorph -> {
                 // Soft diffused ambient shadow — zero hard offset ring / double shadow
                 val shadowRadius = (r * 1.45f).coerceAtLeast(1f)
@@ -299,7 +269,6 @@ fun GlassSeekBar(
                 } else {
                     lerp(colors.neuSurface, colors.neuShadowLight, if (colors.isLight) 0.32f else 0.14f)
                 }
-
                 drawCircle(
                     brush = Brush.linearGradient(
                         colors = listOf(knobHighlight, knobSurface),

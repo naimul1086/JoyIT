@@ -29,7 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +87,18 @@ fun NeumorphMiniPlayer(
     val dismissThresholdPx = with(density) { 88.dp.toPx() }
     val openThresholdPx = with(density) { 36.dp.toPx() }
     val maxLiftPx = with(density) { 68.dp.toPx() }
+
+    var artAngle by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                artAngle = (artAngle + (now - last) / 1_000_000_000f * 24f) % 360f
+                last = now
+            }
+        }
+    }
 
     LaunchedEffect(title) {
         offsetX.snapTo(0f)
@@ -207,7 +222,8 @@ fun NeumorphMiniPlayer(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
+                            .graphicsLayer { rotationZ = artAngle }
                             .clip(CircleShape),
                     ) {
                         artwork()
@@ -250,7 +266,6 @@ fun NeumorphMiniPlayer(
                     )
                 }
             }
-
             if (onPrevious != null) {
                 MiniNeuControlButton(
                     icon = Icons.Rounded.SkipPrevious,
