@@ -216,6 +216,67 @@ object JoyMusicWidgetRenderer {
         return (argb and 0x00FFFFFF) or (a shl 24)
     }
 
+    /**
+     * Extracts a balanced vibrant accent color directly from album artwork without external deps.
+     * Returns null when the cover is mostly monochrome or transparent.
+     */
+    fun extractAccentColor(src: Bitmap, isLight: Boolean): Int? {
+        val sampleSize = 18
+        val scaled = Bitmap.createScaledBitmap(src, sampleSize, sampleSize, true)
+        val hsv = FloatArray(3)
+        var bestScore = -1f
+        var bestColor: Int? = null
+        var rSum = 0f
+        var gSum = 0f
+        var bSum = 0f
+        var count = 0
+
+        for (y in 0 until scaled.height) {
+            for (x in 0 until scaled.width) {
+                val pixel = scaled.getPixel(x, y)
+                if (Color.alpha(pixel) < 200) continue
+                Color.colorToHSV(pixel, hsv)
+                val sat = hsv[1]
+                val value = hsv[2]
+                rSum += Color.red(pixel)
+                gSum += Color.green(pixel)
+                bSum += Color.blue(pixel)
+                count++
+
+                if (sat >= 0.22f && value in 0.20f..0.96f) {
+                    val valuePreference = 1f - kotlin.math.abs(value - 0.65f)
+                    val score = sat * 1.4f + valuePreference * 0.6f
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestColor = pixel
+                    }
+                }
+            }
+        }
+        if (scaled !== src) scaled.recycle()
+
+        val chosen = bestColor ?: if (count > 0) {
+            Color.rgb((rSum / count).toInt(), (gSum / count).toInt(), (bSum / count).toInt())
+        } else {
+            return null
+        }
+
+        Color.colorToHSV(chosen, hsv)
+        if (hsv[1] < 0.14f) return null
+        hsv[1] = hsv[1].coerceIn(0.42f, 0.85f)
+        hsv[2] = if (isLight) hsv[2].coerceIn(0.42f, 0.72f) else hsv[2].coerceIn(0.68f, 0.94f)
+        return Color.HSVToColor(hsv)
+    }
+
+    fun readableOnColor(bgArgb: Int): Int {
+        val luminance = (
+                0.299f * Color.red(bgArgb) +
+                        0.587f * Color.green(bgArgb) +
+                        0.114f * Color.blue(bgArgb)
+                ) / 255f
+        return if (luminance > 0.62f) 0xFF111111.toInt() else Color.WHITE
+    }
+
     private fun blendArgb(c1: Int, c2: Int, ratio: Float): Int {
         val r = ratio.coerceIn(0f, 1f)
         val inv = 1f - r

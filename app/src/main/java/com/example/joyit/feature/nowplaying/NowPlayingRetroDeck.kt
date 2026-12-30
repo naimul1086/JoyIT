@@ -371,6 +371,8 @@ fun RetroDeckStageLayout(
                     activeColor = DeckSunsetOrange,
                     trackColor = Color.White.copy(alpha = 0.16f),
                     bufferColor = DeckTealLight.copy(alpha = 0.36f),
+                    isPlaybackProgress = true,
+                    isPlaying = state.isPlaying,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),

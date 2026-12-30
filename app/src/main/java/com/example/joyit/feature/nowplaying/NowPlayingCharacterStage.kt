@@ -301,6 +301,8 @@ fun CharacterStageLayout(
                 activeColor = accent,
                 trackColor = if (isLight) colors.textPrimary.copy(alpha = 0.13f) else Color.White.copy(alpha = 0.20f),
                 bufferColor = if (isLight) colors.textPrimary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.34f),
+                isPlaybackProgress = true,
+                isPlaying = state.isPlaying,
             )
             Row(
                 modifier = Modifier

@@ -377,6 +377,8 @@ fun CoverFlowStageLayout(
                 trackColor = if (colors.isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
                 bufferColor = if (colors.isLight) colors.textPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.36f),
                 modifier = Modifier.fillMaxWidth(),
+                isPlaybackProgress = true,
+                isPlaying = state.isPlaying,
             )
         }
 
@@ -1112,6 +1114,8 @@ private fun PosterTopPlayerCard(
             trackColor = if (colors.isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
             bufferColor = if (colors.isLight) colors.textPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.36f),
             modifier = Modifier.fillMaxWidth(),
+            isPlaybackProgress = true,
+            isPlaying = state.isPlaying,
         )
 
         Row(

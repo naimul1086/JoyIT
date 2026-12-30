@@ -215,6 +215,8 @@ fun ClearChromeStageLayout(
                     activeColor = accent,
                     trackColor = Color.White.copy(alpha = 0.16f),
                     bufferColor = accent.copy(alpha = 0.34f),
+                    isPlaybackProgress = true,
+                    isPlaying = state.isPlaying,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),

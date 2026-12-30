@@ -16,13 +16,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import com.example.joyit.R
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,24 +24,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.BatteryChargingFull
-import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ColorLens
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Notifications
@@ -56,7 +48,6 @@ import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,14 +61,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,8 +77,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.joyit.core.designsystem.components.GlassButton
 import com.example.joyit.core.designsystem.components.GlassSegmentedControl
-import com.example.joyit.core.designsystem.components.GlassSurface
-import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyColorPreset
@@ -110,17 +95,19 @@ import com.example.joyit.feature.settings.about.CreatorPage
 import com.example.joyit.feature.settings.about.PlayerInfoPage
 import com.example.joyit.feature.settings.about.SettingsSubPage
 import com.example.joyit.feature.settings.about.TeamInfoPage
+import com.example.joyit.feature.stats.ListeningStatsScreen
+import com.example.joyit.feature.stats.ListeningStatsUiState
+import com.example.joyit.feature.stats.ListeningStatsViewModel
+import com.example.joyit.feature.widget.JoyMusicWidgetUpdater
 
 private val themeLabels = listOf("Light", "Dark", "System")
 
 private enum class SettingsPage {
     Home,
+    Stats,
     Appearance,
-    AppearanceStyle,
-    AppearanceThemeMode,
     AppearanceColors,
     AppearanceFonts,
-    AppearanceNowPlaying,
     PlayerControls,
     Library,
     Notifications,
@@ -152,19 +139,18 @@ fun SettingsScreen(
     onResetThemeColors: () -> Unit,
     onOpenRecycleBin: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
+    statsViewModel: ListeningStatsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     remember(context) { PlayerControlsStore.ensureLoaded(context) }
     val playerControlsPrefs by PlayerControlsStore.prefs.collectAsStateWithLifecycle()
+    val stats by statsViewModel.uiState.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf(SettingsPage.Home) }
 
     BackHandler(enabled = page != SettingsPage.Home) {
         page = when (page) {
-            SettingsPage.AppearanceStyle,
-            SettingsPage.AppearanceThemeMode,
             SettingsPage.AppearanceColors,
-            SettingsPage.AppearanceFonts,
-            SettingsPage.AppearanceNowPlaying -> SettingsPage.Appearance
+            SettingsPage.AppearanceFonts -> SettingsPage.Appearance
             SettingsPage.PlayerInfo,
             SettingsPage.TeamInfo,
             SettingsPage.Creator -> SettingsPage.About
@@ -180,6 +166,7 @@ fun SettingsScreen(
         when (current) {
             SettingsPage.Home -> SettingsHome(
                 contentPadding = contentPadding,
+                stats = stats,
                 themeMode = themeMode,
                 uiStyle = uiStyle,
                 fontPreset = fontPreset,
@@ -187,6 +174,12 @@ fun SettingsScreen(
                 seekBarStyleTitle = playerControlsPrefs.seekBarStyle.title,
                 onOpen = { page = it },
                 onOpenRecycleBin = onOpenRecycleBin,
+            )
+
+            SettingsPage.Stats -> ListeningStatsScreen(
+                contentPadding = contentPadding,
+                onBack = { page = SettingsPage.Home },
+                viewModel = statsViewModel,
             )
 
             SettingsPage.PlayerControls -> PlayerControlsPage(
@@ -199,7 +192,10 @@ fun SettingsScreen(
                 onShowVolumeSliderChange = { PlayerControlsStore.setShowVolumeSlider(context, it) },
                 onShowLyricsLineChange = { PlayerControlsStore.setShowLyricsLine(context, it) },
                 onSeekSkipSecondsChange = { PlayerControlsStore.setSeekSkipSeconds(context, it) },
-                onDynamicWidgetColorChange = { PlayerControlsStore.setDynamicWidgetColor(context, it) },
+                onDynamicWidgetColorChange = {
+                    PlayerControlsStore.setDynamicWidgetColor(context, it)
+                    JoyMusicWidgetUpdater.refreshAllAsync(context)
+                },
                 onBack = { page = SettingsPage.Home },
             )
 
@@ -212,26 +208,10 @@ fun SettingsScreen(
                 fontPreset = fontPreset,
                 nowPlayingStyle = nowPlayingStyle,
                 onNowPlayingStyleChange = onNowPlayingStyleChange,
-                dynamicWidgetColor = playerControlsPrefs.dynamicWidgetColor,
-                onDynamicWidgetColorChange = { PlayerControlsStore.setDynamicWidgetColor(context, it) },
                 lightThemePreset = lightThemePreset,
                 darkThemePreset = darkThemePreset,
                 onOpen = { page = it },
                 onBack = { page = SettingsPage.Home },
-            )
-
-            SettingsPage.AppearanceStyle -> AppearanceStylePage(
-                contentPadding = contentPadding,
-                uiStyle = uiStyle,
-                onUiStyleChange = onUiStyleChange,
-                onBack = { page = SettingsPage.Appearance },
-            )
-
-            SettingsPage.AppearanceThemeMode -> AppearanceThemeModePage(
-                contentPadding = contentPadding,
-                themeMode = themeMode,
-                onThemeModeChange = onThemeModeChange,
-                onBack = { page = SettingsPage.Appearance },
             )
 
             SettingsPage.AppearanceColors -> AppearanceColorsPage(
@@ -255,13 +235,6 @@ fun SettingsScreen(
                 uiStyle = uiStyle,
                 fontPreset = fontPreset,
                 onFontPresetChange = onFontPresetChange,
-                onBack = { page = SettingsPage.Appearance },
-            )
-
-            SettingsPage.AppearanceNowPlaying -> AppearanceNowPlayingPage(
-                contentPadding = contentPadding,
-                nowPlayingStyle = nowPlayingStyle,
-                onNowPlayingStyleChange = onNowPlayingStyleChange,
                 onBack = { page = SettingsPage.Appearance },
             )
 
@@ -306,6 +279,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHome(
     contentPadding: PaddingValues,
+    stats: ListeningStatsUiState,
     themeMode: ThemeMode,
     uiStyle: JoyUiStyle,
     fontPreset: JoyFontPreset,
@@ -329,6 +303,11 @@ private fun SettingsHome(
         verticalArrangement = Arrangement.spacedBy(if (isNeumorph || isNothing) 14.dp else 16.dp),
     ) {
         SettingsVisualHeader(title = "SETTINGS")
+
+        ListeningStatsPreviewCard(
+            stats = stats,
+            onClick = { onOpen(SettingsPage.Stats) },
+        )
 
         SectionLabel("Personalization")
 
@@ -379,6 +358,147 @@ private fun SettingsHome(
 }
 
 @Composable
+private fun ListeningStatsPreviewCard(
+    stats: ListeningStatsUiState,
+    onClick: () -> Unit,
+) {
+    val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val isLight = colors.isLight
+    val accent = if (isLight) colors.accentStart else colors.accentEnd
+    SettingsCard {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .glassClickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = if (isLight) 0.14f else 0.18f))
+                            .border(1.dp, accent.copy(alpha = 0.42f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoGraph,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = if (isNothing) "JOYIT // WRAPPED" else "JoyIT Wrapped",
+                            style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stats.latestPlayedTitle?.takeIf { it.isNotBlank() }
+                                ?.let { "Last: $it" }
+                                ?: "Top tracks, artists & listening time",
+                            style = JoyTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Open stats",
+                    tint = colors.textTertiary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                WrappedMetricCell(
+                    label = "Plays",
+                    value = stats.totalPlays.toString(),
+                    accent = accent,
+                    modifier = Modifier.weight(1f),
+                )
+                WrappedMetricCell(
+                    label = "Minutes",
+                    value = stats.estimatedMinutes.toString(),
+                    accent = accent,
+                    modifier = Modifier.weight(1f),
+                )
+                WrappedMetricCell(
+                    label = "Favorites",
+                    value = stats.favoritesCount.toString(),
+                    accent = accent,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WrappedMetricCell(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val colors = JoyTheme.colors
+    val tileShape = RoundedCornerShape(12.dp)
+    val tileBg = if (colors.isNothing) {
+        colors.backgroundTertiary.copy(alpha = 0.72f)
+    } else {
+        accent.copy(alpha = if (colors.isLight) 0.08f else 0.11f)
+    }
+    Column(
+        modifier = modifier
+            .clip(tileShape)
+            .background(tileBg)
+            .border(
+                width = 0.75.dp,
+                color = if (colors.isNothing) colors.nothingBorder else accent.copy(alpha = 0.22f),
+                shape = tileShape,
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            style = JoyTheme.typography.titleMedium.copy(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+            ),
+            color = accent,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            style = JoyTheme.typography.labelMedium.copy(fontSize = 10.5.sp),
+            color = colors.textSecondary,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun AppearanceHubPage(
     contentPadding: PaddingValues,
     themeMode: ThemeMode,
@@ -388,8 +508,6 @@ private fun AppearanceHubPage(
     fontPreset: JoyFontPreset,
     nowPlayingStyle: NowPlayingArtworkStyle,
     onNowPlayingStyleChange: (NowPlayingArtworkStyle) -> Unit,
-    dynamicWidgetColor: Boolean,
-    onDynamicWidgetColorChange: (Boolean) -> Unit,
     lightThemePreset: JoyColorPreset,
     darkThemePreset: JoyColorPreset,
     onOpen: (SettingsPage) -> Unit,
@@ -401,7 +519,6 @@ private fun AppearanceHubPage(
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> systemDark
     }
-    val themeName = themeLabels[ThemeMode.entries.indexOf(themeMode)]
     val activePaletteLabel = if (effectiveDark) darkThemePreset.title else lightThemePreset.title
 
     SettingsSubPage(title = "Appearance", onBack = onBack, contentPadding = contentPadding) {
@@ -417,37 +534,8 @@ private fun AppearanceHubPage(
             onSelect = onNowPlayingStyleChange,
         )
 
-        DynamicWidgetToggleRow(
-            enabled = dynamicWidgetColor,
-            onToggle = onDynamicWidgetColorChange,
-        )
-
-        SectionLabel("More Options")
+        SectionLabel("Colors & Typography")
         SettingsCard {
-            SettingsRow(
-                icon = Icons.Rounded.Tune,
-                title = "UI Style",
-                subtitle = uiStyle.subtitle,
-                trailing = uiStyle.title,
-                onClick = { onOpen(SettingsPage.AppearanceStyle) },
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = Icons.Rounded.DarkMode,
-                title = "Theme Mode",
-                subtitle = "Light, Dark or follow system",
-                trailing = themeName,
-                onClick = { onOpen(SettingsPage.AppearanceThemeMode) },
-            )
-            SettingsDivider()
-            SettingsRow(
-                icon = Icons.Rounded.ViewCarousel,
-                title = "Now Playing Layout",
-                subtitle = nowPlayingStyle.subtitle,
-                trailing = nowPlayingStyle.title,
-                onClick = { onOpen(SettingsPage.AppearanceNowPlaying) },
-            )
-            SettingsDivider()
             SettingsRow(
                 icon = Icons.Rounded.ColorLens,
                 title = "Colors & Accents",
@@ -463,63 +551,6 @@ private fun AppearanceHubPage(
                 trailing = fontPreset.title,
                 onClick = { onOpen(SettingsPage.AppearanceFonts) },
             )
-        }
-    }
-}
-
-@Composable
-private fun AppearanceStylePage(
-    contentPadding: PaddingValues,
-    uiStyle: JoyUiStyle,
-    onUiStyleChange: (JoyUiStyle) -> Unit,
-    onBack: () -> Unit,
-) {
-    SettingsSubPage(title = "UI Style", onBack = onBack, contentPadding = contentPadding) {
-        SectionLabel("Select visual language")
-        SettingsCard {
-            JoyUiStyle.entries.forEachIndexed { index, style ->
-                if (index > 0) SettingsDivider(startInset = 16.dp)
-                ChoiceRow(
-                    title = style.title,
-                    subtitle = style.subtitle,
-                    selected = uiStyle == style,
-                    onClick = { onUiStyleChange(style) },
-                )
-            }
-        }
-        Text(
-            text = "Each style uses its own default palette & font (Liquid Glass: Purple, Neumorph: Coral Orange, Nothing: Red & Doto) and remembers any custom colors or fonts you choose.",
-            style = JoyTheme.typography.bodySmall,
-            color = JoyTheme.colors.textSecondary,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
-    }
-}
-
-@Composable
-private fun AppearanceThemeModePage(
-    contentPadding: PaddingValues,
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
-    onBack: () -> Unit,
-) {
-    val descriptions = listOf(
-        "Bright surfaces and crisp high-contrast ink",
-        "Deep obsidian surfaces for comfortable night viewing",
-        "Automatically match Android system dark mode",
-    )
-    SettingsSubPage(title = "Theme Mode", onBack = onBack, contentPadding = contentPadding) {
-        SectionLabel("Brightness preference")
-        SettingsCard {
-            ThemeMode.entries.forEachIndexed { index, mode ->
-                if (index > 0) SettingsDivider(startInset = 16.dp)
-                ChoiceRow(
-                    title = themeLabels[index],
-                    subtitle = descriptions[index],
-                    selected = themeMode == mode,
-                    onClick = { onThemeModeChange(mode) },
-                )
-            }
         }
     }
 }
@@ -669,468 +700,6 @@ private fun AppearanceFontsPage(
                     preset = preset,
                     selected = fontPreset == preset,
                     onClick = { onFontPresetChange(preset) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppearanceNowPlayingPage(
-    contentPadding: PaddingValues,
-    nowPlayingStyle: NowPlayingArtworkStyle,
-    onNowPlayingStyleChange: (NowPlayingArtworkStyle) -> Unit,
-    onBack: () -> Unit,
-) {
-    val colors = JoyTheme.colors
-    val isNothing = colors.isNothing
-    val isNeumorph = colors.isNeumorph && !isNothing
-    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
-    val selectedInk = if (accent.luminance() > 0.65f) Color(0xFF14161D) else Color.White
-
-    SettingsSubPage(title = "Now Playing Layout", onBack = onBack, contentPadding = contentPadding) {
-        SectionLabel("Choose artwork & queue view")
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            NowPlayingArtworkStyle.entries.forEach { style ->
-                val selected = nowPlayingStyle == style
-                val cardShape = RoundedCornerShape(22.dp)
-                val cardModifier = when {
-                    isNothing -> Modifier
-                        .fillMaxWidth()
-                        .clip(cardShape)
-                        .background(colors.nothingSurface)
-                        .border(
-                            width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) accent else colors.nothingBorder,
-                            shape = cardShape,
-                        )
-                    isNeumorph -> Modifier
-                        .fillMaxWidth()
-                        .neumorphicShadow(
-                            shape = cardShape,
-                            surfaceColor = colors.neuSurface,
-                            elevation = if (selected) 10.dp else 7.dp,
-                            offset = 5.dp,
-                            cornerRadius = 22.dp,
-                        )
-                        .clip(cardShape)
-                        .background(colors.neuSurface)
-                        .then(
-                            if (selected) Modifier.border(1.3.dp, accent.copy(alpha = 0.72f), cardShape)
-                            else Modifier,
-                        )
-                    else -> Modifier
-                        .fillMaxWidth()
-                        .clip(cardShape)
-                        .background(
-                            if (selected) accent.copy(alpha = 0.14f) else colors.glassPrimary,
-                        )
-                        .border(
-                            width = if (selected) 1.3.dp else 0.8.dp,
-                            color = if (selected) accent.copy(alpha = 0.78f) else colors.glassBorder,
-                            shape = cardShape,
-                        )
-                }
-
-                Row(
-                    modifier = cardModifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.RadioButton,
-                            onClick = { onNowPlayingStyleChange(style) },
-                        )
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    NowPlayingLayoutPreview(style = style, accent = accent)
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = style.title,
-                            style = JoyTheme.typography.titleMedium.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            ),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = style.subtitle,
-                            style = JoyTheme.typography.bodySmall,
-                            color = colors.textSecondary,
-                        )
-                    }
-
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .then(
-                                    if (!isNothing) {
-                                        Modifier.accentGlowShadow(
-                                            glowColor = colors.accentGlow,
-                                            offsetY = 2.dp,
-                                            blur = 8.dp,
-                                            isCircle = true,
-                                        )
-                                    } else Modifier,
-                                )
-                                .clip(CircleShape)
-                                .then(
-                                    if (isNothing) Modifier.background(accent)
-                                    else Modifier.background(Brush.linearGradient(listOf(colors.accentStart, colors.accentEnd)))
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = "Selected",
-                                tint = selectedInk,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isNothing) colors.nothingBorder else colors.dividerPrimary,
-                                    shape = CircleShape,
-                                ),
-                        )
-                    }
-                }
-            }
-        }
-
-        Text(
-            text = "Changes apply immediately to the Now Playing screen. You can also switch layouts anytime from the player top bar.",
-            style = JoyTheme.typography.bodySmall,
-            color = colors.textSecondary,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
-    }
-}
-
-@Composable
-private fun NowPlayingLayoutPreview(
-    style: NowPlayingArtworkStyle,
-    accent: Color,
-) {
-    val colors = JoyTheme.colors
-    val frameBg = if (colors.isLight) Color(0xFF171922) else Color(0xFF0E1016)
-    val cardFill = Color.White.copy(alpha = 0.14f)
-    val mutedInk = Color.White.copy(alpha = 0.32f)
-
-    Box(
-        modifier = Modifier
-            .size(width = 74.dp, height = 94.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(accent.copy(alpha = 0.34f), frameBg),
-                ),
-            )
-            .border(0.8.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
-            .padding(7.dp),
-    ) {
-        when (style) {
-            NowPlayingArtworkStyle.CLASSIC -> {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(cardFill)
-                            .border(2.dp, accent, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.8f)),
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.75f)
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.8f)),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(CircleShape)
-                                .background(accent),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            repeat(3) { i ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(if (i == 1) 12.dp else 8.dp)
-                                        .clip(CircleShape)
-                                        .background(if (i == 1) accent else mutedInk),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            NowPlayingArtworkStyle.COVER_FLOW -> {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(end = 18.dp)
-                                .size(width = 24.dp, height = 34.dp)
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(5.dp)),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 18.dp)
-                                .size(width = 24.dp, height = 34.dp)
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(5.dp)),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(width = 32.dp, height = 46.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Brush.verticalGradient(listOf(accent, Color(0xFF232631))))
-                                .border(0.8.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(6.dp)),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(12.dp)
-                                    .background(Color.Black.copy(alpha = 0.55f)),
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(14.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.22f))
-                            .border(0.6.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                    )
-                }
-            }
-
-            NowPlayingArtworkStyle.CHARACTER -> {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(0.76f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFFFF8C32), Color(0xFFFF6A00)),
-                                ),
-                            )
-                            .border(
-                                1.dp,
-                                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.9f), Color(0xFFFF9238))),
-                                RoundedCornerShape(10.dp),
-                            ),
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.character_backpack),
-                            contentDescription = "Vibe Companion preview",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                            verticalAlignment = Alignment.Bottom,
-                        ) {
-                            listOf(5, 9, 13, 8, 11, 6).forEach { h ->
-                                Box(
-                                    modifier = Modifier
-                                        .width(2.5.dp)
-                                        .height(h.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.9f)),
-                                )
-                            }
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .width(34.dp)
-                            .height(3.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFFF6A00)),
-                    )
-                }
-            }
-
-            NowPlayingArtworkStyle.RETRO_DECK -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF171819))
-                        .padding(6.dp),
-                    verticalArrangement = Arrangement.Bottom,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .padding(bottom = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        listOf(10, 18, 28, 36, 26, 16, 22).forEachIndexed { idx, h ->
-                            Box(
-                                modifier = Modifier
-                                    .width(4.dp)
-                                    .height(h.dp)
-                                    .clip(RoundedCornerShape(1.dp))
-                                    .background(if (idx < 4) Color(0xFFE56414) else Color(0xFF0E7B7A)),
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFFB5A58E))
-                            .border(0.8.dp, Color(0xFF2B2825), RoundedCornerShape(4.dp)),
-                    )
-                }
-            }
-
-            NowPlayingArtworkStyle.ARCHIVE_CASSETTE -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFEDE8DF))
-                        .padding(6.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(24.dp)
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Color(0xFFE65319)),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFF151515))
-                            .padding(4.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color(0xFFE7E2D8)),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(Color(0xFF2B2825)),
-                    )
-                }
-            }
-
-            NowPlayingArtworkStyle.CLEAR_CHROME -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF060709))
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(36.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF181C22))
-                            .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
-                            .padding(4.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(Color(0xFFF3F4F6)),
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(modifier = Modifier.size(13.dp).clip(CircleShape).background(accent))
-                            Box(modifier = Modifier.size(13.dp).clip(CircleShape).background(accent))
-                        }
-                    }
-                }
-            }
-
-            NowPlayingArtworkStyle.TURNTABLE -> {
-                MiniNowPlayingSchematic(
-                    style = NowPlayingArtworkStyle.TURNTABLE,
-                    accent = accent,
-                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }

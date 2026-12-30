@@ -320,6 +320,8 @@ fun ArchiveCassetteStageLayout(
                     activeColor = ArchiveOrange,
                     trackColor = ArchiveInk.copy(alpha = 0.16f),
                     bufferColor = ArchiveInk.copy(alpha = 0.28f),
+                    isPlaybackProgress = true,
+                    isPlaying = state.isPlaying,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),

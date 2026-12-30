@@ -21,6 +21,7 @@ import com.example.joyit.R
 import com.example.joyit.core.designsystem.theme.JoyColors
 import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.core.image.AudioArtworkLoader
+import com.example.joyit.data.local.PlayerControlsStore
 import com.example.joyit.service.playback.PlaybackService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +122,7 @@ object JoyMusicWidgetUpdater {
         val prefs = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE)
         val styleName = prefs.getString(KEY_UI_STYLE, JoyUiStyle.NEUMORPH.name) ?: JoyUiStyle.NEUMORPH.name
         val isLight = prefs.getBoolean(KEY_IS_LIGHT, false)
-        val accentArgb = prefs.getInt(KEY_ACCENT, 0xFFB79CFF.toInt())
+        val baseAccentArgb = prefs.getInt(KEY_ACCENT, 0xFFB79CFF.toInt())
         val surfaceArgb = prefs.getInt(
             KEY_SURFACE,
             when {
@@ -134,7 +135,7 @@ object JoyMusicWidgetUpdater {
         val borderArgb = prefs.getInt(KEY_BORDER, if (isLight) 0xFFD9D9DF.toInt() else 0xFF34343E.toInt())
         val inkPrimary = prefs.getInt(KEY_INK_PRIMARY, if (isLight) 0xFF181820.toInt() else Color.WHITE)
         val inkSecondary = prefs.getInt(KEY_INK_SECONDARY, if (isLight) 0xFF5D6270.toInt() else 0xFFAAB2C4.toInt())
-        val onAccent = prefs.getInt(KEY_ON_ACCENT, Color.WHITE)
+        val baseOnAccent = prefs.getInt(KEY_ON_ACCENT, Color.WHITE)
 
         val title = prefs.getString(KEY_TITLE, "Tap to play music") ?: "Tap to play music"
         val subtitle = prefs.getString(KEY_SUBTITLE, "JoyIT Hi-Res Studio") ?: "JoyIT Hi-Res Studio"
@@ -145,6 +146,19 @@ object JoyMusicWidgetUpdater {
             runCatching { AudioArtworkLoader.load(context, uriStr.toUri(), null, 240) }.getOrNull()
         } else {
             null
+        }
+
+        val dynamicEnabled = PlayerControlsStore.ensureLoaded(context).dynamicWidgetColor
+        val dynamicAccent = if (dynamicEnabled && rawArt != null) {
+            JoyMusicWidgetRenderer.extractAccentColor(rawArt, isLight)
+        } else {
+            null
+        }
+        val accentArgb = dynamicAccent ?: baseAccentArgb
+        val onAccent = if (dynamicAccent != null) {
+            JoyMusicWidgetRenderer.readableOnColor(dynamicAccent)
+        } else {
+            baseOnAccent
         }
         val bgBitmap = JoyMusicWidgetRenderer.renderCardBackground(
             styleName = styleName,
