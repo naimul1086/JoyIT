@@ -1,10 +1,12 @@
 package com.example.joyit.feature.nowplaying
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import com.example.joyit.data.local.TrackMetadataStore
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaTarget
 import com.example.joyit.domain.model.MediaType
@@ -24,6 +26,7 @@ import com.example.joyit.service.playback.SleepTimerManager
 import com.example.joyit.service.playback.SleepTimerState
 import com.example.joyit.service.playback.canSkipNext
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -66,6 +69,7 @@ data class NowPlayingUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class NowPlayingViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val connection: PlaybackConnection,
     private val userData: UserDataRepository,
     private val repository: MediaRepository,
@@ -135,6 +139,16 @@ class NowPlayingViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            TrackMetadataStore.revision.collect {
+                val activeId = _uiState.value.mediaId
+                if (activeId.isNotBlank()) {
+                    renamedTitles.remove(activeId)
+                }
+                queueDirty = true
+                attached?.let { publish(it) }
+            }
+        }
     }
 
     fun setArtworkStyle(style: NowPlayingArtworkStyle) {
@@ -163,14 +177,22 @@ class NowPlayingViewModel @Inject constructor(
                 val queueItem = player.getMediaItemAt(index)
                 val qMediaId = queueItem.mediaId
                 val meta = queueItem.mediaMetadata
-                val resolvedTitle = renamedTitles[qMediaId]?.takeIf { it.isNotBlank() }
+                val qAudioId = MediaIds.audioIdOrNull(qMediaId)
+                val qOverride = qAudioId?.let { TrackMetadataStore.getOverride(context, it) }
+                val resolvedTitle = qOverride?.title?.takeIf { it.isNotBlank() }
+                    ?: renamedTitles[qMediaId]?.takeIf { it.isNotBlank() }
                     ?: meta.title?.toString().orEmpty()
+                val defaultQSub = (meta.artist ?: meta.albumTitle)?.toString().orEmpty()
+                val resolvedQSub = listOfNotNull(
+                    qOverride?.artist?.takeIf { it.isNotBlank() },
+                    qOverride?.album?.takeIf { it.isNotBlank() },
+                ).joinToString(" • ").ifBlank { defaultQSub }
                 val qUri = MediaIds.contentUriOrNull(qMediaId)?.toString()
                     ?: queueItem.localConfiguration?.uri?.toString().orEmpty()
                 val qVideo = MediaIds.videoIdOrNull(qMediaId) != null || MediaIds.isExternalVideo(qMediaId)
                 QueueEntry(
                     title = resolvedTitle,
-                    subtitle = (meta.artist ?: meta.albumTitle)?.toString().orEmpty(),
+                    subtitle = resolvedQSub,
                     mediaId = qMediaId,
                     uri = qUri,
                     isVideo = qVideo,
@@ -192,8 +214,15 @@ class NowPlayingViewModel @Inject constructor(
 
         val artworkUri = MediaIds.contentUriOrNull(mediaId)?.toString()
             ?: item?.localConfiguration?.uri?.toString().orEmpty()
-        val resolvedTitle = renamedTitles[mediaId]?.takeIf { it.isNotBlank() }
+        val override = audioId?.let { TrackMetadataStore.getOverride(context, it) }
+        val resolvedTitle = override?.title?.takeIf { it.isNotBlank() }
+            ?: renamedTitles[mediaId]?.takeIf { it.isNotBlank() }
             ?: meta?.title?.toString().orEmpty()
+        val defaultSub = (meta?.artist ?: meta?.albumTitle)?.toString().orEmpty()
+        val resolvedSub = listOfNotNull(
+            override?.artist?.takeIf { it.isNotBlank() },
+            override?.album?.takeIf { it.isNotBlank() },
+        ).joinToString(" • ").ifBlank { defaultSub }
         val duration = player.duration
 
         _uiState.value = NowPlayingUiState(
@@ -201,7 +230,7 @@ class NowPlayingViewModel @Inject constructor(
             hasMedia = item != null && player.mediaItemCount > 0,
             mediaId = mediaId,
             title = resolvedTitle,
-            subtitle = (meta?.artist ?: meta?.albumTitle)?.toString().orEmpty(),
+            subtitle = resolvedSub,
             uri = artworkUri,
             isVideo = videoId != null || MediaIds.isExternalVideo(mediaId),
             isPlaying = player.isPlaying,

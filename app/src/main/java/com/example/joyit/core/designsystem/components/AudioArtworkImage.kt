@@ -12,6 +12,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +30,7 @@ import coil.request.ImageRequest
 import com.example.joyit.core.designsystem.nothing.nothingDotMatrix
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.image.AudioArtwork
+import com.example.joyit.data.local.TrackMetadataStore
 
 private const val TAG = "JoyArtwork"
 
@@ -42,6 +45,7 @@ fun AudioArtworkImage(
     styledFallback: Boolean = false,
 ) {
     val context = LocalContext.current
+    val metadataRevision by TrackMetadataStore.revision.collectAsState()
     val hasSource = audioUri.isNotBlank() || fallbacks.isNotEmpty()
 
     Box(
@@ -52,9 +56,9 @@ fun AudioArtworkImage(
         if (!hasSource) {
             ArtworkFallback(styled = styledFallback)
         } else {
-            val request = remember(audioUri, albumArtUri, fallbacks, sizePx) {
+            val request = remember(audioUri, albumArtUri, fallbacks, sizePx, metadataRevision) {
                 ImageRequest.Builder(context)
-                    .data(AudioArtwork(audioUri, albumArtUri, fallbacks))
+                    .data(AudioArtwork(audioUri, albumArtUri, fallbacks, revision = metadataRevision))
                     .size(sizePx)
                     .build()
             }
@@ -87,7 +91,6 @@ private fun ArtworkFallback(styled: Boolean) {
         }
         return
     }
-
     val bgModifier = if (colors.isNothing) {
         Modifier
             .fillMaxSize()
@@ -105,7 +108,6 @@ private fun ArtworkFallback(styled: Boolean) {
                 ),
             )
     }
-
     Box(modifier = bgModifier, contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier

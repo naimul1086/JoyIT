@@ -642,6 +642,7 @@ fun NowPlayingCharacterStage(
     var poolReady by remember { mutableStateOf(false) }
     var currentFrame by remember { mutableIntStateOf(if (isPlaying) CharacterVibeManifest.VIBE_LOOP_START else 1) }
     var displayedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var beatEnergy by remember { mutableFloatStateOf(0f) }
 
     DisposableEffect(framePool) {
         onDispose { framePool.clear() }
@@ -679,7 +680,8 @@ fun NowPlayingCharacterStage(
                         next = CharacterVibeManifest.VIBE_LOOP_START + 1
                     }
                     targetFrame = next
-                    stepDelayMs = CharacterVibeManifest.VIBE_STEP_MS
+                    val speedBoostMs = (beatEnergy * 42f).toLong().coerceIn(0L, 42L)
+                    stepDelayMs = (CharacterVibeManifest.VIBE_STEP_MS - speedBoostMs).coerceAtLeast(66L)
                 }
             } else {
                 if (currentFrame > 1) {
@@ -704,8 +706,6 @@ fun NowPlayingCharacterStage(
             delay(stepDelayMs)
         }
     }
-
-    var beatEnergy by remember { mutableFloatStateOf(0f) }
     var beatPhase by remember { mutableFloatStateOf(0f) }
     var grooveBarLevels by remember { mutableStateOf(FloatArray(16)) }
 

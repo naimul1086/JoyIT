@@ -4,9 +4,11 @@ import com.example.joyit.data.local.database.dao.FavoriteDao
 import com.example.joyit.data.local.database.dao.HistoryDao
 import com.example.joyit.data.local.database.dao.PlaybackPositionDao
 import com.example.joyit.data.local.database.dao.PlaylistDao
+import com.example.joyit.data.local.database.dao.PlaylistSummaryRow
 import com.example.joyit.data.local.database.entity.FavoriteEntity
 import com.example.joyit.data.local.database.entity.PlaybackPositionEntity
 import com.example.joyit.data.local.database.entity.PlaylistEntity
+import com.example.joyit.domain.model.HistoryEntry
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaType
 import com.example.joyit.domain.model.PlaybackPosition
@@ -16,7 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
-import com.example.joyit.data.local.database.dao.PlaylistSummaryRow
+
 @Singleton
 class UserDataRepositoryImpl @Inject constructor(
     private val historyDao: HistoryDao,
@@ -32,6 +34,17 @@ class UserDataRepositoryImpl @Inject constructor(
 
     override fun observeRecent(type: MediaType, limit: Int): Flow<List<MediaRef>> =
         historyDao.observeRecent(type, limit).map { rows -> rows.map { MediaRef(it.mediaType, it.mediaId) } }
+
+    override fun observeAllHistory(): Flow<List<HistoryEntry>> =
+        historyDao.observeAll().map { rows ->
+            rows.map { row ->
+                HistoryEntry(
+                    ref = MediaRef(row.mediaType, row.mediaId),
+                    lastPlayedAt = row.lastPlayedAt,
+                    playCount = row.playCount,
+                )
+            }
+        }
 
     override suspend fun clearHistory() = historyDao.clearAll()
 

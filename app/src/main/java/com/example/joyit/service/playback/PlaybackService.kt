@@ -46,6 +46,7 @@ import com.example.joyit.data.lyrics.OfflineLyricsRepository
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaType
 import com.example.joyit.domain.repository.UserDataRepository
+import com.example.joyit.feature.widget.JoyMusicWidgetUpdater
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
@@ -99,7 +100,6 @@ class PlaybackService : MediaSessionService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val currentRefFlow = MutableStateFlow<MediaRef?>(null)
-
     private var mediaSession: MediaSession? = null
     private var exoPlayer: ExoPlayer? = null
     private var joyPlayer: JoyPlayer? = null
@@ -177,6 +177,7 @@ class PlaybackService : MediaSessionService() {
             val player = exoPlayer ?: return
             if (isPlaying) equalizer.attach(player.audioSessionId)
             if (!shouldShowNotification(player)) hidePlaybackNotification()
+            JoyMusicWidgetUpdater.updatePlayback(this@PlaybackService, player)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -187,6 +188,7 @@ class PlaybackService : MediaSessionService() {
                 syncAudioAttributes(player)
                 syncVibeToPlayer(player)
                 syncNotificationVisibility(player, forceRefresh = true)
+                JoyMusicWidgetUpdater.updatePlayback(this@PlaybackService, player)
             }
         }
 
@@ -211,12 +213,12 @@ class PlaybackService : MediaSessionService() {
                 if (!shouldShowNotification(player)) {
                     hidePlaybackNotification()
                 }
+                JoyMusicWidgetUpdater.updatePlayback(this@PlaybackService, player)
             }
         }
     }
 
     private val sessionCallback = object : MediaSession.Callback {
-
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -275,7 +277,6 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         ensurePlaybackChannel()
-
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this)
                 .setChannelId(PLAYBACK_CHANNEL_ID)
@@ -285,7 +286,6 @@ class PlaybackService : MediaSessionService() {
                     setSmallIcon(R.drawable.ic_audio)
                 },
         )
-
         val hiResPrefs = hiResManager.state.value
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
@@ -340,7 +340,6 @@ class PlaybackService : MediaSessionService() {
         hiResManager.setVideoPictureBypass(false)
         vibeManager.setBypassed(false)
         voiceBoostManager.setBypassed(false)
-
         player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         player.addAnalyticsListener(playerLogger)
         player.addListener(soundListener)
@@ -352,11 +351,9 @@ class PlaybackService : MediaSessionService() {
             syncNotificationVisibility(player, forceRefresh = true)
         }
         joyPlayer = wrappedPlayer
-
         val builder = MediaSession.Builder(this, wrappedPlayer)
             .setCallback(sessionCallback)
             .setBitmapLoader(JoyBitmapLoader(this))
-
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             builder.setSessionActivity(
                 PendingIntent.getActivity(
@@ -380,15 +377,12 @@ class PlaybackService : MediaSessionService() {
                     joyPlayer?.updateFavorite(liked)
                 }
         }
-
         bitPerfectOutputManager.start()
-
         serviceScope.launch {
             vibeManager.state.collect {
                 exoPlayer?.let(::syncVibeToPlayer)
             }
         }
-
         serviceScope.launch {
             hiResManager.state.collect { hiRes ->
                 val bitPerfect = hiRes.bitPerfectMode
@@ -406,7 +400,6 @@ class PlaybackService : MediaSessionService() {
                 )
             }
         }
-
         serviceScope.launch {
             bitPerfectOutputManager.routeState.collect { route ->
                 hiResManager.updateOutputRoute(route, hiResManager.state.value.preferFloatOutput)
@@ -433,6 +426,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        JoyMusicWidgetUpdater.updatePlaybackPaused(this)
         bitPerfectOutputManager.stop()
         lyricsJob?.cancel()
         mainHandler.removeCallbacksAndMessages(null)
@@ -484,7 +478,6 @@ class PlaybackService : MediaSessionService() {
         val mediaId = mediaItem.mediaId
         val uri = mediaItem.localConfiguration?.uri?.toString().orEmpty()
         val title = mediaItem.mediaMetadata.title?.toString().orEmpty()
-
         joyPlayer?.updateLyricsText(null)
         lyricsJob = serviceScope.launch {
             val doc = runCatching {
@@ -590,7 +583,6 @@ class PlaybackService : MediaSessionService() {
         val videoPlayingWithPicture = current != null &&
                 isVideoItem(current) &&
                 !player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)
-
         if (videoPlayingWithPicture) {
             hiResManager.setVideoPictureBypass(true)
             vibeManager.setBypassed(true)
@@ -600,7 +592,6 @@ class PlaybackService : MediaSessionService() {
             }
             return
         }
-
         hiResManager.setVideoPictureBypass(false)
         val vibe = vibeManager.state.value
         vibeManager.setBypassed(false)
@@ -700,7 +691,6 @@ private class JoyPlayer(
                 putString("lyrics", lyrics)
             }
         }
-
         val builder = base.buildUpon()
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
             .setUserRating(HeartRating(currentFavorite))

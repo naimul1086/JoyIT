@@ -102,6 +102,7 @@ import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.core.designsystem.theme.ThemeMode
 import com.example.joyit.core.designsystem.theme.joyTypography
 import com.example.joyit.domain.model.NowPlayingArtworkStyle
+import com.example.joyit.data.local.PlayerControlsStore
 import com.example.joyit.domain.model.VideoSort
 import com.example.joyit.feature.settings.about.AboutCard
 import com.example.joyit.feature.settings.about.AboutHubPage
@@ -120,6 +121,7 @@ private enum class SettingsPage {
     AppearanceColors,
     AppearanceFonts,
     AppearanceNowPlaying,
+    PlayerControls,
     Library,
     Notifications,
     About,
@@ -151,6 +153,9 @@ fun SettingsScreen(
     onOpenRecycleBin: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
+    remember(context) { PlayerControlsStore.ensureLoaded(context) }
+    val playerControlsPrefs by PlayerControlsStore.prefs.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf(SettingsPage.Home) }
 
     BackHandler(enabled = page != SettingsPage.Home) {
@@ -179,16 +184,36 @@ fun SettingsScreen(
                 uiStyle = uiStyle,
                 fontPreset = fontPreset,
                 nowPlayingStyle = nowPlayingStyle,
+                seekBarStyleTitle = playerControlsPrefs.seekBarStyle.title,
                 onOpen = { page = it },
                 onOpenRecycleBin = onOpenRecycleBin,
+            )
+
+            SettingsPage.PlayerControls -> PlayerControlsPage(
+                contentPadding = contentPadding,
+                prefs = playerControlsPrefs,
+                onSeekBarStyleChange = { PlayerControlsStore.setSeekBarStyle(context, it) },
+                onShowShuffleChange = { PlayerControlsStore.setShowShuffle(context, it) },
+                onShowRepeatChange = { PlayerControlsStore.setShowRepeat(context, it) },
+                onShowFavoriteChange = { PlayerControlsStore.setShowFavorite(context, it) },
+                onShowVolumeSliderChange = { PlayerControlsStore.setShowVolumeSlider(context, it) },
+                onShowLyricsLineChange = { PlayerControlsStore.setShowLyricsLine(context, it) },
+                onSeekSkipSecondsChange = { PlayerControlsStore.setSeekSkipSeconds(context, it) },
+                onDynamicWidgetColorChange = { PlayerControlsStore.setDynamicWidgetColor(context, it) },
+                onBack = { page = SettingsPage.Home },
             )
 
             SettingsPage.Appearance -> AppearanceHubPage(
                 contentPadding = contentPadding,
                 themeMode = themeMode,
+                onThemeModeChange = onThemeModeChange,
                 uiStyle = uiStyle,
+                onUiStyleChange = onUiStyleChange,
                 fontPreset = fontPreset,
                 nowPlayingStyle = nowPlayingStyle,
+                onNowPlayingStyleChange = onNowPlayingStyleChange,
+                dynamicWidgetColor = playerControlsPrefs.dynamicWidgetColor,
+                onDynamicWidgetColorChange = { PlayerControlsStore.setDynamicWidgetColor(context, it) },
                 lightThemePreset = lightThemePreset,
                 darkThemePreset = darkThemePreset,
                 onOpen = { page = it },
@@ -285,6 +310,7 @@ private fun SettingsHome(
     uiStyle: JoyUiStyle,
     fontPreset: JoyFontPreset,
     nowPlayingStyle: NowPlayingArtworkStyle,
+    seekBarStyleTitle: String,
     onOpen: (SettingsPage) -> Unit,
     onOpenRecycleBin: () -> Unit,
 ) {
@@ -302,48 +328,28 @@ private fun SettingsHome(
             .padding(bottom = contentPadding.calculateBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(if (isNeumorph || isNothing) 14.dp else 16.dp),
     ) {
-        if (isNothing) {
-            Text(
-                text = "// SETTINGS",
-                style = JoyTheme.typography.labelMedium.copy(
-                    fontSize = 13.sp,
-                    letterSpacing = 2.6.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = colors.textPrimary,
-                textAlign = TextAlign.Start,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-            )
-        } else if (isNeumorph) {
-            Text(
-                text = "SETTINGS",
-                style = JoyTheme.typography.labelMedium.copy(
-                    fontSize = 14.sp,
-                    letterSpacing = 2.4.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = colors.textPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-            )
-        } else {
-            Text("Settings", style = JoyTheme.typography.displayLarge, color = colors.textPrimary)
-        }
+        SettingsVisualHeader(title = "SETTINGS")
 
-        AboutCard(onClick = { onOpen(SettingsPage.About) })
+        SectionLabel("Personalization")
 
         SettingsCard {
             SettingsRow(
                 icon = Icons.Rounded.Palette,
                 title = "Appearance",
-                subtitle = "${uiStyle.title} • $themeName • ${fontPreset.title} • ${nowPlayingStyle.title}",
+                subtitle = "${uiStyle.title} • $themeName • ${nowPlayingStyle.title} • ${fontPreset.title}",
                 onClick = { onOpen(SettingsPage.Appearance) },
             )
+            SettingsDivider()
+            SettingsRow(
+                icon = Icons.Rounded.Tune,
+                title = "Player Controls",
+                subtitle = "Shuffle, loop, favorite, volume slider & seekbar style",
+                trailing = seekBarStyleTitle,
+                onClick = { onOpen(SettingsPage.PlayerControls) },
+            )
         }
+
+        SectionLabel("Library & Playback")
 
         SettingsCard {
             SettingsRow(
@@ -352,18 +358,14 @@ private fun SettingsHome(
                 subtitle = "Sorting and layout of videos and folders",
                 onClick = { onOpen(SettingsPage.Library) },
             )
-        }
-
-        SettingsCard {
+            SettingsDivider()
             SettingsRow(
                 icon = Icons.Rounded.Notifications,
                 title = "Notifications & Playback",
                 subtitle = "Media controls, lock screen & background playback",
                 onClick = { onOpen(SettingsPage.Notifications) },
             )
-        }
-
-        SettingsCard {
+            SettingsDivider()
             SettingsRow(
                 icon = Icons.Rounded.Delete,
                 title = "Recycle bin",
@@ -371,6 +373,8 @@ private fun SettingsHome(
                 onClick = onOpenRecycleBin,
             )
         }
+
+        AboutCard(onClick = { onOpen(SettingsPage.About) })
     }
 }
 
@@ -378,9 +382,14 @@ private fun SettingsHome(
 private fun AppearanceHubPage(
     contentPadding: PaddingValues,
     themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     uiStyle: JoyUiStyle,
+    onUiStyleChange: (JoyUiStyle) -> Unit,
     fontPreset: JoyFontPreset,
     nowPlayingStyle: NowPlayingArtworkStyle,
+    onNowPlayingStyleChange: (NowPlayingArtworkStyle) -> Unit,
+    dynamicWidgetColor: Boolean,
+    onDynamicWidgetColorChange: (Boolean) -> Unit,
     lightThemePreset: JoyColorPreset,
     darkThemePreset: JoyColorPreset,
     onOpen: (SettingsPage) -> Unit,
@@ -396,7 +405,24 @@ private fun AppearanceHubPage(
     val activePaletteLabel = if (effectiveDark) darkThemePreset.title else lightThemePreset.title
 
     SettingsSubPage(title = "Appearance", onBack = onBack, contentPadding = contentPadding) {
-        SectionLabel("Interface & Style")
+        QuickSurfaceAndThemeSection(
+            uiStyle = uiStyle,
+            themeMode = themeMode,
+            onUiStyleChange = onUiStyleChange,
+            onThemeModeChange = onThemeModeChange,
+        )
+
+        NowPlayingCarouselSection(
+            selectedStyle = nowPlayingStyle,
+            onSelect = onNowPlayingStyleChange,
+        )
+
+        DynamicWidgetToggleRow(
+            enabled = dynamicWidgetColor,
+            onToggle = onDynamicWidgetColorChange,
+        )
+
+        SectionLabel("More Options")
         SettingsCard {
             SettingsRow(
                 icon = Icons.Rounded.Tune,
@@ -413,10 +439,7 @@ private fun AppearanceHubPage(
                 trailing = themeName,
                 onClick = { onOpen(SettingsPage.AppearanceThemeMode) },
             )
-        }
-
-        SectionLabel("Player & Typography")
-        SettingsCard {
+            SettingsDivider()
             SettingsRow(
                 icon = Icons.Rounded.ViewCarousel,
                 title = "Now Playing Layout",
@@ -651,6 +674,7 @@ private fun AppearanceFontsPage(
         }
     }
 }
+
 @Composable
 private fun AppearanceNowPlayingPage(
     contentPadding: PaddingValues,
@@ -984,6 +1008,7 @@ private fun NowPlayingLayoutPreview(
                     )
                 }
             }
+
             NowPlayingArtworkStyle.RETRO_DECK -> {
                 Column(
                     modifier = Modifier
@@ -1099,6 +1124,14 @@ private fun NowPlayingLayoutPreview(
                         }
                     }
                 }
+            }
+
+            NowPlayingArtworkStyle.TURNTABLE -> {
+                MiniNowPlayingSchematic(
+                    style = NowPlayingArtworkStyle.TURNTABLE,
+                    accent = accent,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }

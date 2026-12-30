@@ -1,5 +1,6 @@
 package com.example.joyit.domain.repository
 
+import com.example.joyit.domain.model.HistoryEntry
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaType
 import com.example.joyit.domain.model.PlaybackPosition
@@ -11,6 +12,7 @@ interface UserDataRepository {
     // History
     suspend fun recordPlayed(ref: MediaRef)
     fun observeRecent(type: MediaType, limit: Int): Flow<List<MediaRef>>
+    fun observeAllHistory(): Flow<List<HistoryEntry>>
     suspend fun clearHistory()
 
     // Playback position

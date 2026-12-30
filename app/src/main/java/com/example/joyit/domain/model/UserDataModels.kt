@@ -20,3 +20,9 @@ data class Playlist(
     val type: MediaType,
     val itemCount: Int,
 )
+
+data class HistoryEntry(
+    val ref: MediaRef,
+    val lastPlayedAt: Long,
+    val playCount: Int,
+)

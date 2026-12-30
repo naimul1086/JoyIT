@@ -93,7 +93,8 @@ import com.example.joyit.core.util.formatDuration
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-
+import androidx.compose.runtime.collectAsState
+import com.example.joyit.data.local.TrackMetadataStore
 @Composable
 fun CoverFlowStageLayout(
     state: NowPlayingUiState,
@@ -1333,9 +1334,10 @@ private fun StageArtworkImage(
 ) {
     val context = LocalContext.current
     val colors = JoyTheme.colors
-    val request = remember(uri, isVideo) {
+    val metadataRevision by TrackMetadataStore.revision.collectAsState()
+    val request = remember(uri, isVideo, metadataRevision) {
         ImageRequest.Builder(context)
-            .data(if (isVideo) uri else AudioArtwork(uri, null))
+            .data(if (isVideo) uri else AudioArtwork(uri, null, revision = metadataRevision))
             .apply { if (isVideo) videoFrameMillis(1_000) }
             .size(512)
             .build()

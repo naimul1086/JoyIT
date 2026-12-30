@@ -140,11 +140,19 @@ class MediaStoreDataSource @Inject constructor(
             }
         }.toTypedArray()
 
-        // Skip ringtones, notification sounds and alarms; ignore sub-second clips.
-        val selection = "${MediaStore.Audio.Media.DURATION} >= 1000 AND " +
-                "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
-                "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
-                "${MediaStore.Audio.Media.IS_ALARM} = 0"
+        // Skip system ringtones, notification sounds and alarms, but always keep
+        // JoyIT-created clips & ringtones visible immediately in the library.
+        val selection = if (hasQ) {
+            "(${MediaStore.Audio.Media.DURATION} >= 1000 OR ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE '%JoyIT/%') AND " +
+                    "(${MediaStore.Audio.Media.IS_RINGTONE} = 0 OR ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE '%JoyIT/Ringtones%') AND " +
+                    "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
+                    "${MediaStore.Audio.Media.IS_ALARM} = 0"
+        } else {
+            "${MediaStore.Audio.Media.DURATION} >= 1000 AND " +
+                    "${MediaStore.Audio.Media.IS_RINGTONE} = 0 AND " +
+                    "${MediaStore.Audio.Media.IS_NOTIFICATION} = 0 AND " +
+                    "${MediaStore.Audio.Media.IS_ALARM} = 0"
+        }
 
         val sortColumn = if (FILE_NAME_AS_TITLE) MediaStore.Audio.Media.DISPLAY_NAME else MediaStore.Audio.Media.TITLE
 

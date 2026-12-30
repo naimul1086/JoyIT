@@ -27,6 +27,7 @@ enum class NowPlayingArtworkStyle(
     RETRO_DECK("Retro Deck", "Cassette deck & sunset live waveform"),
     ARCHIVE_CASSETTE("Archive Tape", "Minimal cream cassette poster & spec sheet"),
     CLEAR_CHROME("Clear Chrome", "Transparent vertical tape with live reels"),
+    TURNTABLE("Turntable", "Half-cropped vinyl record, tonearm & side dock"),
 }
 
 enum class SubtitleSize(val label: String, val fraction: Float) {

@@ -1,9 +1,12 @@
 package com.example.joyit.service.playback
 
+import android.content.Context
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.example.joyit.core.permission.MediaAccessTracker
+import com.example.joyit.data.local.ListeningTimeStore
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaTarget
 import com.example.joyit.domain.model.MediaType
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,6 +45,7 @@ data class NowPlaying(
  */
 @Singleton
 class PlaybackObserver @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val connection: PlaybackConnection,
     private val userData: UserDataRepository,
     private val repository: MediaRepository,
@@ -53,11 +58,22 @@ class PlaybackObserver @Inject constructor(
     private var started = false
     private var attached: Player? = null
     private var lastRecordedAudio: String? = null
+    private var activeListeningRef: MediaRef? = null
+    private var lastTickElapsedMs: Long = 0L
+    private var tickCount: Int = 0
     private var knownAudioIds: Set<Long>? = null
     private var knownVideoIds: Set<Long>? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,
+                )
+            ) {
+                flushListeningTime(player)
+            }
             publish(player)
             recordAudio(player)
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && !player.isPlaying) saveVideoPosition(player)
@@ -74,12 +90,14 @@ class PlaybackObserver @Inject constructor(
                 attached?.removeListener(listener)
                 attached = controller
                 if (controller == null) {
+                    flushListeningTime(null)
                     _nowPlaying.value = null
                 } else {
                     controller.addListener(listener)
                     pruneDeletedFromPlayer(controller)
                     publish(controller)
                     recordAudio(controller)
+                    flushListeningTime(controller)
                 }
             }
         }
@@ -105,8 +123,12 @@ class PlaybackObserver @Inject constructor(
         }
         scope.launch {
             while (true) {
-                delay(10_000)
-                attached?.let { if (it.isPlaying) saveVideoPosition(it) }
+                delay(5_000)
+                tickCount++
+                attached?.let { p ->
+                    flushListeningTime(p)
+                    if (tickCount % 2 == 0 && p.isPlaying) saveVideoPosition(p)
+                }
             }
         }
     }
@@ -147,6 +169,7 @@ class PlaybackObserver @Inject constructor(
         if (currentDeleted) {
             val nextIndex = findNextSurvivingIndex(player, currentIndex, deletedIndices)
             if (nextIndex == null) {
+                flushListeningTime(null)
                 player.stop()
                 player.clearMediaItems()
                 lastRecordedAudio = null
@@ -283,5 +306,35 @@ class PlaybackObserver @Inject constructor(
         val position = player.currentPosition
         if (position < 3_000L) return
         scope.launch { userData.savePosition(MediaRef(MediaType.VIDEO, id), position, duration) }
+    }
+
+    /**
+     * Flushes exact wall-clock playback duration for the previously active media item,
+     * ignoring seek jumps and paused time.
+     */
+    private fun flushListeningTime(player: Player?) {
+        val now = SystemClock.elapsedRealtime()
+        val prevRef = activeListeningRef
+        val prevTick = lastTickElapsedMs
+        if (prevRef != null && prevTick > 0L) {
+            val elapsed = now - prevTick
+            if (elapsed >= 500L) {
+                ListeningTimeStore.addMs(context, prevRef.type, prevRef.id, elapsed)
+            }
+        }
+        val nextRef = if (player != null && player.isPlaying) {
+            val mediaId = player.currentMediaItem?.mediaId
+            val audioId = MediaIds.audioIdOrNull(mediaId)
+            val videoId = MediaIds.videoIdOrNull(mediaId)
+            when {
+                audioId != null -> MediaRef(MediaType.AUDIO, audioId)
+                videoId != null -> MediaRef(MediaType.VIDEO, videoId)
+                else -> null
+            }
+        } else {
+            null
+        }
+        activeListeningRef = nextRef
+        lastTickElapsedMs = if (nextRef != null) now else 0L
     }
 }

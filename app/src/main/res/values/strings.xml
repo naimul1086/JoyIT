@@ -11,4 +11,5 @@
     <string name="allow_media_access">Allow media access</string>
     <string name="open_settings">Open Settings</string>
     <string name="playback_channel_name">Playback controls</string>
+    <string name="widget_description">Theme-synced JoyIT music player widget (Nothing, Liquid Glass &amp; Solid Neumorph)</string>
 </resources>

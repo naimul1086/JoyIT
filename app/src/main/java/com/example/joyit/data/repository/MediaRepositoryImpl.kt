@@ -1,12 +1,16 @@
 package com.example.joyit.data.repository
 
+import android.content.Context
 import com.example.joyit.core.permission.MediaAccessTracker
+import com.example.joyit.data.local.TrackMetadataStore
 import com.example.joyit.data.mediastore.MediaStoreDataSource
 import com.example.joyit.domain.model.AudioItem
 import com.example.joyit.domain.model.VideoItem
 import com.example.joyit.domain.repository.MediaRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -17,6 +21,7 @@ import javax.inject.Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class MediaRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val dataSource: MediaStoreDataSource,
     private val accessTracker: MediaAccessTracker,
 ) : MediaRepository {
@@ -34,6 +39,15 @@ class MediaRepositoryImpl @Inject constructor(
             .map { it.canReadAudio }
             .distinctUntilChanged()
             .flatMapLatest { allowed ->
-                if (allowed) dataSource.observeAudio() else flowOf(emptyList())
+                if (!allowed) {
+                    flowOf(emptyList())
+                } else {
+                    combine(
+                        dataSource.observeAudio(),
+                        TrackMetadataStore.revision,
+                    ) { items, _ ->
+                        items.map { TrackMetadataStore.applyTo(context, it) }
+                    }
+                }
             }
 }

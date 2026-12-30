@@ -4,6 +4,7 @@ package com.example.joyit.feature.player
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
@@ -26,6 +27,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.example.joyit.core.navigation.JoyRoutes
+import com.example.joyit.data.local.ListeningTimeStore
 import com.example.joyit.data.subtitle.DeviceSubtitleFile
 import com.example.joyit.data.subtitle.DeviceSubtitleScanner
 import com.example.joyit.data.subtitle.PreparedSubtitle
@@ -161,6 +163,8 @@ class VideoPlayerViewModel @Inject constructor(
     private var attached: Player? = null
     private var exited = false
     private var lastRecordedId: Long? = null
+    private var activeWatchVideoId: Long? = null
+    private var lastWatchTickElapsedMs: Long = 0L
     private var speedBeforeBoost: Float? = null
     private var lastTracks: Tracks? = null
     private var libraryVideos: Map<Long, VideoItem> = emptyMap()
@@ -182,6 +186,14 @@ class VideoPlayerViewModel @Inject constructor(
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,
+                )
+            ) {
+                flushVideoWatchTime(player)
+            }
             publish(player, timelineChanged = events.contains(Player.EVENT_TIMELINE_CHANGED))
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) recordCurrent(player)
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && !player.isPlaying) {
@@ -228,9 +240,13 @@ class VideoPlayerViewModel @Inject constructor(
             load(exo, serviceController)
             publish(exo)
             recordCurrent(exo)
+            flushVideoWatchTime(exo)
             while (!exited) {
                 delay(SAVE_INTERVAL_MS)
                 val active = player.value
+                if (!audioMode) {
+                    flushVideoWatchTime(active)
+                }
                 if (active != null && active.isPlaying) savePositionNow(active)
             }
         }
@@ -367,6 +383,7 @@ class VideoPlayerViewModel @Inject constructor(
             }
             return
         }
+
         val queue = if (requested != null && target.id in requested) {
             requested.mapNotNull { libraryVideos[it] }
         } else {
@@ -380,6 +397,7 @@ class VideoPlayerViewModel @Inject constructor(
         val startIndex = queue.indexOfFirst { it.id == target.id }.coerceAtLeast(0)
         val saved = userData.getPosition(MediaRef(MediaType.VIDEO, target.id))?.takeIf { it.isResumable() }
         if (exited) return
+
         val targetSpeed = savedSpeedFor(MediaIds.video(target.id)) ?: 1f
         exo.shuffleModeEnabled = false
         exo.setPlaybackSpeed(targetSpeed)
@@ -497,6 +515,29 @@ class VideoPlayerViewModel @Inject constructor(
         viewModelScope.launch { userData.recordPlayed(MediaRef(MediaType.VIDEO, id)) }
     }
 
+    /**
+     * Records exact wall-clock foreground video watch time into ListeningTimeStore.
+     * Only tracks the private local ExoPlayer; once handed off to audioMode, PlaybackObserver takes over.
+     */
+    private fun flushVideoWatchTime(player: Player?) {
+        val now = SystemClock.elapsedRealtime()
+        val prevId = activeWatchVideoId
+        val prevTick = lastWatchTickElapsedMs
+        if (prevId != null && prevTick > 0L) {
+            val elapsed = now - prevTick
+            if (elapsed >= 500L) {
+                ListeningTimeStore.addMs(appContext, MediaType.VIDEO, prevId, elapsed)
+            }
+        }
+        val nextId = if (!audioMode && player != null && player === localPlayer && player.isPlaying) {
+            MediaIds.videoIdOrNull(player.currentMediaItem?.mediaId)
+        } else {
+            null
+        }
+        activeWatchVideoId = nextId
+        lastWatchTickElapsedMs = if (nextId != null) now else 0L
+    }
+
     private fun savePositionNow(player: Player) {
         val id = MediaIds.videoIdOrNull(player.currentMediaItem?.mediaId) ?: return
         if (resumeGuardId == id) return
@@ -610,6 +651,7 @@ class VideoPlayerViewModel @Inject constructor(
      */
     fun switchToAudioMode() {
         if (audioMode) return
+        flushVideoWatchTime(null)
         audioMode = true
         val lp = localPlayer ?: return
         val items = List(lp.mediaItemCount) { idx -> lp.getMediaItemAt(idx) }
@@ -752,6 +794,7 @@ class VideoPlayerViewModel @Inject constructor(
 
     fun onAppStopped() {
         if (audioMode) return
+        flushVideoWatchTime(null)
         val p = player.value ?: return
         endBoost()
         saveSpeedFor(p.currentMediaItem?.mediaId, p.playbackParameters.speed)
@@ -763,6 +806,7 @@ class VideoPlayerViewModel @Inject constructor(
         if (exited) return
         exited = true
         noticeJob?.cancel()
+        flushVideoWatchTime(null)
         val p = player.value ?: return
         endBoost()
         saveSpeedFor(p.currentMediaItem?.mediaId, p.playbackParameters.speed)
@@ -784,6 +828,7 @@ class VideoPlayerViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        flushVideoWatchTime(null)
         attached?.removeListener(listener)
         localPlayer?.let { lp ->
             lp.removeAnalyticsListener(analyticsListener)

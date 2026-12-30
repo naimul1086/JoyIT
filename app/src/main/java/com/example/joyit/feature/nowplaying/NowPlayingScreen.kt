@@ -140,6 +140,7 @@ import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.designsystem.theme.joyPlayerBackdropBrush
 import com.example.joyit.core.image.AudioArtwork
 import com.example.joyit.core.util.formatDuration
+import com.example.joyit.data.local.PlayerControlsStore
 import com.example.joyit.data.lyrics.LyricsDocument
 import com.example.joyit.domain.model.NowPlayingArtworkStyle
 import com.example.joyit.feature.equalizer.AudioEngineSheet
@@ -201,6 +202,8 @@ fun NowPlayingScreen(
     val heroIconTint = if (accent.luminance() > 0.65f) Color(0xFF111111) else Color.White
     val context = LocalContext.current
     val density = LocalDensity.current
+    remember(context) { PlayerControlsStore.ensureLoaded(context) }
+    val controlsPrefs by PlayerControlsStore.prefs.collectAsStateWithLifecycle()
     val volumeController = remember(context) { VolumeController(context) }
 
     LaunchedEffect(state.mediaId, state.uri, state.title) {
@@ -390,8 +393,8 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars),
         ) {
-            // Top swipe handle & unified header
-            Column(
+            // Top swipe handle & unified header (Turntable stage renders its own full-bleed header)
+            if (artworkStyle != NowPlayingArtworkStyle.TURNTABLE) Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .pointerInput(dismissThresholdPx) {
@@ -728,6 +731,76 @@ fun NowPlayingScreen(
                             onQueueClick = { panel = PlayerPanelType.Menu },
                         )
 
+                        NowPlayingArtworkStyle.TURNTABLE -> TurntableStageLayout(
+                            state = state,
+                            audioPath = audioPath,
+                            lyricsDoc = lyricsDoc,
+                            lyricsOffsetMs = lyricsOffsetMs,
+                            accent = accent,
+                            isFavorite = isFavorite,
+                            controlsPrefs = controlsPrefs,
+                            volume = volume,
+                            shownFraction = shownFraction,
+                            bufferedFraction = snapshot.bufferedFraction,
+                            shownPosition = shownPosition,
+                            remaining = remaining,
+                            duration = duration,
+                            showRemainingTime = showRemainingTime,
+                            lyricsOpen = lyricsOpen,
+                            eqActive = anyEqActive,
+                            sleepActive = sleepState != SleepTimerState.Off,
+                            onBack = onBack,
+                            onSwitchLayout = {
+                                val all = NowPlayingArtworkStyle.entries
+                                val next = all[(artworkStyle.ordinal + 1) % all.size]
+                                viewModel.setArtworkStyle(next)
+                            },
+                            onMoreClick = { moreMenuOpen = true },
+                            onToggleRemainingTime = { showRemainingTime = !showRemainingTime },
+                            onSeekPreview = { scrub = it },
+                            onSeekCommit = { fraction ->
+                                scrub = fraction
+                                commitTick++
+                                viewModel.seekTo((fraction * duration).toLong())
+                            },
+                            onVolumePreview = { fraction ->
+                                draggingVolume = true
+                                volume = fraction
+                                if (fraction > 0.05f) lastNonZeroVolume = fraction
+                                volumeController.set(fraction)
+                            },
+                            onVolumeCommit = { fraction ->
+                                volume = fraction
+                                if (fraction > 0.05f) lastNonZeroVolume = fraction
+                                volumeController.set(fraction)
+                                draggingVolume = false
+                            },
+                            onToggleMute = {
+                                if (volume > 0.01f) {
+                                    lastNonZeroVolume = volume
+                                    volume = 0f
+                                    volumeController.set(0f)
+                                } else {
+                                    val restored = lastNonZeroVolume.coerceIn(0.15f, 1f)
+                                    volume = restored
+                                    volumeController.set(restored)
+                                }
+                            },
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            onCycleRepeat = viewModel::cycleRepeat,
+                            onToggleFavorite = {
+                                if (!isFavorite) favoritePulseTick++
+                                viewModel.toggleFavorite()
+                            },
+                            onPrevious = viewModel::previous,
+                            onPlayPause = viewModel::togglePlayPause,
+                            onNext = viewModel::next,
+                            onLyricsToggle = { lyricsOpen = !lyricsOpen },
+                            onEqClick = { eqOpen = true },
+                            onSleepClick = { panel = PlayerPanelType.SleepTimer },
+                            onQueueClick = { panel = PlayerPanelType.Menu },
+                        )
+
                         NowPlayingArtworkStyle.CLASSIC -> Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -809,7 +882,7 @@ fun NowPlayingScreen(
                                         playing = state.isPlaying,
                                         color = if (state.isPlaying) accent else secondaryInk,
                                     )
-                                    NowPlayingStageIconButton(
+                                    if (controlsPrefs.showFavorite) NowPlayingStageIconButton(
                                         icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                                         contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
                                         onClick = {
@@ -836,6 +909,8 @@ fun NowPlayingScreen(
                                     activeColor = accent,
                                     trackColor = if (isLight) colors.textPrimary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
                                     bufferColor = if (isLight) colors.textPrimary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.36f),
+                                    isPlaybackProgress = true,
+                                    isPlaying = state.isPlaying,
                                 )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -868,7 +943,7 @@ fun NowPlayingScreen(
                                     horizontalArrangement = Arrangement.SpaceEvenly,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    NowPlayingStageIconButton(
+                                    if (controlsPrefs.showShuffle) NowPlayingStageIconButton(
                                         icon = Icons.Rounded.Shuffle,
                                         contentDescription = "Shuffle",
                                         onClick = { viewModel.toggleShuffle() },
@@ -928,69 +1003,73 @@ fun NowPlayingScreen(
                                         iconSize = 30.dp,
                                         tint = accent,
                                     )
-                                    val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
-                                    NowPlayingStageIconButton(
-                                        icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
-                                            Icons.Rounded.RepeatOne
-                                        } else {
-                                            Icons.Rounded.Repeat
-                                        },
-                                        contentDescription = when (state.repeatMode) {
-                                            Player.REPEAT_MODE_ONE -> "Repeat one"
-                                            Player.REPEAT_MODE_ALL -> "Repeat all"
-                                            else -> "Repeat off"
-                                        },
-                                        onClick = { viewModel.cycleRepeat() },
-                                        size = 44.dp,
-                                        iconSize = 21.dp,
-                                        active = repeatOn,
-                                        tint = if (repeatOn) accent else inactiveAccent,
-                                    )
+                                    if (controlsPrefs.showRepeat) {
+                                        val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
+                                        NowPlayingStageIconButton(
+                                            icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) {
+                                                Icons.Rounded.RepeatOne
+                                            } else {
+                                                Icons.Rounded.Repeat
+                                            },
+                                            contentDescription = when (state.repeatMode) {
+                                                Player.REPEAT_MODE_ONE -> "Repeat one"
+                                                Player.REPEAT_MODE_ALL -> "Repeat all"
+                                                else -> "Repeat off"
+                                            },
+                                            onClick = { viewModel.cycleRepeat() },
+                                            size = 44.dp,
+                                            iconSize = 21.dp,
+                                            active = repeatOn,
+                                            tint = if (repeatOn) accent else inactiveAccent,
+                                        )
+                                    }
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (volume <= 0.01f) {
-                                            Icons.AutoMirrored.Rounded.VolumeOff
-                                        } else {
-                                            Icons.AutoMirrored.Rounded.VolumeDown
-                                        },
-                                        contentDescription = null,
-                                        tint = if (volume <= 0.01f) inactiveAccent else accent,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    GlassSeekBar(
-                                        progress = volume,
-                                        buffered = 0f,
-                                        onSeekPreview = { fraction ->
-                                            draggingVolume = true
-                                            volume = fraction
-                                            volumeController.set(fraction)
-                                        },
-                                        onSeekCommit = { fraction ->
-                                            volume = fraction
-                                            volumeController.set(fraction)
-                                            draggingVolume = false
-                                        },
-                                        activeColor = accent,
-                                        trackColor = if (isLight) {
-                                            lerp(colors.textPrimary, accent, 0.18f).copy(alpha = 0.14f)
-                                        } else {
-                                            Color.White.copy(alpha = 0.20f)
-                                        },
-                                        bufferColor = accent.copy(alpha = 0.30f),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = null,
-                                        tint = accent,
-                                        modifier = Modifier.size(20.dp),
-                                    )
+                                if (controlsPrefs.showVolumeSlider) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (volume <= 0.01f) {
+                                                Icons.AutoMirrored.Rounded.VolumeOff
+                                            } else {
+                                                Icons.AutoMirrored.Rounded.VolumeDown
+                                            },
+                                            contentDescription = null,
+                                            tint = if (volume <= 0.01f) inactiveAccent else accent,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                        GlassSeekBar(
+                                            progress = volume,
+                                            buffered = 0f,
+                                            onSeekPreview = { fraction ->
+                                                draggingVolume = true
+                                                volume = fraction
+                                                volumeController.set(fraction)
+                                            },
+                                            onSeekCommit = { fraction ->
+                                                volume = fraction
+                                                volumeController.set(fraction)
+                                                draggingVolume = false
+                                            },
+                                            activeColor = accent,
+                                            trackColor = if (isLight) {
+                                                lerp(colors.textPrimary, accent, 0.18f).copy(alpha = 0.14f)
+                                            } else {
+                                                Color.White.copy(alpha = 0.20f)
+                                            },
+                                            bufferColor = accent.copy(alpha = 0.30f),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 NowPlayingGlassDock(
@@ -1076,7 +1155,7 @@ fun NowPlayingScreen(
             }
 
             // Shared live Volume Strip for every layout that doesn't already include one (CLASSIC has its own)
-            if (artworkStyle != NowPlayingArtworkStyle.CLASSIC) {
+            if (controlsPrefs.showVolumeSlider && artworkStyle != NowPlayingArtworkStyle.CLASSIC && artworkStyle != NowPlayingArtworkStyle.TURNTABLE) {
                 CompactNowPlayingVolumeStrip(
                     style = artworkStyle,
                     volume = volume,

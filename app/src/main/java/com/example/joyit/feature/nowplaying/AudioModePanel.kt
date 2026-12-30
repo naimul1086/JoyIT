@@ -32,6 +32,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
@@ -50,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +64,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -79,7 +87,11 @@ import com.example.joyit.feature.convert.ExportFormatPicker
 import com.example.joyit.feature.player.components.playerGlassFill
 import com.example.joyit.service.convert.AudioExportOptions
 import com.example.joyit.service.playback.AudioVibePreset
+import com.example.joyit.feature.tools.AudioTrimmerSheet
+import com.example.joyit.feature.tools.TagCoverEditorSheet
 import com.example.joyit.service.playback.AudioVibeState
+import com.example.joyit.service.playback.MediaIds
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -106,9 +118,16 @@ fun audioPresetIcon(preset: AudioVibePreset): ImageVector = when (preset) {
     AudioVibePreset.CUSTOM -> Icons.Rounded.Tune
 }
 
+private enum class OverflowToolSheet {
+    None,
+    Trimmer,
+    TagEditor,
+}
+
 /**
  * Top-right 3-dot overflow menu on Now Playing: gives quick access to Mode (Lo-fi / Slowed + Reverb),
- * Equalizer, Sleep Timer, and File Actions.
+ * Equalizer, Sleep Timer, Share Story Card, Audio Trimmer / Ringtone Maker, Offline Tag & Cover Editor,
+ * and File Actions.
  */
 @Composable
 fun NowPlayingOverflowMenu(
@@ -125,6 +144,49 @@ fun NowPlayingOverflowMenu(
     onDismiss: () -> Unit,
 ) {
     val colors = JoyTheme.colors
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val nowPlayingViewModel: NowPlayingViewModel = hiltViewModel()
+    val npState by nowPlayingViewModel.uiState.collectAsStateWithLifecycle()
+    val audioId = remember(npState.mediaId) { MediaIds.audioIdOrNull(npState.mediaId) }
+    var activeTool by remember { mutableStateOf(OverflowToolSheet.None) }
+    var sharingCard by remember { mutableStateOf(false) }
+
+    when (activeTool) {
+        OverflowToolSheet.Trimmer -> {
+            AudioTrimmerSheet(
+                sourceUri = npState.uri,
+                trackTitle = npState.title.ifBlank { "JoyIT Track" },
+                durationMs = npState.durationMs,
+                onPauseMainPlayer = { nowPlayingViewModel.player.value?.pause() },
+                onDismiss = {
+                    activeTool = OverflowToolSheet.None
+                    onDismiss()
+                },
+            )
+            return
+        }
+        OverflowToolSheet.TagEditor -> {
+            if (audioId != null && audioId > 0L) {
+                TagCoverEditorSheet(
+                    audioId = audioId,
+                    audioUri = npState.uri,
+                    initialTitle = npState.title,
+                    initialSubtitle = npState.subtitle,
+                    onSaved = { },
+                    onDismiss = {
+                        activeTool = OverflowToolSheet.None
+                        onDismiss()
+                    },
+                )
+                return
+            } else {
+                activeTool = OverflowToolSheet.None
+            }
+        }
+        OverflowToolSheet.None -> Unit
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -164,6 +226,63 @@ fun NowPlayingOverflowMenu(
                     highlighted = sleepActive,
                     onClick = onSleepClick,
                 )
+                if (!isVideo && npState.uri.isNotBlank()) {
+                    OverflowRow(
+                        icon = Icons.Rounded.Share,
+                        label = if (sharingCard) "Creating card..." else "Share story card",
+                        trailing = null,
+                        highlighted = false,
+                        onClick = {
+                            if (!sharingCard) {
+                                sharingCard = true
+                                val accentArgb = (if (colors.isLight) colors.accentStart else colors.accentEnd).toArgb()
+                                val bgTopArgb = colors.background.toArgb()
+                                val bgBottomArgb = colors.backgroundSecondary.toArgb()
+                                val isLightTheme = colors.isLight
+                                val isNothingTheme = colors.isNothing
+                                val title = npState.title
+                                val subtitle = npState.subtitle
+                                val uri = npState.uri
+                                scope.launch {
+                                    try {
+                                        shareNowPlayingStoryCard(
+                                            context = context,
+                                            title = title,
+                                            subtitle = subtitle,
+                                            audioUri = uri,
+                                            accentColor = accentArgb,
+                                            bgTopColor = bgTopArgb,
+                                            bgBottomColor = bgBottomArgb,
+                                            isLight = isLightTheme,
+                                            isNothing = isNothingTheme,
+                                        )
+                                    } finally {
+                                        sharingCard = false
+                                        onDismiss()
+                                    }
+                                }
+                            }
+                        },
+                    )
+                    OverflowRow(
+                        icon = Icons.Rounded.ContentCut,
+                        label = "Trim / Ringtone",
+                        trailing = null,
+                        highlighted = false,
+                        showArrow = true,
+                        onClick = { activeTool = OverflowToolSheet.Trimmer },
+                    )
+                }
+                if (!isVideo && audioId != null && audioId > 0L) {
+                    OverflowRow(
+                        icon = Icons.Rounded.Edit,
+                        label = "Edit tags & cover",
+                        trailing = null,
+                        highlighted = false,
+                        showArrow = true,
+                        onClick = { activeTool = OverflowToolSheet.TagEditor },
+                    )
+                }
                 OverflowRow(
                     icon = Icons.Rounded.MoreHoriz,
                     label = if (isVideo) "Video options" else "Song options",

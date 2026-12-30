@@ -64,6 +64,10 @@ object AudioArtworkLoader {
         recentMisses[key] = SystemClock.elapsedRealtime()
     }
 
+    fun clearMisses() {
+        recentMisses.clear()
+    }
+
     private fun isValidBitmap(bitmap: Bitmap): Boolean = bitmap.width > 1 && bitmap.height > 1
 
     private fun cleanUri(raw: String?): Uri? = raw?.takeIf { it.isNotBlank() }?.toUri()
@@ -249,18 +253,21 @@ data class AudioArtwork(
     val audioUri: String,
     val albumArtUri: String?,
     val fallbacks: List<Pair<String, String?>> = emptyList(),
+    val revision: Int = 0,
 )
 
 class AudioArtworkKeyer : Keyer<AudioArtwork> {
     override fun key(data: AudioArtwork, options: Options): String = cacheKey(data)
 
     companion object {
-        fun cacheKey(data: AudioArtwork): String =
-            if (data.fallbacks.isEmpty()) {
+        fun cacheKey(data: AudioArtwork): String {
+            val base = if (data.fallbacks.isEmpty()) {
                 "audio_art:${data.audioUri}"
             } else {
                 "audio_art:${data.audioUri}|${data.fallbacks.size}|${data.fallbacks.hashCode()}"
             }
+            return if (data.revision > 0) "$base|r${data.revision}" else base
+        }
     }
 }
 

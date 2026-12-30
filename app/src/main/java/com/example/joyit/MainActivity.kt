@@ -38,6 +38,7 @@ import com.example.joyit.core.permission.MediaPermissions
 import com.example.joyit.feature.onboarding.OnboardingOverlay
 import com.example.joyit.feature.onboarding.OnboardingPrefs
 import com.example.joyit.feature.splash.SplashScreen
+import com.example.joyit.feature.widget.JoyMusicWidgetUpdater
 import com.example.joyit.service.playback.PlaybackConnection
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -52,7 +53,6 @@ class MainActivity : ComponentActivity() {
     lateinit var playbackConnection: PlaybackConnection
 
     private val mainViewModel: MainViewModel by viewModels()
-
     private var externalRequest by mutableStateOf<ExternalMediaRequest?>(null)
     private var externalRequestCounter = 0L
     private var composeSplashReady = false
@@ -63,11 +63,9 @@ class MainActivity : ComponentActivity() {
         splash.setOnExitAnimationListener { splashView -> splashView.remove() }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
         if (savedInstanceState == null) {
             captureExternalIntent(intent)
         }
-
         setContent {
             val saved by mainViewModel.themeMode.collectAsStateWithLifecycle()
             val uiStyle by mainViewModel.uiStyle.collectAsStateWithLifecycle()
@@ -96,10 +94,13 @@ class MainActivity : ComponentActivity() {
                 darkAccentPreset = darkAccent,
                 fontPreset = fontPreset,
             ) {
+                val themeColors = JoyTheme.colors
+                LaunchedEffect(themeColors) {
+                    JoyMusicWidgetUpdater.syncTheme(this@MainActivity, themeColors)
+                }
                 SideEffect {
                     composeSplashReady = true
                 }
-
                 var splashDone by rememberSaveable { mutableStateOf(false) }
                 var appMounted by rememberSaveable { mutableStateOf(externalRequest != null) }
                 var showOnboarding by rememberSaveable {
@@ -163,6 +164,7 @@ class MainActivity : ComponentActivity() {
                             onExternalRequestConsumed = { externalRequest = null },
                         )
                     }
+
                     AnimatedVisibility(
                         visible = splashDone && showOnboarding,
                         enter = fadeIn(tween(260)),
@@ -175,6 +177,7 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+
                     AnimatedVisibility(
                         visible = !splashDone,
                         enter = EnterTransition.None,

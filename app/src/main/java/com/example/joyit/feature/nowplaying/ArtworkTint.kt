@@ -3,6 +3,8 @@ package com.example.joyit.feature.nowplaying
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -12,6 +14,7 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import coil.request.videoFrameMillis
 import com.example.joyit.core.image.AudioArtwork
+import com.example.joyit.data.local.TrackMetadataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -22,10 +25,11 @@ import kotlinx.coroutines.withContext
 @Composable
 fun rememberArtworkTint(uri: String, isVideo: Boolean): State<Color?> {
     val context = LocalContext.current
-    return produceState<Color?>(initialValue = null, uri, isVideo) {
+    val metadataRevision by TrackMetadataStore.revision.collectAsState()
+    return produceState<Color?>(initialValue = null, uri, isVideo, metadataRevision) {
         value = withContext(Dispatchers.Default) {
             val request = ImageRequest.Builder(context)
-                .data(if (isVideo) uri else AudioArtwork(uri, null))
+                .data(if (isVideo) uri else AudioArtwork(uri, null, revision = metadataRevision))
                 .apply { if (isVideo) videoFrameMillis(1_000) }
                 .size(96)
                 .allowHardware(false)

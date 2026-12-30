@@ -34,6 +34,9 @@ abstract class HistoryDao {
     @Query("SELECT * FROM media_history WHERE mediaType = :type ORDER BY lastPlayedAt DESC LIMIT :limit")
     abstract fun observeRecent(type: MediaType, limit: Int): Flow<List<MediaHistoryEntity>>
 
+    @Query("SELECT * FROM media_history ORDER BY playCount DESC, lastPlayedAt DESC")
+    abstract fun observeAll(): Flow<List<MediaHistoryEntity>>
+
     @Query("DELETE FROM media_history")
     abstract suspend fun clearAll()
 }
