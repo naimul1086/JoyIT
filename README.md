@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.2.0-7C4DFF?style=flat-square" alt="Version 2.2.0" />
+  <img src="https://img.shields.io/badge/Version-3.0.0-7C4DFF?style=flat-square" alt="Version 3.0.0" />
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--36)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -25,7 +25,7 @@
 
 - [Overview](#overview)
 - [Screenshots](#screenshots)
-- [What's New in v2.2.0](#whats-new-in-v220)
+- - [What's New in v3.0.0](#whats-new-in-v300)
 - [Features](#features)
   - [Triple UI Design System & Theming](#triple-ui-design-system--theming)
   - [Navigation & Interactive Shell](#navigation--interactive-shell)
@@ -134,7 +134,17 @@ It unites a full-featured local video player and an audiophile-friendly music pl
 </table>
 
 ---
+## What's New in v3.0.0
 
+- **Pixel-Calibrated Solid Neumorph Engine:** Rebuilt `NeumorphModifiers` with `dp`-scaled blur clamps, stronger Light/Dark outer elevation, and clipped expanded-rim inner shadows (`neumorphicInset`) using true stadium-pill outlines — completely eliminating centered blurry circle artifacts on wide pills, tabs, chips, and search bars. Added generous vertical shadow padding on `AudioTabStrip` and `NeumorphSegmentedControl`, plus a clean recessed `NeumorphSearchBar`.
+- **Home Bento Dashboard & Quick Filters:** Refined Bento overview cards with instant quick-filter chips (`All`, `Recent`, `HD`, `Favorites`, `Unplayed`, and folders).
+- **Video Folder 2×2 Mosaics, Pinning, Color Tags & Hidden Folders Manager:** Folders display 2×2 thumbnail mosaics, pin-to-top, and custom accent color tags, plus junk/short-audio (`<30s`) filtering. **Settings > Library > Hidden folders** now opens a dedicated dialog to **Unhide** individual folders or **Unhide All** at once.
+- **Audio Folders, Artists, A–Z Fast Scroller & Vinyl Wall:** Upgraded Audio browsing with spaced pill tabs, an interactive alphabetical fast scroller with letter popup, and a spinning Vinyl Wall.
+- **Smart Auto-Playlists & Multi-Queue Manager:** Added Smart Video & Audio auto-playlists plus a Multi-Queue Manager inside **Now Playing > Queue** to save, load, and delete named audio queues.
+- **Playback Pro — Smooth Curved Crossfade, Gapless, A–B Loop & Bookmarks:** Added configurable gapless playback and crossfade (`Off / 2s / 5s / 8s / 12s`) with quadratic fade-out to silence and ease-out fade-in at `40ms` steps, plus **A–B Repeat Loop** (auto-resets on track change) and pinned **Timestamp Bookmarks** via **Overflow > A–B Loop & Bookmarks**.
+- **Drive Mode & Instant Cover Art Refresh:** Added full-screen **Drive Mode** from the Now Playing top bar (car icon) with giant transport buttons, spaced active-inset chips, and `BackHandler` exit. Wired live `TrackMetadataStore.revision` tracking into `NowPlayingScreen`, `NowPlayingTurntable`, and `DriveModeScreen` so custom cover changes refresh instantaneously without skipping tracks.
+
+---
 ## What's New in v2.2.0
 
 - **Six Now Playing Visual Stages:** Expanded Now Playing with four new interactive decks alongside **Classic Stage** and **3D CoverFlow**:

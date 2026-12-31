@@ -42,6 +42,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.example.joyit.R
 import com.example.joyit.core.image.JoyBitmapLoader
+import com.example.joyit.data.local.PlayerControlsStore
 import com.example.joyit.data.lyrics.OfflineLyricsRepository
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaType
@@ -56,6 +57,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -107,6 +109,10 @@ class PlaybackService : MediaSessionService() {
     private var wasShowingNotification = false
     private var currentAudioContentType = C.AUDIO_CONTENT_TYPE_MUSIC
     private var lyricsJob: Job? = null
+    private var crossfadeJob: Job? = null
+    private var crossfadeSeconds = 0
+    private var fadeInUntilMs = 0L
+    private var fadeInTotalMs = 0L
 
     private val hideSweepRunnable = Runnable {
         val player = exoPlayer
@@ -182,6 +188,20 @@ class PlaybackService : MediaSessionService() {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             vibeManager.clearTail()
+            if (crossfadeSeconds > 0 && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                val dur = (crossfadeSeconds * 850L).coerceIn(1_200L, 6_000L)
+                fadeInTotalMs = dur
+                fadeInUntilMs = System.currentTimeMillis() + dur
+                exoPlayer?.volume = 0f
+                if (crossfadeJob?.isActive != true) {
+                    updateCrossfadeLoop()
+                }
+            } else {
+                fadeInUntilMs = 0L
+                if (crossfadeSeconds <= 0) {
+                    exoPlayer?.volume = 1f
+                }
+            }
             exoPlayer?.let { player ->
                 syncCurrentRef(player)
                 syncLyricsMetadata(mediaItem)
@@ -336,6 +356,7 @@ class PlaybackService : MediaSessionService() {
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
+
         exoPlayer = player
         hiResManager.setVideoPictureBypass(false)
         vibeManager.setBypassed(false)
@@ -377,6 +398,18 @@ class PlaybackService : MediaSessionService() {
                     joyPlayer?.updateFavorite(liked)
                 }
         }
+
+        val initialControls = PlayerControlsStore.ensureLoaded(this)
+        player.pauseAtEndOfMediaItems = !initialControls.gaplessEnabled
+        crossfadeSeconds = initialControls.crossfadeSeconds
+        serviceScope.launch {
+            PlayerControlsStore.prefs.collect { prefs ->
+                exoPlayer?.pauseAtEndOfMediaItems = !prefs.gaplessEnabled
+                crossfadeSeconds = prefs.crossfadeSeconds
+                updateCrossfadeLoop()
+            }
+        }
+
         bitPerfectOutputManager.start()
         serviceScope.launch {
             vibeManager.state.collect {
@@ -428,6 +461,8 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         JoyMusicWidgetUpdater.updatePlaybackPaused(this)
         bitPerfectOutputManager.stop()
+        crossfadeJob?.cancel()
+        exoPlayer?.volume = 1f
         lyricsJob?.cancel()
         mainHandler.removeCallbacksAndMessages(null)
         serviceScope.cancel()
@@ -604,6 +639,63 @@ class PlaybackService : MediaSessionService() {
             vibeWasApplied = false
         }
     }
+
+    private fun updateCrossfadeLoop() {
+        crossfadeJob?.cancel()
+        if (crossfadeSeconds <= 0) {
+            fadeInUntilMs = 0L
+            exoPlayer?.volume = 1f
+            return
+        }
+        crossfadeJob = serviceScope.launch {
+            while (crossfadeSeconds > 0) {
+                val player = exoPlayer
+                if (player != null && player.isPlaying) {
+                    val current = player.currentMediaItem
+                    val videoWithPicture = current != null &&
+                            isVideoItem(current) &&
+                            !player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)
+                    if (videoWithPicture) {
+                        if (player.volume != 1f) player.volume = 1f
+                    } else {
+                        val fadeOutWindowMs = crossfadeSeconds * 1_000L
+                        val duration = player.duration
+                        val pos = player.currentPosition.coerceAtLeast(0L)
+                        val remaining = if (duration > 0L && duration != C.TIME_UNSET) duration - pos else Long.MAX_VALUE
+                        val canContinue = player.hasNextMediaItem() || player.repeatMode != Player.REPEAT_MODE_OFF
+
+                        val outVol = if (
+                            canContinue &&
+                            duration > fadeOutWindowMs + 2_000L &&
+                            remaining in 0L..fadeOutWindowMs
+                        ) {
+                            val p = (remaining.toFloat() / fadeOutWindowMs.toFloat()).coerceIn(0f, 1f)
+                            p * p
+                        } else {
+                            1f
+                        }
+
+                        val now = System.currentTimeMillis()
+                        val inVol = if (now < fadeInUntilMs && fadeInTotalMs > 0L) {
+                            val elapsed = (fadeInTotalMs - (fadeInUntilMs - now)).coerceAtLeast(0L)
+                            val p = (elapsed.toFloat() / fadeInTotalMs.toFloat()).coerceIn(0f, 1f)
+                            1f - (1f - p) * (1f - p)
+                        } else {
+                            1f
+                        }
+
+                        val targetVol = minOf(inVol, outVol).coerceIn(0f, 1f)
+                        if (kotlin.math.abs(player.volume - targetVol) > 0.005f) {
+                            player.volume = targetVol
+                        }
+                    }
+                } else if (player != null && player.volume != 1f) {
+                    player.volume = 1f
+                }
+                delay(40L)
+            }
+        }
+    }
 }
 
 private fun isVideoItem(item: MediaItem): Boolean =
@@ -621,7 +713,6 @@ private class JoyPlayer(
     player: Player,
     private val onTrackSelectionUpdated: () -> Unit,
 ) : ForwardingPlayer(player) {
-
     private val listeners = CopyOnWriteArraySet<Player.Listener>()
 
     @Volatile
@@ -684,7 +775,6 @@ private class JoyPlayer(
         val inVideoAudioMode = isVideo &&
                 trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)
         if (isVideo && !inVideoAudioMode) return base
-
         val extras = Bundle(base.extras ?: Bundle()).apply {
             currentLyricsText?.let { lyrics ->
                 putString("android.media.metadata.LYRICS", lyrics)
@@ -695,7 +785,6 @@ private class JoyPlayer(
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
             .setUserRating(HeartRating(currentFavorite))
             .setExtras(extras)
-
         if (base.displayTitle.isNullOrBlank() && !base.title.isNullOrBlank()) {
             builder.setDisplayTitle(base.title)
         }

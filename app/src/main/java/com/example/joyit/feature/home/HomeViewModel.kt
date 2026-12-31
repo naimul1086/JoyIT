@@ -47,8 +47,15 @@ sealed interface HomeFilter {
     data object All : HomeFilter
     data object Recent : HomeFilter
     data object HighDef : HomeFilter
+    data object Favorites : HomeFilter
+    data object Unplayed : HomeFilter
     data class Folder(val bucketId: Long, val name: String) : HomeFilter
 }
+
+private data class VideoSignals(
+    val favoriteIds: Set<Long>,
+    val playedIds: Set<Long>,
+)
 
 /** Home sections only. The search text is NOT part of this state, so typing never rebuilds these lists. */
 data class HomeUiState(
@@ -67,6 +74,8 @@ data class HomeUiState(
     val activeFilter: HomeFilter = HomeFilter.All,
     val hasRecent: Boolean = false,
     val hasHighDef: Boolean = false,
+    val hasFavorites: Boolean = false,
+    val hasUnplayed: Boolean = false,
     val quickFolders: List<QuickFolder> = emptyList(),
     val sections: List<VideoSection> = emptyList(),
     val sort: VideoSort = VideoSort.DATE_ADDED,
@@ -100,12 +109,23 @@ class HomeViewModel @Inject constructor(
         repository.observeAudio(),
     ) { access, videoList, audio -> Triple(access, videoList, audio.size) }
 
+    private val videoSignals = combine(
+        userData.observeFavorites(MediaType.VIDEO),
+        userData.observeAllHistory(),
+    ) { favs, history ->
+        VideoSignals(
+            favoriteIds = favs.asSequence().filter { it.type == MediaType.VIDEO }.mapTo(hashSetOf()) { it.id },
+            playedIds = history.asSequence().filter { it.ref.type == MediaType.VIDEO }.mapTo(hashSetOf()) { it.ref.id },
+        )
+    }
+
     val uiState: StateFlow<HomeUiState> = combine(
         library,
         userData.observeContinue(MediaType.VIDEO, 10),
         preferences.libraryPrefs,
         activeFilter,
-    ) { (access, videoList, audioCount), resume, p, requestedFilter ->
+        videoSignals,
+    ) { (access, videoList, audioCount), resume, p, requestedFilter, signals ->
         val byId = videoList.associateBy { it.id }
         val nowSec = System.currentTimeMillis() / 1000L
 
@@ -123,11 +143,15 @@ class HomeViewModel @Inject constructor(
 
         val hasRecent = videoList.any { isRecentVideo(it, nowSec) }
         val hasHighDef = videoList.any { isHighDefVideo(it) }
+        val hasFavorites = videoList.any { it.id in signals.favoriteIds }
+        val hasUnplayed = videoList.any { it.id !in signals.playedIds }
 
         val resolvedFilter = when (requestedFilter) {
             HomeFilter.All -> HomeFilter.All
             HomeFilter.Recent -> if (hasRecent) requestedFilter else HomeFilter.All
             HomeFilter.HighDef -> if (hasHighDef) requestedFilter else HomeFilter.All
+            HomeFilter.Favorites -> if (hasFavorites) requestedFilter else HomeFilter.All
+            HomeFilter.Unplayed -> if (hasUnplayed) requestedFilter else HomeFilter.All
             is HomeFilter.Folder -> if (buckets.containsKey(requestedFilter.bucketId)) {
                 requestedFilter
             } else {
@@ -139,6 +163,8 @@ class HomeViewModel @Inject constructor(
             HomeFilter.All -> videoList
             HomeFilter.Recent -> videoList.filter { isRecentVideo(it, nowSec) }
             HomeFilter.HighDef -> videoList.filter { isHighDefVideo(it) }
+            HomeFilter.Favorites -> videoList.filter { it.id in signals.favoriteIds }
+            HomeFilter.Unplayed -> videoList.filter { it.id !in signals.playedIds }
             is HomeFilter.Folder -> buckets[resolvedFilter.bucketId].orEmpty()
         }
 
@@ -169,6 +195,8 @@ class HomeViewModel @Inject constructor(
             activeFilter = resolvedFilter,
             hasRecent = hasRecent,
             hasHighDef = hasHighDef,
+            hasFavorites = hasFavorites,
+            hasUnplayed = hasUnplayed,
             quickFolders = quickFolders,
             sections = buildVideoSections(filteredVideos, p.sort, p.ascending),
             sort = p.sort,

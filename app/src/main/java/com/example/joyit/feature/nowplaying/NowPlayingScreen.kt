@@ -57,6 +57,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Favorite
@@ -135,10 +136,12 @@ import com.example.joyit.core.designsystem.components.GlassSeekBar
 import com.example.joyit.core.designsystem.components.SkeletonBox
 import com.example.joyit.core.designsystem.components.VinylDisc
 import com.example.joyit.core.designsystem.components.glassClickable
+import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.designsystem.theme.joyPlayerBackdropBrush
 import com.example.joyit.core.image.AudioArtwork
+import com.example.joyit.data.local.TrackMetadataStore
 import com.example.joyit.core.util.formatDuration
 import com.example.joyit.data.local.PlayerControlsStore
 import com.example.joyit.data.lyrics.LyricsDocument
@@ -239,6 +242,7 @@ fun NowPlayingScreen(
     var lyricsLiveMode by rememberSaveable { mutableStateOf(true) }
     var editLyricsOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
+    var driveModeOpen by rememberSaveable { mutableStateOf(false) }
     var showRemainingTime by remember { mutableStateOf(true) }
     var artStageIndex by rememberSaveable { mutableIntStateOf(0) }
     val artStage = ClassicArtStage.entries[artStageIndex.coerceIn(0, ClassicArtStage.entries.lastIndex)]
@@ -292,7 +296,8 @@ fun NowPlayingScreen(
     }
 
     BackHandler(
-        enabled = panel != PlayerPanelType.None ||
+        enabled = driveModeOpen ||
+                panel != PlayerPanelType.None ||
                 eqOpen ||
                 modeOpen ||
                 voiceBoostOpen ||
@@ -302,6 +307,7 @@ fun NowPlayingScreen(
                 lyricsOpen,
     ) {
         when {
+            driveModeOpen -> driveModeOpen = false
             deviceLyricsOpen -> deviceLyricsOpen = false
             editLyricsOpen -> editLyricsOpen = false
             voiceBoostOpen -> voiceBoostOpen = false
@@ -487,9 +493,18 @@ fun NowPlayingScreen(
                         }
                     }
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        NowPlayingStageIconButton(
+                            icon = Icons.Rounded.DirectionsCar,
+                            contentDescription = "Drive mode",
+                            onClick = { driveModeOpen = true },
+                            size = 40.dp,
+                            iconSize = 20.dp,
+                            active = driveModeOpen,
+                            tint = accent,
+                        )
                         NowPlayingStageIconButton(
                             icon = Icons.Rounded.ViewCarousel,
                             contentDescription = "Switch layout",
@@ -498,7 +513,7 @@ fun NowPlayingScreen(
                                 val next = all[(artworkStyle.ordinal + 1) % all.size]
                                 viewModel.setArtworkStyle(next)
                             },
-                            size = 42.dp,
+                            size = 40.dp,
                             iconSize = 20.dp,
                             active = artworkStyle != NowPlayingArtworkStyle.CLASSIC,
                             tint = accent,
@@ -507,7 +522,7 @@ fun NowPlayingScreen(
                             icon = Icons.Rounded.MoreHoriz,
                             contentDescription = "More options",
                             onClick = { moreMenuOpen = true },
-                            size = 42.dp,
+                            size = 40.dp,
                             iconSize = 22.dp,
                             tint = accent,
                         )
@@ -1228,6 +1243,7 @@ fun NowPlayingScreen(
                     panel = PlayerPanelType.None
                 },
                 onDismiss = { panel = PlayerPanelType.None },
+                vm = viewModel,
             )
 
             PlayerPanelType.SleepTimer -> SleepTimerPanel(
@@ -1323,6 +1339,24 @@ fun NowPlayingScreen(
             },
             onDismiss = { editLyricsOpen = false },
         )
+
+        AnimatedVisibility(
+            visible = driveModeOpen,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 10 },
+            exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 10 },
+        ) {
+            DriveModeOverlay(
+                state = state,
+                isFavorite = isFavorite,
+                onTogglePlayPause = viewModel::togglePlayPause,
+                onPrevious = viewModel::previous,
+                onNext = viewModel::next,
+                onToggleShuffle = viewModel::toggleShuffle,
+                onCycleRepeat = viewModel::cycleRepeat,
+                onToggleFavorite = viewModel::toggleFavorite,
+                onExit = { driveModeOpen = false },
+            )
+        }
     }
 }
 
@@ -1382,32 +1416,42 @@ private fun NowPlayingStageIconButton(
         )
         return
     }
-    val surfaceFill = if (active) {
-        lerp(colors.neuSurface, tint, if (colors.isLight) 0.12f else 0.18f)
+    val surfaceMod = if (active) {
+        Modifier
+            .neumorphicInset(
+                shape = CircleShape,
+                insetColor = colors.neuInset,
+                offset = 2.dp,
+                blur = 4.5.dp,
+                cornerRadius = size / 2,
+            )
+            .clip(CircleShape)
+            .border(
+                width = 1.dp,
+                color = tint.copy(alpha = 0.55f),
+                shape = CircleShape,
+            )
     } else {
-        colors.neuSurface
-    }
-    Box(
-        modifier = modifier
-            .size(size)
+        Modifier
             .stageNeuRaised(
                 isLight = colors.isLight,
-                offset = if (active) 2.5.dp else 4.dp,
-                blur = if (active) 6.dp else 10.dp,
+                offset = 4.dp,
+                blur = 10.dp,
                 cornerRadius = size / 2,
                 isCircle = true,
             )
             .clip(CircleShape)
-            .background(surfaceFill)
+            .background(colors.neuSurface)
             .border(
-                width = if (active) 1.dp else 0.8.dp,
-                color = if (active) {
-                    tint.copy(alpha = 0.55f)
-                } else {
-                    Color.White.copy(alpha = if (colors.isLight) 0.72f else 0.10f)
-                },
+                width = 0.8.dp,
+                color = Color.White.copy(alpha = if (colors.isLight) 0.72f else 0.10f),
                 shape = CircleShape,
             )
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .then(surfaceMod)
             .glassClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1516,21 +1560,34 @@ private fun NowPlayingToolPill(
         modifier = modifier
             .height(42.dp)
             .then(
-                if (isNeumorph) {
-                    Modifier.stageNeuRaised(
-                        isLight = isLight,
-                        offset = if (active) 2.5.dp else 4.dp,
-                        blur = if (active) 6.dp else 10.dp,
-                        cornerRadius = 21.dp,
-                        isCircle = false,
-                    )
-                } else {
-                    Modifier
+                when {
+                    isNeumorph && active -> Modifier
+                        .neumorphicInset(
+                            shape = pillShape,
+                            insetColor = colors.neuInset,
+                            offset = 2.dp,
+                            blur = 4.5.dp,
+                            cornerRadius = 21.dp,
+                        )
+                        .clip(pillShape)
+                        .border(0.95.dp, borderBrush, pillShape)
+                    isNeumorph -> Modifier
+                        .stageNeuRaised(
+                            isLight = isLight,
+                            offset = 4.dp,
+                            blur = 10.dp,
+                            cornerRadius = 21.dp,
+                            isCircle = false,
+                        )
+                        .clip(pillShape)
+                        .background(fillColor)
+                        .border(0.85.dp, borderBrush, pillShape)
+                    else -> Modifier
+                        .clip(pillShape)
+                        .background(fillColor)
+                        .border(if (isNothing) 1.dp else 0.85.dp, borderBrush, pillShape)
                 },
             )
-            .clip(pillShape)
-            .background(fillColor)
-            .border(if (isNothing) 1.dp else 0.85.dp, borderBrush, pillShape)
             .glassClickable(onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1696,6 +1753,15 @@ private fun DockActionItem(
                     active && isNothing -> Modifier
                         .background(accent.copy(alpha = 0.14f))
                         .border(1.dp, accent, itemShape)
+                    active && isNeumorph -> Modifier
+                        .neumorphicInset(
+                            shape = itemShape,
+                            insetColor = colors.neuInset,
+                            offset = 1.6.dp,
+                            blur = 3.5.dp,
+                            cornerRadius = 26.dp,
+                        )
+                        .border(0.85.dp, accent.copy(alpha = 0.48f), itemShape)
                     active -> Modifier
                         .background(activeFill)
                         .border(0.8.dp, accent.copy(alpha = 0.44f), itemShape)
@@ -1781,9 +1847,10 @@ private fun NowPlayingArtwork(
     val isVinyl = artStage != ClassicArtStage.SQUARE
     val isWave = artStage == ClassicArtStage.VINYL_WAVEFORM
 
-    val request = remember(uri, isVideo) {
+    val metadataRevision by TrackMetadataStore.revision.collectAsStateWithLifecycle()
+    val request = remember(uri, isVideo, metadataRevision) {
         ImageRequest.Builder(context)
-            .data(if (isVideo) uri else AudioArtwork(uri, null))
+            .data(if (isVideo) uri else AudioArtwork(uri, null, revision = metadataRevision))
             .apply { if (isVideo) videoFrameMillis(1_000) }
             .size(768)
             .build()

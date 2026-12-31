@@ -50,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.joyit.core.designsystem.components.GlassButton
 import com.example.joyit.core.designsystem.components.GlassCard
+import com.example.joyit.core.designsystem.components.JoyButtonSize
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyDimensions
 import com.example.joyit.core.designsystem.theme.JoyTheme
@@ -319,6 +320,7 @@ fun HomeScreen(
                         },
                         onFoldersClick = onOpenAlbums,
                         onAudioClick = onOpenAudio,
+                        totalDurationMs = state.totalDurationMs,
                     )
                 }
 
@@ -361,6 +363,8 @@ fun HomeScreen(
                         HomeFilter.All -> "All Videos (${state.videoCount})"
                         HomeFilter.Recent -> "Recent (${state.filteredVideoCount})"
                         HomeFilter.HighDef -> "HD+ (${state.filteredVideoCount})"
+                        HomeFilter.Favorites -> "Favorites (${state.filteredVideoCount})"
+                        HomeFilter.Unplayed -> "Unplayed (${state.filteredVideoCount})"
                         is HomeFilter.Folder -> "${filter.name} (${state.filteredVideoCount})"
                     }
                     val folderChips = if (state.quickFolders.size > 1) {
@@ -369,7 +373,7 @@ fun HomeScreen(
                         emptyList()
                     }
                     val showFilters = state.videoCount >= 4 &&
-                            (state.hasRecent || state.hasHighDef || folderChips.isNotEmpty())
+                            (state.hasRecent || state.hasHighDef || state.hasFavorites || state.hasUnplayed || folderChips.isNotEmpty())
 
                     fullSpan("library_header") {
                         LibraryHeader(
@@ -392,6 +396,8 @@ fun HomeScreen(
                                 hasHighDef = state.hasHighDef,
                                 quickFolders = folderChips,
                                 onSelect = viewModel::onFilterSelected,
+                                hasFavorites = state.hasFavorites,
+                                hasUnplayed = state.hasUnplayed,
                             )
                         }
                     }
@@ -413,6 +419,7 @@ fun HomeScreen(
                                     GlassButton(
                                         text = "Show all",
                                         onClick = { viewModel.onFilterSelected(HomeFilter.All) },
+                                        size = JoyButtonSize.COMPACT,
                                     )
                                 }
                             }

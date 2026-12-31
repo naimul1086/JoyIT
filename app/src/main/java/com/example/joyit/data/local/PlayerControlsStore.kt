@@ -14,7 +14,9 @@ enum class SeekBarStyle(val title: String) {
     SHIMMER("Shimmer"),
 }
 
-/** User-customizable Now Playing controls & progress bar preferences. */
+val CrossfadeSecondOptions: List<Int> = listOf(0, 2, 5, 8, 12)
+
+/** User-customizable Now Playing controls, progress bar & playback transition preferences. */
 data class PlayerControlsPrefs(
     val seekBarStyle: SeekBarStyle = SeekBarStyle.CLASSIC,
     val showShuffle: Boolean = true,
@@ -24,11 +26,13 @@ data class PlayerControlsPrefs(
     val showLyricsLine: Boolean = true,
     val dynamicWidgetColor: Boolean = true,
     val seekSkipSeconds: Int = 10,
+    val gaplessEnabled: Boolean = true,
+    val crossfadeSeconds: Int = 0,
 )
 
 /**
- * Offline SharedPreferences-backed reactive store for Player Controls & Progress Bar styling.
- * Zero Room/DataStore schema migration required — safe to call from any screen or widget.
+ * Offline SharedPreferences-backed reactive store for Player Controls, Progress Bar styling,
+ * Gapless playback & Crossfade transitions.
  */
 object PlayerControlsStore {
     private const val PREFS_NAME = "joyit_player_controls"
@@ -40,6 +44,8 @@ object PlayerControlsStore {
     private const val KEY_SHOW_LYRICS_LINE = "show_lyrics_line"
     private const val KEY_DYNAMIC_WIDGET = "dynamic_widget_color"
     private const val KEY_SKIP_SECONDS = "seek_skip_seconds"
+    private const val KEY_GAPLESS_ENABLED = "gapless_enabled"
+    private const val KEY_CROSSFADE_SECONDS = "crossfade_seconds"
 
     @Volatile
     private var loaded = false
@@ -63,6 +69,8 @@ object PlayerControlsStore {
                     showLyricsLine = p.getBoolean(KEY_SHOW_LYRICS_LINE, true),
                     dynamicWidgetColor = p.getBoolean(KEY_DYNAMIC_WIDGET, true),
                     seekSkipSeconds = p.getInt(KEY_SKIP_SECONDS, 10).coerceIn(5, 30),
+                    gaplessEnabled = p.getBoolean(KEY_GAPLESS_ENABLED, true),
+                    crossfadeSeconds = p.getInt(KEY_CROSSFADE_SECONDS, 0).coerceIn(0, 12),
                 )
                 loaded = true
             }
@@ -84,6 +92,8 @@ object PlayerControlsStore {
             .putBoolean(KEY_SHOW_LYRICS_LINE, next.showLyricsLine)
             .putBoolean(KEY_DYNAMIC_WIDGET, next.dynamicWidgetColor)
             .putInt(KEY_SKIP_SECONDS, next.seekSkipSeconds)
+            .putBoolean(KEY_GAPLESS_ENABLED, next.gaplessEnabled)
+            .putInt(KEY_CROSSFADE_SECONDS, next.crossfadeSeconds)
             .apply()
     }
 
@@ -110,4 +120,10 @@ object PlayerControlsStore {
 
     fun setSeekSkipSeconds(context: Context, seconds: Int) =
         update(context) { it.copy(seekSkipSeconds = seconds.coerceIn(5, 30)) }
+
+    fun setGaplessEnabled(context: Context, enabled: Boolean) =
+        update(context) { it.copy(gaplessEnabled = enabled) }
+
+    fun setCrossfadeSeconds(context: Context, seconds: Int) =
+        update(context) { it.copy(crossfadeSeconds = seconds.coerceIn(0, 12)) }
 }

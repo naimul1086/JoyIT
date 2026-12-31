@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Edit
@@ -122,6 +123,7 @@ private enum class OverflowToolSheet {
     None,
     Trimmer,
     TagEditor,
+    AbBookmarks,
 }
 
 /**
@@ -148,6 +150,8 @@ fun NowPlayingOverflowMenu(
     val scope = rememberCoroutineScope()
     val nowPlayingViewModel: NowPlayingViewModel = hiltViewModel()
     val npState by nowPlayingViewModel.uiState.collectAsStateWithLifecycle()
+    val abLoop by nowPlayingViewModel.abLoop.collectAsStateWithLifecycle()
+    val bookmarks by nowPlayingViewModel.bookmarks.collectAsStateWithLifecycle()
     val audioId = remember(npState.mediaId) { MediaIds.audioIdOrNull(npState.mediaId) }
     var activeTool by remember { mutableStateOf(OverflowToolSheet.None) }
     var sharingCard by remember { mutableStateOf(false) }
@@ -183,6 +187,16 @@ fun NowPlayingOverflowMenu(
             } else {
                 activeTool = OverflowToolSheet.None
             }
+        }
+        OverflowToolSheet.AbBookmarks -> {
+            AbLoopBookmarksSheet(
+                viewModel = nowPlayingViewModel,
+                onDismiss = {
+                    activeTool = OverflowToolSheet.None
+                    onDismiss()
+                },
+            )
+            return
         }
         OverflowToolSheet.None -> Unit
     }
@@ -225,6 +239,18 @@ fun NowPlayingOverflowMenu(
                     trailing = if (sleepActive) sleepLabel else null,
                     highlighted = sleepActive,
                     onClick = onSleepClick,
+                )
+                OverflowRow(
+                    icon = Icons.Rounded.Bookmarks,
+                    label = "A-B Loop & Bookmarks",
+                    trailing = when {
+                        abLoop.isActive -> "A-B On"
+                        bookmarks.isNotEmpty() -> "${bookmarks.size}"
+                        else -> null
+                    },
+                    highlighted = abLoop.isActive || bookmarks.isNotEmpty(),
+                    showArrow = true,
+                    onClick = { activeTool = OverflowToolSheet.AbBookmarks },
                 )
                 if (!isVideo && npState.uri.isNotBlank()) {
                     OverflowRow(
@@ -321,6 +347,7 @@ private fun OverflowRow(
         highlighted -> accent.copy(alpha = if (colors.isLight) 0.16f else 0.24f)
         else -> colors.iconGlassFill
     }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -417,6 +444,7 @@ fun AudioModePanel(
                 .widthIn(max = 400.dp)
                 .fillMaxWidth()
         }
+
         GlassSurface(
             modifier = position
                 .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -580,12 +608,14 @@ fun AudioModePanel(
                         quickChip = if (abs(state.speed - 1.0f) > 0.01f) "1.0x" else null,
                         onQuickChip = { onSpeedChange(1.0f) },
                     )
+
                     VibeSliderRow(
                         label = "Hall reverb",
                         valueText = "${(state.reverb * 100f).roundToInt()}%",
                         fraction = state.reverb.coerceIn(0f, 1f),
                         onValueFraction = onReverbChange,
                     )
+
                     VibeSliderRow(
                         label = "Lo-fi warmth",
                         valueText = "${(state.warmth * 100f).roundToInt()}%",
@@ -672,6 +702,7 @@ private fun VibePresetCard(
     val accent = if (isLight) colors.accentStart else colors.accentEnd
     val shape = JoyTheme.shapes.button
     val selectedInk = if (JoyAccent.end.luminance() > 0.65f) Color(0xFF111111) else Color.White
+
     val cardMod = when {
         selected -> modifier
             .then(
@@ -814,6 +845,7 @@ private fun VibeSliderRow(
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shownFraction = dragging ?: fraction
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),

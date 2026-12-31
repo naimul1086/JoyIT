@@ -6,6 +6,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import com.example.joyit.data.local.MultiQueueStore
+import com.example.joyit.data.local.PlaybackBookmark
+import com.example.joyit.data.local.PlaybackBookmarksStore
+import com.example.joyit.data.local.SavedQueue
 import com.example.joyit.data.local.TrackMetadataStore
 import com.example.joyit.domain.model.MediaRef
 import com.example.joyit.domain.model.MediaTarget
@@ -25,19 +29,32 @@ import com.example.joyit.service.playback.PlaybackConnection
 import com.example.joyit.service.playback.SleepTimerManager
 import com.example.joyit.service.playback.SleepTimerState
 import com.example.joyit.service.playback.canSkipNext
+import com.example.joyit.service.playback.toMediaItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+data class AbLoopState(
+    val startMs: Long? = null,
+    val endMs: Long? = null,
+) {
+    val isActive: Boolean
+        get() = startMs != null && endMs != null && endMs > startMs
+}
 
 data class QueueEntry(
     val title: String,
@@ -88,6 +105,18 @@ class NowPlayingViewModel @Inject constructor(
     val artworkStyle: StateFlow<NowPlayingArtworkStyle> = preferences.nowPlayingStyle
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NowPlayingArtworkStyle.CLASSIC)
 
+    val savedQueues: StateFlow<List<SavedQueue>> = MultiQueueStore.queues
+
+    private val _abLoop = MutableStateFlow(AbLoopState())
+    val abLoop: StateFlow<AbLoopState> = _abLoop.asStateFlow()
+
+    val bookmarks: StateFlow<List<PlaybackBookmark>> = combine(
+        _uiState.map { it.mediaId },
+        PlaybackBookmarksStore.byMedia,
+    ) { mediaId, byMedia ->
+        if (mediaId.isBlank()) emptyList() else byMedia[mediaId].orEmpty()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private val currentRef = MutableStateFlow<MediaRef?>(null)
     private val renamedTitles = HashMap<String, String>()
 
@@ -96,6 +125,8 @@ class NowPlayingViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private var attached: Player? = null
+    private var abTrackId: String = ""
+    private var abLoopJob: Job? = null
     private var queueDirty = true
     private var cachedQueue: List<QueueEntry> = emptyList()
 
@@ -109,6 +140,8 @@ class NowPlayingViewModel @Inject constructor(
     }
 
     init {
+        MultiQueueStore.ensureLoaded(context)
+        PlaybackBookmarksStore.ensureLoaded(context)
         connection.connect()
         viewModelScope.launch {
             connection.controller.collect { controller ->
@@ -200,10 +233,16 @@ class NowPlayingViewModel @Inject constructor(
             }
             queueDirty = false
         }
-
         val item = player.currentMediaItem
         val meta = item?.mediaMetadata
         val mediaId = item?.mediaId.orEmpty()
+        if (mediaId != abTrackId) {
+            abTrackId = mediaId
+            if (_abLoop.value.startMs != null || _abLoop.value.endMs != null) {
+                _abLoop.value = AbLoopState()
+                abLoopJob?.cancel()
+            }
+        }
         val audioId = MediaIds.audioIdOrNull(mediaId)
         val videoId = MediaIds.videoIdOrNull(mediaId)
         currentRef.value = when {
@@ -292,15 +331,103 @@ class NowPlayingViewModel @Inject constructor(
         p.play()
     }
 
+    fun saveCurrentQueue(name: String, presetTag: String? = null) {
+        val audioIds = _uiState.value.queue.mapNotNull { MediaIds.audioIdOrNull(it.mediaId) }
+        if (audioIds.isEmpty()) return
+        MultiQueueStore.saveQueue(context, name, audioIds, presetTag)
+    }
+
+    fun loadSavedQueue(saved: SavedQueue) {
+        val p = player.value ?: return
+        viewModelScope.launch {
+            val allAudio = repository.observeAudio().first()
+            val byId = allAudio.associateBy { it.id }
+            val items = saved.audioIds.mapNotNull { byId[it]?.toMediaItem() }
+            if (items.isEmpty()) return@launch
+            p.setMediaItems(items, 0, 0L)
+            p.prepare()
+            p.play()
+        }
+    }
+
+    fun deleteSavedQueue(id: String) {
+        MultiQueueStore.deleteQueue(context, id)
+    }
+
+    // ---- A-B Repeat Loop & Timestamp Bookmarks ----
+
+    fun setAbPointA() {
+        val pos = player.value?.currentPosition?.coerceAtLeast(0L) ?: return
+        val cur = _abLoop.value
+        val validEnd = cur.endMs?.takeIf { it > pos + 300L }
+        _abLoop.value = AbLoopState(startMs = pos, endMs = validEnd)
+        updateAbLoopWatcher()
+    }
+
+    fun setAbPointB() {
+        val pos = player.value?.currentPosition?.coerceAtLeast(0L) ?: return
+        val cur = _abLoop.value
+        val start = cur.startMs ?: 0L
+        if (pos <= start + 300L) {
+            _abLoop.value = AbLoopState(startMs = pos, endMs = null)
+        } else {
+            _abLoop.value = AbLoopState(startMs = start, endMs = pos)
+        }
+        updateAbLoopWatcher()
+    }
+
+    fun clearAbLoop() {
+        _abLoop.value = AbLoopState()
+        abLoopJob?.cancel()
+        abLoopJob = null
+    }
+
+    private fun updateAbLoopWatcher() {
+        abLoopJob?.cancel()
+        val loop = _abLoop.value
+        if (!loop.isActive) return
+        val start = loop.startMs ?: return
+        val end = loop.endMs ?: return
+        abLoopJob = viewModelScope.launch {
+            while (_abLoop.value.isActive) {
+                val p = player.value
+                if (p != null && p.isPlaying) {
+                    val pos = p.currentPosition
+                    if (pos >= end) {
+                        p.seekTo(start)
+                    }
+                }
+                delay(140L)
+            }
+        }
+    }
+
+    fun addBookmark(label: String = "") {
+        val mediaId = _uiState.value.mediaId
+        val pos = player.value?.currentPosition?.coerceAtLeast(0L) ?: return
+        if (mediaId.isBlank()) return
+        PlaybackBookmarksStore.addBookmark(context, mediaId, pos, label)
+    }
+
+    fun removeBookmark(bookmarkId: String) {
+        val mediaId = _uiState.value.mediaId
+        if (mediaId.isBlank()) return
+        PlaybackBookmarksStore.removeBookmark(context, mediaId, bookmarkId)
+    }
+
+    fun jumpToPosition(positionMs: Long) {
+        val p = player.value ?: return
+        p.seekTo(positionMs.coerceAtLeast(0L))
+        if (!p.isPlaying) p.play()
+    }
+
     fun toggleFavorite() {
         val ref = currentRef.value ?: return
         viewModelScope.launch { userData.setFavorite(ref, !isFavorite.value) }
     }
 
     fun startSleepMinutes(minutes: Int) = sleepTimerManager.startMinutes(minutes)
-
     fun startSleepAtEnd() = sleepTimerManager.startEndOfItem()
-
     fun cancelSleep() = sleepTimerManager.cancel()
 
     // ---- Vibe / Audio Mode Controls ----
@@ -383,6 +510,7 @@ class NowPlayingViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        abLoopJob?.cancel()
         attached?.removeListener(listener)
         super.onCleared()
     }

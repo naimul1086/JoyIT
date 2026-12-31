@@ -1,6 +1,5 @@
 package com.example.joyit.core.designsystem.neumorph
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.size
@@ -26,33 +25,33 @@ fun NeumorphIconBadge(
     shape: Shape = CircleShape,
     fill: Color = JoyTheme.colors.neuSurface,
     elevation: Dp = 4.dp,
-    floating: Boolean = true,
+    floating: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = JoyTheme.colors
-    val elevatedSurface = lerp(
-        colors.neuSurface,
-        Color.White,
-        if (colors.isLight) 0.58f else 0.12f,
-    )
+    val subtleSurface = if (colors.isLight) {
+        lerp(colors.neuSurface, Color.White, 0.08f)
+    } else {
+        lerp(colors.neuSurface, Color.White, 0.025f)
+    }
     val resolvedSurface = if (fill == colors.iconGlassFill || fill == colors.glassPrimary || fill == colors.neuSurface) {
-        elevatedSurface
+        subtleSurface
     } else {
         fill
     }
-    val rimColor = Color.White.copy(alpha = if (colors.isLight) 0.76f else 0.14f)
+    val neuOffset = if (floating) 4.dp else if (elevation >= 6.dp) 3.5.dp else 2.6.dp
+    val neuBlur = if (floating) 9.dp else if (elevation >= 6.dp) 7.5.dp else 5.5.dp
     Box(
         modifier = modifier
             .neumorphicShadow(
                 shape = shape,
                 surfaceColor = resolvedSurface,
-                offset = if (elevation >= 6.dp) 4.dp else 2.5.dp,
-                blur = if (elevation >= 6.dp) 8.5.dp else 5.5.dp,
+                offset = neuOffset,
+                blur = neuBlur,
                 isCircle = shape == CircleShape,
-                floating = true,
+                floating = floating,
             )
-            .clip(shape)
-            .border(0.6.dp, rimColor, shape),
+            .clip(shape),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -69,7 +68,7 @@ fun NeumorphIconButton(
     enabled: Boolean = true,
     fill: Color = JoyTheme.colors.neuSurface,
     tint: Color = if (JoyTheme.colors.isLight) JoyTheme.colors.accentStart else JoyTheme.colors.accentEnd,
-    floating: Boolean = true,
+    floating: Boolean = false,
 ) {
     NeumorphIconBadge(
         modifier = modifier

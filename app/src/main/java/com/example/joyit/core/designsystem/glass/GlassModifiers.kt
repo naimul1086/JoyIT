@@ -78,7 +78,7 @@ fun Modifier.accentGlowShadow(
     val radiusPx = cornerRadius.toPx()
     drawIntoCanvas { canvas ->
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = glowColor.copy(alpha = 0.42f).toArgb()
+            color = glowColor.copy(alpha = 0.24f).toArgb()
             maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
         }
         val nc = canvas.nativeCanvas

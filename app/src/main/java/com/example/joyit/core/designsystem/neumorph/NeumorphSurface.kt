@@ -18,7 +18,7 @@ fun NeumorphSurface(
     shape: Shape = JoyTheme.shapes.card,
     fill: Color = JoyTheme.colors.neuSurface,
     elevation: Dp = JoyDimensions.ElevationSoft,
-    floating: Boolean = elevation >= 10.dp,
+    floating: Boolean = elevation >= 12.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = JoyTheme.colors
@@ -39,8 +39,8 @@ fun NeumorphSurface(
             .neumorphicShadow(
                 shape = shape,
                 surfaceColor = resolvedSurface,
-                offset = if (elevation >= 10.dp) 5.5.dp else 4.dp,
-                blur = if (elevation >= 10.dp) 12.dp else 8.dp,
+                offset = if (floating) 5.dp else 4.2.dp,
+                blur = if (floating) 11.dp else 9.dp,
                 floating = floating,
             )
             .clip(shape),

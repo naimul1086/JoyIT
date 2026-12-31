@@ -92,6 +92,8 @@ import com.example.joyit.core.designsystem.components.glassClickable
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.image.AudioArtwork
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.joyit.data.local.TrackMetadataStore
 import com.example.joyit.core.util.formatDuration
 import com.example.joyit.data.local.PlayerControlsPrefs
 import com.example.joyit.data.lyrics.LyricsDocument
@@ -335,9 +337,10 @@ fun TurntableStageLayout(
                 contentAlignment = Alignment.Center,
             ) {
                 if (state.uri.isNotBlank()) {
-                    val request = remember(context, state.uri, state.isVideo) {
+                    val metadataRevision by TrackMetadataStore.revision.collectAsStateWithLifecycle()
+                    val request = remember(context, state.uri, state.isVideo, metadataRevision) {
                         ImageRequest.Builder(context)
-                            .data(if (state.isVideo) state.uri else AudioArtwork(state.uri, null))
+                            .data(if (state.isVideo) state.uri else AudioArtwork(state.uri, null, revision = metadataRevision))
                             .apply { if (state.isVideo) videoFrameMillis(1_000) }
                             .crossfade(280)
                             .build()

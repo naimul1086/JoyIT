@@ -40,14 +40,14 @@ import androidx.compose.ui.unit.sp
 import com.example.joyit.core.designsystem.glass.glassClickable
 import com.example.joyit.core.designsystem.theme.JoyTheme
 
-/** Raised clean Neumorph search capsule (ZERO inner shadows). */
+/** Carved tactile Neumorph inset search capsule. */
 @Composable
 fun NeumorphSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "Search videos",
-    height: Dp = 48.dp,
+    height: Dp = 46.dp,
     focusRequester: FocusRequester? = null,
     onCloseClick: (() -> Unit)? = null,
 ) {
@@ -63,18 +63,17 @@ fun NeumorphSearchBar(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .neumorphicShadow(
+            .neumorphicInset(
                 shape = pillShape,
-                surfaceColor = colors.neuSurface,
-                offset = 3.5.dp,
-                blur = 7.dp,
+                surfaceColor = colors.neuInset,
+                offset = 2.8.dp,
+                blur = 6.dp,
                 cornerRadius = height / 2,
             )
             .clip(pillShape)
-            .background(colors.neuSurface)
             .then(
                 if (focused) {
-                    Modifier.border(1.2.dp, accent.copy(alpha = 0.72f), pillShape)
+                    Modifier.border(1.1.dp, accent.copy(alpha = 0.65f), pillShape)
                 } else {
                     Modifier
                 },

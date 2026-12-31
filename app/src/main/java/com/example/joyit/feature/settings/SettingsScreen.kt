@@ -43,9 +43,11 @@ import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
@@ -75,6 +77,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.Visibility
+import com.example.joyit.core.designsystem.components.GlassDialog
 import com.example.joyit.core.designsystem.components.GlassButton
 import com.example.joyit.core.designsystem.components.GlassSegmentedControl
 import com.example.joyit.core.designsystem.components.glassClickable
@@ -87,6 +92,7 @@ import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.core.designsystem.theme.ThemeMode
 import com.example.joyit.core.designsystem.theme.joyTypography
 import com.example.joyit.domain.model.NowPlayingArtworkStyle
+import com.example.joyit.data.local.LibraryOrganizationStore
 import com.example.joyit.data.local.PlayerControlsStore
 import com.example.joyit.domain.model.VideoSort
 import com.example.joyit.feature.settings.about.AboutCard
@@ -146,7 +152,6 @@ fun SettingsScreen(
     val playerControlsPrefs by PlayerControlsStore.prefs.collectAsStateWithLifecycle()
     val stats by statsViewModel.uiState.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf(SettingsPage.Home) }
-
     BackHandler(enabled = page != SettingsPage.Home) {
         page = when (page) {
             SettingsPage.AppearanceColors,
@@ -175,13 +180,11 @@ fun SettingsScreen(
                 onOpen = { page = it },
                 onOpenRecycleBin = onOpenRecycleBin,
             )
-
             SettingsPage.Stats -> ListeningStatsScreen(
                 contentPadding = contentPadding,
                 onBack = { page = SettingsPage.Home },
                 viewModel = statsViewModel,
             )
-
             SettingsPage.PlayerControls -> PlayerControlsPage(
                 contentPadding = contentPadding,
                 prefs = playerControlsPrefs,
@@ -196,9 +199,10 @@ fun SettingsScreen(
                     PlayerControlsStore.setDynamicWidgetColor(context, it)
                     JoyMusicWidgetUpdater.refreshAllAsync(context)
                 },
+                onGaplessEnabledChange = { PlayerControlsStore.setGaplessEnabled(context, it) },
+                onCrossfadeSecondsChange = { PlayerControlsStore.setCrossfadeSeconds(context, it) },
                 onBack = { page = SettingsPage.Home },
             )
-
             SettingsPage.Appearance -> AppearanceHubPage(
                 contentPadding = contentPadding,
                 themeMode = themeMode,
@@ -213,7 +217,6 @@ fun SettingsScreen(
                 onOpen = { page = it },
                 onBack = { page = SettingsPage.Home },
             )
-
             SettingsPage.AppearanceColors -> AppearanceColorsPage(
                 contentPadding = contentPadding,
                 uiStyle = uiStyle,
@@ -229,7 +232,6 @@ fun SettingsScreen(
                 onResetThemeColors = onResetThemeColors,
                 onBack = { page = SettingsPage.Appearance },
             )
-
             SettingsPage.AppearanceFonts -> AppearanceFontsPage(
                 contentPadding = contentPadding,
                 uiStyle = uiStyle,
@@ -237,18 +239,15 @@ fun SettingsScreen(
                 onFontPresetChange = onFontPresetChange,
                 onBack = { page = SettingsPage.Appearance },
             )
-
             SettingsPage.Library -> LibraryPage(
                 contentPadding = contentPadding,
                 viewModel = viewModel,
                 onBack = { page = SettingsPage.Home },
             )
-
             SettingsPage.Notifications -> NotificationsPage(
                 contentPadding = contentPadding,
                 onBack = { page = SettingsPage.Home },
             )
-
             SettingsPage.About -> AboutHubPage(
                 onBack = { page = SettingsPage.Home },
                 contentPadding = contentPadding,
@@ -256,18 +255,15 @@ fun SettingsScreen(
                 onTeamInfo = { page = SettingsPage.TeamInfo },
                 onCreator = { page = SettingsPage.Creator },
             )
-
             SettingsPage.PlayerInfo -> PlayerInfoPage(
                 onBack = { page = SettingsPage.About },
                 contentPadding = contentPadding,
             )
-
             SettingsPage.TeamInfo -> TeamInfoPage(
                 onBack = { page = SettingsPage.About },
                 contentPadding = contentPadding,
                 onCreator = { page = SettingsPage.Creator },
             )
-
             SettingsPage.Creator -> CreatorPage(
                 onBack = { page = SettingsPage.About },
                 contentPadding = contentPadding,
@@ -292,7 +288,6 @@ private fun SettingsHome(
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
     val themeName = themeLabels[ThemeMode.entries.indexOf(themeMode)]
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -303,14 +298,12 @@ private fun SettingsHome(
         verticalArrangement = Arrangement.spacedBy(if (isNeumorph || isNothing) 14.dp else 16.dp),
     ) {
         SettingsVisualHeader(title = "SETTINGS")
-
         ListeningStatsPreviewCard(
             stats = stats,
             onClick = { onOpen(SettingsPage.Stats) },
         )
 
         SectionLabel("Personalization")
-
         SettingsCard {
             SettingsRow(
                 icon = Icons.Rounded.Palette,
@@ -329,7 +322,6 @@ private fun SettingsHome(
         }
 
         SectionLabel("Library & Playback")
-
         SettingsCard {
             SettingsRow(
                 icon = Icons.Rounded.VideoLibrary,
@@ -425,7 +417,6 @@ private fun ListeningStatsPreviewCard(
                     modifier = Modifier.size(20.dp),
                 )
             }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -719,11 +710,13 @@ private fun LibraryPage(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
+    remember(context) { LibraryOrganizationStore.ensureLoaded(context) }
+    val orgState by LibraryOrganizationStore.state.collectAsStateWithLifecycle()
     val library by viewModel.libraryPrefs.collectAsStateWithLifecycle()
     val albums by viewModel.albumPrefs.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val folders = tab == 1
-
     val sort: VideoSort? = if (folders) albums?.sort else library?.sort
     val ascending: Boolean? = if (folders) albums?.ascending else library?.ascending
     val grid: Boolean? = if (folders) albums?.grid else library?.grid
@@ -746,7 +739,6 @@ private fun LibraryPage(
             color = JoyTheme.colors.textSecondary,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
-
         if (sort != null && ascending != null && grid != null) {
             SectionLabel("Sort by")
             SettingsCard {
@@ -760,7 +752,6 @@ private fun LibraryPage(
                     )
                 }
             }
-
             SectionLabel("Order")
             SettingsCard {
                 ChoiceRow(
@@ -777,7 +768,6 @@ private fun LibraryPage(
                     onClick = { viewModel.setAscending(folders, false) },
                 )
             }
-
             SectionLabel("View")
             SettingsCard {
                 ChoiceRow(
@@ -795,6 +785,122 @@ private fun LibraryPage(
                 )
             }
         }
+
+        SectionLabel("Organization & Filtering")
+        SettingsCard {
+            SettingsToggleItem(
+                icon = Icons.Rounded.Timer,
+                title = "Hide short audio (<30s)",
+                subtitle = "Filter out ringtones, clips & voice notes under 30 seconds",
+                checked = orgState.hideShortAudio,
+                onCheckedChange = { LibraryOrganizationStore.setHideShortAudio(context, it) },
+            )
+            SettingsDivider(startInset = 68.dp)
+            var showHiddenFoldersDialog by remember { mutableStateOf(false) }
+            val hiddenFolders = remember(orgState.excludedFolders) {
+                orgState.excludedFolders.sortedBy { it.lowercase() }
+            }
+            SettingsRow(
+                icon = Icons.Rounded.VisibilityOff,
+                title = "Hidden folders",
+                subtitle = if (hiddenFolders.isEmpty()) {
+                    "No folders are hidden right now"
+                } else {
+                    "Tap to manage ${hiddenFolders.size} hidden folders"
+                },
+                trailing = if (hiddenFolders.isEmpty()) "None" else "Manage (${hiddenFolders.size})",
+                onClick = { if (hiddenFolders.isNotEmpty()) showHiddenFoldersDialog = true },
+            )
+            GlassDialog(
+                visible = showHiddenFoldersDialog && hiddenFolders.isNotEmpty(),
+                title = "Hidden folders",
+                message = "Unhide individual folders or restore all of them at once.",
+                confirmText = "Unhide all",
+                onConfirm = {
+                    LibraryOrganizationStore.clearExcludedFolders(context)
+                    showHiddenFoldersDialog = false
+                },
+                dismissText = "Done",
+                onDismiss = { showHiddenFoldersDialog = false },
+                content = {
+                    val colors = JoyTheme.colors
+                    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 280.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        hiddenFolders.forEach { folderName ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        when {
+                                            colors.isNothing -> colors.nothingSurfaceElevated
+                                            colors.isNeumorph -> colors.neuSurface
+                                            else -> colors.glassPrimary
+                                        },
+                                    )
+                                    .border(
+                                        width = if (colors.isNothing) 1.dp else 0.75.dp,
+                                        color = if (colors.isNothing) colors.nothingBorder else colors.dividerPrimary,
+                                        shape = RoundedCornerShape(14.dp),
+                                    )
+                                    .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VisibilityOff,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = folderName,
+                                    style = JoyTheme.typography.bodyMedium,
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(JoyTheme.shapes.pill)
+                                        .background(accent.copy(alpha = if (colors.isLight) 0.14f else 0.20f))
+                                        .border(0.8.dp, accent.copy(alpha = 0.55f), JoyTheme.shapes.pill)
+                                        .glassClickable {
+                                            val wasLast = hiddenFolders.size <= 1
+                                            LibraryOrganizationStore.toggleExcludeFolder(context, folderName)
+                                            if (wasLast) showHiddenFoldersDialog = false
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Visibility,
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Unhide",
+                                        style = JoyTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
+                                        color = accent,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -808,7 +914,6 @@ private fun NotificationsPage(
     val colors = JoyTheme.colors
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     var refreshTick by remember { mutableIntStateOf(0) }
-
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) refreshTick++
@@ -816,7 +921,6 @@ private fun NotificationsPage(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-
     val notificationPermissionGranted = remember(refreshTick) {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -829,7 +933,6 @@ private fun NotificationsPage(
         val pm = context.getSystemService(PowerManager::class.java)
         pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
     }
-
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) {
@@ -962,7 +1065,6 @@ private fun ReadinessRow(
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
     val statusColor = if (ready) accent else colors.textSecondary
     val iconShape = RoundedCornerShape(12.dp)
-
     Row(
         modifier = Modifier
             .fillMaxWidth()

@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.joyit.core.designsystem.glass.accentGlowShadow
 import com.example.joyit.core.designsystem.glass.glassClickable
@@ -47,6 +48,7 @@ fun NeumorphDialog(
     content: (@Composable () -> Unit)? = null,
 ) {
     val colors = JoyTheme.colors
+
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.96f, animationSpec = tween(180)),
@@ -128,22 +130,26 @@ private fun NeuDialogButton(
     if (primary) {
         Box(
             modifier = modifier
-                .height(42.dp)
+                .height(40.dp)
                 .accentGlowShadow(
-                    glowColor = colors.accentGlow,
-                    offsetY = 3.dp,
-                    blur = 9.dp,
-                    cornerRadius = 21.dp,
+                    glowColor = colors.accentGlow.copy(alpha = 0.24f),
+                    offsetY = 2.5.dp,
+                    blur = 8.dp,
+                    cornerRadius = 20.dp,
                 )
                 .glassClickable(onClick = onClick)
                 .clip(pillShape)
-                .background(JoyAccent.brush),
+                .background(JoyAccent.brush)
+                .padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = text,
                 style = JoyTheme.typography.titleMedium,
                 color = onAccent,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         return
@@ -151,22 +157,26 @@ private fun NeuDialogButton(
 
     Box(
         modifier = modifier
-            .height(42.dp)
+            .height(40.dp)
             .glassClickable(onClick = onClick)
             .neumorphicShadow(
                 shape = pillShape,
                 surfaceColor = colors.neuSurface,
-                offset = 3.5.dp,
-                blur = 7.dp,
-                cornerRadius = 21.dp,
+                offset = 3.dp,
+                blur = 6.5.dp,
+                cornerRadius = 20.dp,
             )
-            .clip(pillShape),
+            .clip(pillShape)
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             style = JoyTheme.typography.titleMedium,
             color = colors.textPrimary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

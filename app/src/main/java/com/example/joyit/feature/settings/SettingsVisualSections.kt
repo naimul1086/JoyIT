@@ -34,9 +34,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -69,10 +71,13 @@ import androidx.compose.ui.unit.sp
 import com.example.joyit.R
 import com.example.joyit.core.designsystem.components.SeekBarStylePreview
 import com.example.joyit.core.designsystem.components.glassClickable
+import com.example.joyit.core.designsystem.components.neumorphicInset
+import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyAccent
 import com.example.joyit.core.designsystem.theme.JoyTheme
 import com.example.joyit.core.designsystem.theme.JoyUiStyle
 import com.example.joyit.core.designsystem.theme.ThemeMode
+import com.example.joyit.data.local.CrossfadeSecondOptions
 import com.example.joyit.data.local.PlayerControlsPrefs
 import com.example.joyit.data.local.SeekBarStyle
 import com.example.joyit.domain.model.NowPlayingArtworkStyle
@@ -170,9 +175,7 @@ internal fun QuickSurfaceAndThemeSection(
                     )
                 }
             }
-
             SettingsDivider(startInset = 0.dp)
-
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "Theme mode",
@@ -216,7 +219,6 @@ internal fun NowPlayingCarouselSection(
 ) {
     val colors = JoyTheme.colors
     val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -239,7 +241,6 @@ internal fun NowPlayingCarouselSection(
                 color = accent,
             )
         }
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -265,7 +266,6 @@ internal fun NowPlayingCarouselSection(
                 } else {
                     if (colors.isLight) Color.White.copy(alpha = 0.65f) else Color(0xFF14161A).copy(alpha = 0.85f)
                 }
-
                 Column(
                     modifier = Modifier
                         .width(88.dp)
@@ -318,7 +318,6 @@ internal fun ProgressBarStyleSection(
     val colors = JoyTheme.colors
     val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
     val isLight = colors.isLight
-
     SettingsCard {
         Column(
             modifier = Modifier
@@ -342,7 +341,6 @@ internal fun ProgressBarStyleSection(
                     color = accent,
                 )
             }
-
             // Live moving preview track box
             Box(
                 modifier = Modifier
@@ -374,7 +372,6 @@ internal fun ProgressBarStyleSection(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -429,11 +426,12 @@ internal fun PlayerControlsPage(
     onShowLyricsLineChange: (Boolean) -> Unit,
     onSeekSkipSecondsChange: (Int) -> Unit,
     onDynamicWidgetColorChange: (Boolean) -> Unit,
+    onGaplessEnabledChange: (Boolean) -> Unit = {},
+    onCrossfadeSecondsChange: (Int) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val colors = JoyTheme.colors
     val accent = if (colors.isLight) JoyAccent.start else JoyAccent.end
-
     SettingsSubPage(
         title = "Player Controls",
         onBack = onBack,
@@ -486,6 +484,64 @@ internal fun PlayerControlsPage(
                 checked = prefs.showLyricsLine,
                 onCheckedChange = onShowLyricsLineChange,
             )
+        }
+
+        SectionLabel("Smooth Transitions")
+        SettingsCard {
+            SettingsToggleItem(
+                icon = Icons.Rounded.GraphicEq,
+                title = "Gapless playback",
+                subtitle = "Eliminate silence gaps between consecutive tracks",
+                checked = prefs.gaplessEnabled,
+                onCheckedChange = onGaplessEnabledChange,
+            )
+            SettingsDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "Crossfade",
+                            style = JoyTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.textPrimary,
+                        )
+                        Text(
+                            text = "Smooth volume transition between audio tracks",
+                            style = JoyTheme.typography.bodySmall,
+                            color = colors.textSecondary,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CrossfadeSecondOptions.forEach { seconds ->
+                        val chipLabel = if (seconds == 0) "Off" else "${seconds}s"
+                        SettingsChoiceChip(
+                            label = chipLabel,
+                            selected = prefs.crossfadeSeconds == seconds,
+                            accent = accent,
+                            onClick = { onCrossfadeSecondsChange(seconds) },
+                        )
+                    }
+                }
+            }
         }
 
         SectionLabel("Seek Skip Step")
@@ -552,25 +608,51 @@ private fun SettingsChoiceChip(
 ) {
     val colors = JoyTheme.colors
     val isLight = colors.isLight
+    val isNothing = colors.isNothing
+    val isNeumorph = colors.isNeumorph && !isNothing
+    val chipShape = RoundedCornerShape(11.dp)
     val bg by animateColorAsState(
-        targetValue = if (selected) {
-            accent
-        } else if (isLight) {
-            colors.textPrimary.copy(alpha = 0.07f)
-        } else {
-            Color.White.copy(alpha = 0.08f)
+        targetValue = when {
+            isNothing && selected -> accent.copy(alpha = 0.22f)
+            isNothing -> colors.nothingSurfaceElevated
+            selected -> accent
+            isLight -> colors.textPrimary.copy(alpha = 0.07f)
+            else -> Color.White.copy(alpha = 0.08f)
         },
         animationSpec = tween(180),
         label = "chipBg",
     )
-    val contentColor = if (selected) {
-        if (accent.luminance() > 0.65f) Color(0xFF111111) else Color.White
-    } else {
-        colors.textPrimary.copy(alpha = 0.85f)
+    val contentColor = when {
+        selected && (isNothing || isNeumorph) -> accent
+        selected -> if (accent.luminance() > 0.65f) Color(0xFF111111) else Color.White
+        else -> colors.textPrimary.copy(alpha = 0.85f)
     }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+    val chipMod = when {
+        isNeumorph && selected -> Modifier
+            .neumorphicInset(
+                shape = chipShape,
+                insetColor = colors.neuInset,
+                offset = 1.8.dp,
+                blur = 4.dp,
+                cornerRadius = 11.dp,
+            )
+            .clip(chipShape)
+            .border(0.85.dp, accent.copy(alpha = 0.55f), chipShape)
+        isNeumorph -> Modifier
+            .neumorphicShadow(
+                shape = chipShape,
+                surfaceColor = colors.neuSurface,
+                offset = 2.6.dp,
+                blur = 5.5.dp,
+                cornerRadius = 11.dp,
+            )
+            .clip(chipShape)
+        isNothing -> Modifier
+            .clip(chipShape)
+            .background(bg)
+            .border(1.dp, if (selected) accent else colors.nothingBorder, chipShape)
+        else -> Modifier
+            .clip(chipShape)
             .background(bg)
             .border(
                 width = if (selected) 0.dp else 0.7.dp,
@@ -581,10 +663,15 @@ private fun SettingsChoiceChip(
                 } else {
                     Color.White.copy(alpha = 0.12f)
                 },
-                shape = RoundedCornerShape(10.dp),
+                shape = chipShape,
             )
+    }
+    Box(
+        modifier = Modifier
+            .height(34.dp)
+            .then(chipMod)
             .glassClickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -595,12 +682,14 @@ private fun SettingsChoiceChip(
             ),
             color = contentColor,
             maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
-private fun SettingsToggleItem(
+internal fun SettingsToggleItem(
     icon: ImageVector,
     title: String,
     subtitle: String,

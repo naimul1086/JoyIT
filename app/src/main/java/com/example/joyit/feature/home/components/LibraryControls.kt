@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,7 @@ fun LibraryHeader(
     onToggleLayout: () -> Unit,
     modifier: Modifier = Modifier,
     title: String = "All Videos ($count)",
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
@@ -101,6 +103,7 @@ fun LibraryHeader(
                 modifier = Modifier.weight(1f),
             )
         }
+        actions()
         SortMenuButton(
             sort = sort,
             ascending = ascending,
@@ -110,8 +113,8 @@ fun LibraryHeader(
             icon = if (isGrid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
             contentDescription = if (isGrid) "Switch to list view" else "Switch to grid view",
             onClick = onToggleLayout,
-            size = 40.dp,
-            iconSize = 20.dp,
+            size = 36.dp,
+            iconSize = 18.dp,
         )
     }
 }
@@ -142,15 +145,15 @@ fun SortMenuButton(
             icon = Icons.AutoMirrored.Rounded.Sort,
             contentDescription = contentDescription,
             onClick = { expanded = true },
-            size = 40.dp,
-            iconSize = 20.dp,
+            size = 36.dp,
+            iconSize = 18.dp,
         )
 
         if (expanded) {
             Popup(
                 alignment = Alignment.TopEnd,
                 offset = with(density) {
-                    IntOffset(shadowPad.roundToPx(), (44.dp - shadowPad).roundToPx())
+                    IntOffset(shadowPad.roundToPx(), (40.dp - shadowPad).roundToPx())
                 },
                 onDismissRequest = { expanded = false },
                 properties = PopupProperties(focusable = true),

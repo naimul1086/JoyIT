@@ -2,7 +2,6 @@ package com.example.joyit.core.designsystem.components
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -15,7 +14,7 @@ import com.example.joyit.core.designsystem.glass.glassClickable as implGlassClic
 import com.example.joyit.core.designsystem.glass.liquidGlassBodyBrush as implBodyBrush
 import com.example.joyit.core.designsystem.glass.liquidGlassRimBrush as implRimBrush
 import com.example.joyit.core.designsystem.glass.liquidGlassSheenBrush as implSheenBrush
-import com.example.joyit.core.designsystem.neumorph.neumorphicFlatWell
+import com.example.joyit.core.designsystem.neumorph.neumorphicInset as implNeumorphicInset
 import com.example.joyit.core.designsystem.neumorph.neumorphicShadow as implNeumorphicShadow
 import com.example.joyit.core.designsystem.theme.JoyColors
 
@@ -29,8 +28,8 @@ fun Modifier.glassClickable(
 fun Modifier.neumorphicShadow(
     shape: Shape = RoundedCornerShape(20.dp),
     surfaceColor: Color? = null,
-    offset: Dp = 6.dp,
-    blur: Dp = 13.dp,
+    offset: Dp = 4.5.dp,
+    blur: Dp = 10.dp,
     cornerRadius: Dp = 20.dp,
     isCircle: Boolean = false,
     floating: Boolean = false,
@@ -44,30 +43,38 @@ fun Modifier.neumorphicShadow(
     floating = floating,
 )
 
-/** Clean zero-inner-shadow flat bordered modifier kept only for backwards compatibility. */
 fun Modifier.neumorphicInset(
     shape: Shape = RoundedCornerShape(20.dp),
     insetColor: Color? = null,
     depth: Dp = 4.dp,
-    blur: Dp = 7.dp,
-): Modifier = neumorphicFlatWell(shape = shape, surfaceColor = insetColor)
+    blur: Dp = 4.5.dp,
+): Modifier = implNeumorphicInset(
+    shape = shape,
+    surfaceColor = insetColor,
+    offset = (depth * 0.5f).coerceIn(1.5.dp, 3.dp),
+    blur = blur,
+)
 
 fun Modifier.neumorphicInset(
     shape: Shape,
     offset: Dp,
-    blur: Dp = 6.dp,
+    blur: Dp = 4.5.dp,
     cornerRadius: Dp = 20.dp,
     isCircle: Boolean = false,
     insetColor: Color? = null,
-): Modifier = neumorphicFlatWell(
+): Modifier = implNeumorphicInset(
     shape = if (isCircle) CircleShape else shape,
     surfaceColor = insetColor,
+    offset = offset,
+    blur = blur,
+    cornerRadius = cornerRadius,
+    isCircle = isCircle,
 )
 
 fun Modifier.accentGlowShadow(
     glowColor: Color,
-    offsetY: Dp = 4.dp,
-    blur: Dp = 12.dp,
+    offsetY: Dp = 3.dp,
+    blur: Dp = 9.dp,
     cornerRadius: Dp = 22.dp,
     isCircle: Boolean = false,
 ): Modifier = glassAccentGlowShadow(

@@ -47,6 +47,7 @@ import com.example.joyit.core.designsystem.components.MediaThumbnail
 import com.example.joyit.core.designsystem.components.accentGlowShadow
 import com.example.joyit.core.designsystem.components.glassClickable
 import com.example.joyit.core.designsystem.components.liquidGlassBodyBrush
+import com.example.joyit.core.designsystem.components.neumorphicInset
 import com.example.joyit.core.designsystem.components.neumorphicShadow
 import com.example.joyit.core.designsystem.nothing.nothingDotMatrix
 import com.example.joyit.core.designsystem.theme.JoyDimensions
@@ -75,6 +76,19 @@ internal fun formatRemainingLabel(durationMs: Long, positionMs: Long): String? {
     }
 }
 
+private fun formatBentoRuntime(totalDurationMs: Long): String? {
+    if (totalDurationMs <= 0L) return null
+    val totalMin = totalDurationMs / 60_000L
+    val hours = totalMin / 60L
+    val minutes = totalMin % 60L
+    return when {
+        hours > 0L && minutes > 0L -> "${hours}h ${minutes}m"
+        hours > 0L -> "${hours}h"
+        totalMin > 0L -> "${totalMin}m"
+        else -> "<1m"
+    }
+}
+
 internal fun isRecentlyAdded(
     dateAddedSec: Long,
     nowSec: Long = System.currentTimeMillis() / 1000L,
@@ -82,6 +96,11 @@ internal fun isRecentlyAdded(
     return dateAddedSec > 0L && (nowSec - dateAddedSec) in 0L..NEW_BADGE_WINDOW_SEC
 }
 
+/**
+ * Asymmetric Bento Dashboard Strip:
+ * Left hero Video tile (108dp tall) showing total count + total runtime, paired with
+ * two balanced stacked sub-tiles on the right (Folders + Audio, 49dp each + 10dp gap = 108dp).
+ */
 @Composable
 fun HomeOverviewStrip(
     videoCount: Int,
@@ -91,62 +110,69 @@ fun HomeOverviewStrip(
     onFoldersClick: (() -> Unit)? = null,
     onAudioClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    totalDurationMs: Long = 0L,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = JoyDimensions.ScreenHorizontal),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        OverviewTile(
-            icon = Icons.Rounded.VideoLibrary,
-            value = videoCount.toString(),
-            label = if (videoCount == 1) "Video" else "Videos",
-            highlighted = true,
+        BentoHeroVideoTile(
+            videoCount = videoCount,
+            totalDurationMs = totalDurationMs,
+            highlighted = videoCount > 0,
             onClick = if (videoCount > 0) onVideosClick else null,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1.16f)
+                .height(108.dp),
         )
-        OverviewTile(
-            icon = Icons.Rounded.FolderOpen,
-            value = folderCount.toString(),
-            label = if (folderCount == 1) "Folder" else "Folders",
-            highlighted = false,
-            onClick = onFoldersClick,
+
+        Column(
             modifier = Modifier.weight(1f),
-        )
-        OverviewTile(
-            icon = Icons.Rounded.LibraryMusic,
-            value = audioCount.toString(),
-            label = "Audio",
-            highlighted = videoCount == 0 && audioCount > 0,
-            onClick = onAudioClick,
-            modifier = Modifier.weight(1f),
-        )
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BentoCompactTile(
+                icon = Icons.Rounded.FolderOpen,
+                value = folderCount.toString(),
+                label = if (folderCount == 1) "Folder" else "Folders",
+                highlighted = false,
+                onClick = onFoldersClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(49.dp),
+            )
+            BentoCompactTile(
+                icon = Icons.Rounded.LibraryMusic,
+                value = audioCount.toString(),
+                label = "Audio",
+                highlighted = videoCount == 0 && audioCount > 0,
+                onClick = onAudioClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(49.dp),
+            )
+        }
     }
 }
 
 @Composable
-private fun OverviewTile(
-    icon: ImageVector,
-    value: String,
-    label: String,
+private fun bentoTileContainerModifier(
     highlighted: Boolean,
-    onClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
+    shape: RoundedCornerShape,
+    cornerRadiusDp: Float,
+): Modifier {
     val colors = JoyTheme.colors
     val isNothing = colors.isNothing
     val isNeumorph = colors.isNeumorph && !isNothing
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
-    val shape = RoundedCornerShape(if (isNothing) 16.dp else 18.dp)
 
-    val containerModifier = when {
+    return when {
         isNothing -> Modifier
             .clip(shape)
             .background(colors.nothingSurface)
-            .then(
-                if (highlighted) Modifier.nothingDotMatrix(alpha = 0.16f) else Modifier,
-            )
+            .then(if (highlighted) Modifier.nothingDotMatrix(alpha = 0.16f) else Modifier)
             .border(
                 width = 1.dp,
                 color = if (highlighted) colors.nothingDot else colors.nothingBorder,
@@ -157,14 +183,14 @@ private fun OverviewTile(
             .neumorphicShadow(
                 shape = shape,
                 surfaceColor = colors.neuSurface,
-                elevation = if (highlighted) 7.dp else 6.dp,
-                offset = 3.5.dp,
-                cornerRadius = 18.dp,
+                elevation = if (highlighted) 6.dp else 4.5.dp,
+                offset = 3.8.dp,
+                blur = 8.5.dp,
+                cornerRadius = cornerRadiusDp.dp,
             )
             .clip(shape)
-            .background(colors.neuSurface)
             .then(
-                if (highlighted) Modifier.border(0.9.dp, accent.copy(alpha = 0.36f), shape)
+                if (highlighted) Modifier.border(0.85.dp, accent.copy(alpha = 0.34f), shape)
                 else Modifier,
             )
 
@@ -182,68 +208,156 @@ private fun OverviewTile(
                 shape = shape,
             )
     }
+}
+
+@Composable
+private fun BentoHeroVideoTile(
+    videoCount: Int,
+    totalDurationMs: Long,
+    highlighted: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+    val corner = if (isNothing) 16f else 20f
+    val shape = RoundedCornerShape(corner.dp)
+    val runtimeLabel = remember(totalDurationMs) { formatBentoRuntime(totalDurationMs) }
 
     Column(
         modifier = modifier
-            .then(containerModifier)
+            .then(bentoTileContainerModifier(highlighted, shape, corner))
             .then(if (onClick != null) Modifier.glassClickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = icon,
+                imageVector = Icons.Rounded.VideoLibrary,
                 contentDescription = null,
                 tint = if (highlighted) accent else colors.iconPrimary,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(19.dp),
             )
             Spacer(modifier = Modifier.weight(1f))
-            when {
-                highlighted -> {
-                    Box(
-                        modifier = Modifier
-                            .size(if (isNothing) 5.dp else 6.dp)
-                            .clip(CircleShape)
-                            .background(accent),
-                    )
-                }
-
-                onClick != null -> {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = colors.textTertiary,
-                        modifier = Modifier.size(15.dp),
-                    )
-                }
+            if (runtimeLabel != null) {
+                Text(
+                    text = if (isNothing) runtimeLabel.uppercase(Locale.ROOT) else runtimeLabel,
+                    style = JoyTheme.typography.labelMedium.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = accent,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(accent),
+                )
             }
         }
-        Spacer(modifier = Modifier.height(7.dp))
-        Text(
-            text = value,
-            style = JoyTheme.typography.titleLarge.copy(
-                fontSize = 20.sp,
-                lineHeight = 23.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = colors.textPrimary,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = videoCount.toString(),
+                style = JoyTheme.typography.titleLarge.copy(
+                    fontSize = 25.sp,
+                    lineHeight = 27.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = colors.textPrimary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (isNothing) {
+                    if (videoCount == 1) "VIDEO LIBRARY" else "VIDEOS LIBRARY"
+                } else {
+                    if (videoCount == 1) "Video Library" else "Videos"
+                },
+                style = JoyTheme.typography.labelMedium.copy(
+                    fontSize = if (isNothing) 10.sp else 12.sp,
+                    letterSpacing = if (isNothing) 0.6.sp else 0.sp,
+                ),
+                color = colors.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BentoCompactTile(
+    icon: ImageVector,
+    value: String,
+    label: String,
+    highlighted: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = JoyTheme.colors
+    val isNothing = colors.isNothing
+    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+    val corner = if (isNothing) 14f else 16f
+    val shape = RoundedCornerShape(corner.dp)
+
+    Row(
+        modifier = modifier
+            .then(bentoTileContainerModifier(highlighted, shape, corner))
+            .then(if (onClick != null) Modifier.glassClickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (highlighted) accent else colors.iconPrimary,
+            modifier = Modifier.size(17.dp),
         )
-        Text(
-            text = if (isNothing) label.uppercase(Locale.ROOT) else label,
-            style = JoyTheme.typography.labelMedium.copy(
-                fontSize = if (isNothing) 10.sp else 11.sp,
-                letterSpacing = if (isNothing) 0.6.sp else 0.sp,
-            ),
-            color = colors.textSecondary,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = value,
+                style = JoyTheme.typography.titleMedium.copy(
+                    fontSize = 15.5.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = colors.textPrimary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (isNothing) label.uppercase(Locale.ROOT) else label,
+                style = JoyTheme.typography.labelMedium.copy(
+                    fontSize = if (isNothing) 9.5.sp else 10.5.sp,
+                    letterSpacing = if (isNothing) 0.5.sp else 0.sp,
+                ),
+                color = colors.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.textTertiary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
@@ -317,7 +431,6 @@ fun ContinueHeroCard(
             shape = shape,
         )
 
-        // Subtle top vignette for crisp badges on bright frames.
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -330,7 +443,6 @@ fun ContinueHeroCard(
                 ),
         )
 
-        // Deep bottom scrim for title, metadata, and progress bar readability.
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -474,9 +586,9 @@ fun ContinueHeroCard(
                         .then(
                             if (!isNothing) {
                                 Modifier.accentGlowShadow(
-                                    glowColor = colors.accentGlow.copy(alpha = 0.55f),
+                                    glowColor = colors.accentGlow.copy(alpha = 0.26f),
                                     offsetY = 3.dp,
-                                    blur = 12.dp,
+                                    blur = 10.dp,
                                     isCircle = true,
                                 )
                             } else Modifier,
@@ -523,12 +635,16 @@ fun HomeFilterStrip(
     quickFolders: List<QuickFolder>,
     onSelect: (HomeFilter) -> Unit,
     modifier: Modifier = Modifier,
+    hasFavorites: Boolean = false,
+    hasUnplayed: Boolean = false,
 ) {
-    val chips = remember(hasRecent, hasHighDef, quickFolders) {
+    val chips = remember(hasRecent, hasHighDef, hasFavorites, hasUnplayed, quickFolders) {
         buildList {
             add(HomeFilter.All to "All")
             if (hasRecent) add(HomeFilter.Recent to "Recent")
             if (hasHighDef) add(HomeFilter.HighDef to "HD+")
+            if (hasFavorites) add(HomeFilter.Favorites to "Favorites")
+            if (hasUnplayed) add(HomeFilter.Unplayed to "Unplayed")
             quickFolders.forEach { folder ->
                 add(HomeFilter.Folder(folder.bucketId, folder.name) to folder.name)
             }
@@ -538,8 +654,8 @@ fun HomeFilterStrip(
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = JoyDimensions.ScreenHorizontal, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = JoyDimensions.ScreenHorizontal, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(
             items = chips,
@@ -548,6 +664,8 @@ fun HomeFilterStrip(
                     HomeFilter.All -> "all"
                     HomeFilter.Recent -> "recent"
                     HomeFilter.HighDef -> "hd"
+                    HomeFilter.Favorites -> "favorites"
+                    HomeFilter.Unplayed -> "unplayed"
                     is HomeFilter.Folder -> "folder_${filter.bucketId}"
                 }
             },
@@ -580,20 +698,26 @@ private fun HomeFilterChip(
             .background(if (selected) accent else colors.nothingSurface)
             .border(1.dp, if (selected) accent else colors.nothingBorder, shape)
 
+        isNeumorph && selected -> Modifier
+            .neumorphicInset(
+                shape = shape,
+                insetColor = colors.neuInset,
+                offset = 1.8.dp,
+                blur = 4.dp,
+                cornerRadius = 17.dp,
+            )
+            .clip(shape)
+            .border(0.9.dp, accent.copy(alpha = 0.52f), shape)
+
         isNeumorph -> Modifier
             .neumorphicShadow(
                 shape = shape,
                 surfaceColor = colors.neuSurface,
-                elevation = if (selected) 5.dp else 4.dp,
-                offset = 2.5.dp,
-                cornerRadius = 18.dp,
+                offset = 3.dp,
+                blur = 6.dp,
+                cornerRadius = 17.dp,
             )
             .clip(shape)
-            .background(colors.neuSurface)
-            .then(
-                if (selected) Modifier.border(1.2.dp, accent.copy(alpha = 0.78f), shape)
-                else Modifier,
-            )
 
         else -> Modifier
             .clip(shape)
@@ -614,9 +738,10 @@ private fun HomeFilterChip(
 
     Box(
         modifier = chipModifier
-            .widthIn(max = 152.dp)
+            .height(34.dp)
+            .widthIn(max = 148.dp)
             .glassClickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

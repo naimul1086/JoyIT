@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,14 +20,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,14 +91,22 @@ private fun FolderVisualThumbnail(
     stackPeakWidthFraction: Float = 0.84f,
     onMenuClick: (() -> Unit)? = null,
     showBadge: Boolean = true,
+    isPinned: Boolean = false,
+    tagColor: Color? = null,
 ) {
     val colors = JoyTheme.colors
     val isNeumorph = colors.isNeumorph
     val isNothing = colors.isNothing
-    val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
+    val accent = tagColor ?: if (colors.isLight) colors.accentStart else colors.accentEnd
     val stackShape = RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp)
     val countText = if (folder.videoCount <= 0) "Empty" else folder.videoCount.toString()
-    val hasThumb = folder.thumbnailUri.isNotBlank() || folder.fallbackThumbnailUris.isNotEmpty()
+
+    val mosaicUris = remember(folder.thumbnailUri, folder.fallbackThumbnailUris) {
+        (listOf(folder.thumbnailUri) + folder.fallbackThumbnailUris)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(4)
+    }
 
     Column(
         modifier = modifier,
@@ -109,19 +121,23 @@ private fun FolderVisualThumbnail(
                         isNothing -> Modifier
                             .clip(stackShape)
                             .background(colors.nothingSurfaceElevated)
-                            .border(0.85.dp, colors.nothingBorder, stackShape)
+                            .border(0.85.dp, tagColor?.copy(alpha = 0.72f) ?: colors.nothingBorder, stackShape)
                         isNeumorph -> Modifier
                             .neumorphicShadow(stackShape, elevation = 3.dp, offset = 2.dp)
                             .clip(stackShape)
+                            .then(
+                                if (tagColor != null) Modifier.background(tagColor.copy(alpha = 0.34f))
+                                else Modifier,
+                            )
                         else -> Modifier
                             .clip(stackShape)
                             .background(
-                                lerp(colors.glassElevated, colors.accentEnd, 0.16f)
-                                    .copy(alpha = if (colors.isLight) 0.72f else 0.45f),
+                                lerp(colors.glassElevated, accent, 0.22f)
+                                    .copy(alpha = if (colors.isLight) 0.74f else 0.48f),
                             )
                             .border(
                                 width = 0.6.dp,
-                                color = colors.glassBorder.copy(alpha = 0.55f),
+                                color = tagColor?.copy(alpha = 0.65f) ?: colors.glassBorder.copy(alpha = 0.55f),
                                 shape = stackShape,
                             )
                     },
@@ -135,56 +151,185 @@ private fun FolderVisualThumbnail(
                     when {
                         isNothing -> Modifier
                             .clip(shape)
-                            .border(1.dp, colors.nothingBorder, shape)
+                            .border(1.dp, tagColor?.copy(alpha = 0.72f) ?: colors.nothingBorder, shape)
                         isNeumorph -> Modifier
-                            .neumorphicShadow(shape, elevation = 6.dp, offset = 4.dp)
+                            .neumorphicShadow(shape, elevation = 5.dp, offset = 4.dp, blur = 9.dp)
                             .clip(shape)
+                            .then(
+                                if (tagColor != null) Modifier.border(1.dp, tagColor.copy(alpha = 0.65f), shape)
+                                else Modifier,
+                            )
                         else -> Modifier
                             .clip(shape)
-                            .border(0.65.dp, colors.glassBorder.copy(alpha = 0.72f), shape)
+                            .border(
+                                width = if (tagColor != null) 1.dp else 0.65.dp,
+                                color = tagColor?.copy(alpha = 0.65f) ?: colors.glassBorder.copy(alpha = 0.72f),
+                                shape = shape,
+                            )
                     },
                 ),
         ) {
-            if (hasThumb) {
-                MediaThumbnail(
-                    model = folder.thumbnailUri,
-                    fallbackModels = folder.fallbackThumbnailUris,
-                    allowAudioArtworkFallback = true,
-                    styledFallback = showBadge,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = shape,
-                    fallbackIcon = Icons.Rounded.Folder,
-                )
-            } else {
-                val emptyBg = if (isNothing) {
-                    Modifier
-                        .fillMaxSize()
-                        .background(colors.nothingSurface)
-                        .nothingDotMatrix(step = 10.dp, dotRadius = 0.85.dp, alpha = 0.24f)
-                } else {
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    lerp(colors.backgroundTertiary, colors.accentStart, 0.16f),
-                                    lerp(colors.backgroundSecondary, colors.accentEnd, 0.12f),
-                                ),
-                            ),
-                        )
+            when {
+                mosaicUris.size >= 4 -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            MediaThumbnail(
+                                model = mosaicUris[0],
+                                fallbackModels = folder.fallbackThumbnailUris,
+                                allowAudioArtworkFallback = true,
+                                styledFallback = false,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RectangleShape,
+                                fallbackIcon = Icons.Rounded.Folder,
+                            )
+                            MediaThumbnail(
+                                model = mosaicUris[1],
+                                fallbackModels = folder.fallbackThumbnailUris,
+                                allowAudioArtworkFallback = true,
+                                styledFallback = false,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RectangleShape,
+                                fallbackIcon = Icons.Rounded.Folder,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            MediaThumbnail(
+                                model = mosaicUris[2],
+                                fallbackModels = folder.fallbackThumbnailUris,
+                                allowAudioArtworkFallback = true,
+                                styledFallback = false,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RectangleShape,
+                                fallbackIcon = Icons.Rounded.Folder,
+                            )
+                            MediaThumbnail(
+                                model = mosaicUris[3],
+                                fallbackModels = folder.fallbackThumbnailUris,
+                                allowAudioArtworkFallback = true,
+                                styledFallback = false,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                shape = RectangleShape,
+                                fallbackIcon = Icons.Rounded.Folder,
+                            )
+                        }
+                    }
                 }
+
+                mosaicUris.size >= 2 -> {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        MediaThumbnail(
+                            model = mosaicUris[0],
+                            fallbackModels = folder.fallbackThumbnailUris,
+                            allowAudioArtworkFallback = true,
+                            styledFallback = showBadge,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            shape = RectangleShape,
+                            fallbackIcon = Icons.Rounded.Folder,
+                        )
+                        MediaThumbnail(
+                            model = mosaicUris[1],
+                            fallbackModels = folder.fallbackThumbnailUris,
+                            allowAudioArtworkFallback = true,
+                            styledFallback = showBadge,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            shape = RectangleShape,
+                            fallbackIcon = Icons.Rounded.Folder,
+                        )
+                    }
+                }
+
+                mosaicUris.size == 1 -> {
+                    MediaThumbnail(
+                        model = mosaicUris[0],
+                        fallbackModels = folder.fallbackThumbnailUris,
+                        allowAudioArtworkFallback = true,
+                        styledFallback = showBadge,
+                        modifier = Modifier.fillMaxSize(),
+                        shape = shape,
+                        fallbackIcon = Icons.Rounded.Folder,
+                    )
+                }
+
+                else -> {
+                    val emptyBg = if (isNothing) {
+                        Modifier
+                            .fillMaxSize()
+                            .background(colors.nothingSurface)
+                            .nothingDotMatrix(step = 10.dp, dotRadius = 0.85.dp, alpha = 0.24f)
+                    } else {
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        lerp(colors.backgroundTertiary, accent, 0.16f),
+                                        lerp(colors.backgroundSecondary, colors.accentEnd, 0.12f),
+                                    ),
+                                ),
+                            )
+                    }
+                    Box(
+                        modifier = emptyBg,
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FolderOpen,
+                            contentDescription = null,
+                            tint = accent.copy(alpha = 0.85f),
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                }
+            }
+
+            if (isPinned && showBadge) {
                 Box(
-                    modifier = emptyBg,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(6.dp)
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(colors.videoCanvas.copy(alpha = 0.64f))
+                        .border(0.65.dp, accent.copy(alpha = 0.72f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.FolderOpen,
-                        contentDescription = null,
-                        tint = accent.copy(alpha = 0.85f),
-                        modifier = Modifier.size(34.dp),
+                        imageVector = Icons.Rounded.PushPin,
+                        contentDescription = "Pinned folder",
+                        tint = accent,
+                        modifier = Modifier.size(13.dp),
                     )
                 }
             }
+
             if (showBadge) {
                 Box(
                     modifier = Modifier
@@ -211,7 +356,7 @@ private fun FolderVisualThumbnail(
                     Icon(
                         imageVector = Icons.Rounded.Folder,
                         contentDescription = null,
-                        tint = colors.accentEnd,
+                        tint = accent,
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
@@ -240,6 +385,8 @@ fun FolderGridCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onMenuClick: (() -> Unit)? = null,
+    isPinned: Boolean = false,
+    tagColor: Color? = null,
 ) {
     val colors = JoyTheme.colors
     val thumbShape = RoundedCornerShape(14.dp)
@@ -254,17 +401,33 @@ fun FolderGridCard(
             folder = folder,
             shape = thumbShape,
             onMenuClick = onMenuClick,
+            isPinned = isPinned,
+            tagColor = tagColor,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 10.5f),
         )
-        Text(
-            text = folder.name,
-            style = JoyTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (tagColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(tagColor),
+                )
+            }
+            Text(
+                text = folder.name,
+                style = JoyTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
         Text(
             text = folder.subtitle(),
             style = JoyTheme.typography.bodySmall,
@@ -281,6 +444,8 @@ fun FolderListRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onMenuClick: (() -> Unit)? = null,
+    isPinned: Boolean = false,
+    tagColor: Color? = null,
 ) {
     val colors = JoyTheme.colors
     val accent = if (colors.isLight) colors.accentStart else colors.accentEnd
@@ -298,6 +463,8 @@ fun FolderListRow(
             folder = folder,
             shape = thumbShape,
             showBadge = false,
+            isPinned = isPinned,
+            tagColor = tagColor,
             modifier = Modifier
                 .width(120.dp)
                 .aspectRatio(16f / 10.5f),
@@ -309,13 +476,35 @@ fun FolderListRow(
                 .padding(top = 6.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = folder.name,
-                style = JoyTheme.typography.titleMedium,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (isPinned) {
+                    Icon(
+                        imageVector = Icons.Rounded.PushPin,
+                        contentDescription = "Pinned",
+                        tint = tagColor ?: accent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+                if (tagColor != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(tagColor),
+                    )
+                }
+                Text(
+                    text = folder.name,
+                    style = JoyTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             Text(
                 text = folder.subtitle(),
                 style = JoyTheme.typography.bodySmall,
